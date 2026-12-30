@@ -6,3 +6,5 @@
 export const HIDDEN_PREF = "hune.menus.hidden";
 /** The style element that hides them. */
 export const STYLE_ID = "hune-menus-hidden";
+/** "Translate page" in the page's menu (Firefox only has "Translate selection"). */
+export const TRANSLATE_PAGE_ID = "hune-context-translate-page";

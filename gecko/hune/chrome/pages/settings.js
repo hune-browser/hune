@@ -22,6 +22,8 @@
   const root = document.documentElement;
   const prefs = Services.prefs;
   const t = globalThis.HuneI18n?.t ?? ((s) => s);
+  const tn = globalThis.HuneI18n?.tn ??
+    ((n, one, other) => (n === 1 ? one : other).replace("{n}", n));
 
   // --- theme (same rule as the other Hune pages) -------------------------
   const dark = matchMedia("(prefers-color-scheme: dark)");
@@ -63,6 +65,7 @@
   const core = ChromeUtils.importESModule(
     "resource://hune-modules/HuneSettingsCore.mjs",
   );
+  const primaryPassword = globalThis.HunePrimaryPassword;
   const IS_WINDOWS = Services.appinfo.OS === "WINNT";
 
   // Floorp's inactivity unloading is one JSON pref.
@@ -131,6 +134,14 @@
     ["context_createAITab", "Create Smart Page"],
     ["context_selectAllTabs", "Select All Tabs"],
     ["context_shareSelectedTabs", "Share"],
+    ["context_openANewTab", "New Tab"],
+    ["context_bookmarkSelectedTabs", "Bookmark Selected Tabs"],
+    ["context_editNote", "Edit Note"],
+    ["context_moveTabOptions", "Move Tab"],
+    ["context_sendTabToDevice", "Send Tab to Device"],
+    ["context_closeDuplicateTabs", "Close Duplicate Tabs"],
+    ["context_toggleToPrivateContainer", "Open in Private Container"],
+    ["context_openInExternalBrowser", "Open in External Browser"],
   ];
 
   // Sections of the nav, each its own page at hune://settings/<id>
@@ -158,6 +169,48 @@
     trash: '<path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8h5.8l.6-8"/>',
     close: '<path d="M4 4l8 8M12 4l-8 8"/>',
   };
+
+  const DEV_PX = "layout.css.devPixelsPerPx";
+  // -1 (unset) is Gecko's own "follow the display's scale"; a number pins
+  // the scale of every window, as a fraction (1.25 is 125 %).
+  function interfaceSize() {
+    const v = parseFloat(prefs.getStringPref(DEV_PX, "-1"));
+    return v > 0 ? String(Math.round(v * 100)) : "auto";
+  }
+  // The Windows scale, whatever the fixed size set: the display's own.
+  function systemScale() {
+    try {
+      return Cc["@mozilla.org/gfx/screenmanager;1"].getService(
+        Ci.nsIScreenManager,
+      ).primaryScreen.contentsScaleFactor;
+    } catch (e) {
+      console.error("[HuneSettings] windows scale", e);
+      return 0;
+    }
+  }
+  // The default zoom, kept by renderDefaultZoom; the warning under Interface
+  // size reads it and is redrawn when it changes.
+  let defaultZoomValue = 1;
+  let redrawScaleWarning = () => {};
+  function scaleWarning() {
+    const system = systemScale();
+    const kind = globalThis.HuneScalePair?.scalePair(
+      parseFloat(prefs.getStringPref(DEV_PX, "-1")),
+      system,
+      defaultZoomValue,
+    );
+    const text = {
+      small: "This size is well below the Windows scale ({w} %): the interface may look too small.",
+      large: "This size is well above the Windows scale ({w} %): the interface may look too big.",
+      pagesSmall: "Together with the default zoom, pages come out much smaller than at the Windows scale ({w} %).",
+      pagesLarge: "Together with the default zoom, pages come out much larger than at the Windows scale ({w} %).",
+    }[kind];
+    return text ? t(text).replace("{w}", Math.round(system * 100)) : "";
+  }
+  function setInterfaceSize(v) {
+    if (v === "auto") prefs.clearUserPref(DEV_PX);
+    else prefs.setStringPref(DEV_PX, (Number(v) / 100).toFixed(2));
+  }
 
   const SPACES_STORE_PREF = "hune.workspaces.v4.store";
   const onTop = () =>
@@ -211,6 +264,27 @@
               render: renderWebsiteLanguages,
               watch: ["intl.accept_languages"],
               keywords: "accept languages websites content translate",
+            },
+          ],
+        },
+        {
+          title: "Translation",
+          rows: [
+            {
+              kind: "toggle",
+              label: "Offer to translate pages",
+              hint: "On a page in another language, Hune asks to translate it. The translation happens on this computer.",
+              pref: "browser.translations.automaticallyPopup",
+              fallback: true,
+              keywords: "translate translation language popup",
+            },
+            {
+              kind: "custom",
+              stack: true,
+              label: "Languages translated automatically",
+              hint: "The languages where you chose “Always translate”.",
+              render: renderAlwaysTranslated,
+              keywords: "translate translation always language",
             },
           ],
         },
@@ -271,9 +345,16 @@
             {
               kind: "toggle",
               label: "Check for updates automatically",
-              hint: "Updates are signed. Hune downloads one in the background and installs it when you restart.",
+              hint: "Updates are signed. Hune looks for one each time it starts.",
               pref: "hune.update.enabled",
               fallback: true,
+            },
+            {
+              kind: "toggle",
+              label: "Download updates without asking",
+              hint: "Off, Hune asks before downloading an update. On, it downloads in the background and installs it when you restart.",
+              pref: "hune.update.auto",
+              fallback: false,
             },
           ],
         },
@@ -364,14 +445,14 @@
               kind: "choice",
               sub: true,
               label: "Top bar",
-              hint: "When the address is on the side: reduced to 32 px, or hidden to leave the room to the page.",
+              hint: "When the address is on the side: normal, or reduced to 32 px.",
               pref: "hune.topbar.mode",
               type: "string",
               fallback: "normal",
-              options: [["normal", "Normal"], ["reduced", "Reduced"], ["hidden", "Hidden"]],
+              options: [["normal", "Normal"], ["reduced", "Reduced"]],
               enabled: sideTop,
               watch: [URLBAR_POSITION, "hune.topbar.mode"],
-              keywords: "topbar toolbar hide reduce",
+              keywords: "topbar toolbar reduce",
             },
             {
               // RC10 (C3): always on the left (default), in the address
@@ -388,6 +469,22 @@
                 ["hidden", "Hidden"],
               ],
               keywords: "reload refresh button f5 address",
+            },
+            {
+              // UX 07-2: the row of bookmarks under the address bar, hidden
+              // unless asked; "newtab" shows it on a new tab only.
+              kind: "select",
+              label: "Bookmarks bar",
+              hint: "The row of bookmarks under the address bar.",
+              pref: "browser.toolbars.bookmarks.visibility",
+              type: "string",
+              fallback: "never",
+              options: [
+                ["never", "Hidden"],
+                ["always", "Always shown"],
+                ["newtab", "Only on a new tab"],
+              ],
+              keywords: "bookmarks bar toolbar favorites new tab",
             },
             {
               kind: "select",
@@ -513,6 +610,31 @@
           ],
         },
         {
+          title: "Size",
+          rows: [
+            {
+              kind: "select",
+              label: "Interface size",
+              hint: "A fixed size ignores the Windows scale and also scales pages. Like Windows follows the display scaling.",
+              warn: scaleWarning,
+              format: (v) => `${v} %`,
+              type: "custom",
+              options: [
+                ["auto", "Like Windows"],
+                ["100", "100 %"],
+                ["125", "125 %"],
+                ["150", "150 %"],
+                ["175", "175 %"],
+                ["200", "200 %"],
+              ],
+              get: interfaceSize,
+              set: setInterfaceSize,
+              watch: [DEV_PX],
+              keywords: "interface size scale zoom dpi small big 4k 2k display window",
+            },
+          ],
+        },
+        {
           title: "Text",
           rows: [
             {
@@ -561,6 +683,7 @@
               kind: "custom",
               sub: true,
               label: "After",
+              hint: "Sleep follows this delay. The browser's low-memory safety net keeps its own delay of 30 minutes.",
               render: renderSleepMinutes,
               enabled: () => core.readSleepEnabled(prefs),
               watch: [UNLOAD_PREF],
@@ -574,16 +697,6 @@
               hint: "A site and its subdomains (example.com) or an address with * (https://mail.example.com/*). Also kept awake when memory runs low.",
               render: renderAwakeSites,
               keywords: "exclude exception never sleep awake keep unload whitelist",
-            },
-            {
-              kind: "custom",
-              sub: true,
-              label: "Sleep when memory passes",
-              hint: "Tabs also go to sleep, oldest first, once Hune uses more than this much memory in all.",
-              render: renderMemoryThreshold,
-              enabled: () => core.readSleepEnabled(prefs),
-              watch: [UNLOAD_PREF],
-              keywords: "unload memory threshold ram gb limit",
             },
             {
               kind: "toggle",
@@ -644,6 +757,14 @@
               pref: "hune.sidebar.showNewTab",
               fallback: true,
               keywords: "sidebar button new tab plus hide",
+            },
+            {
+              kind: "toggle",
+              label: "Use the History and Bookmarks side panels",
+              hint: "Ctrl+H, the View menu and the sidebar list open Hune's pages. Turn on to get the side panels back.",
+              pref: "hune.sidebar.upstreamPanels",
+              fallback: false,
+              keywords: "history bookmarks side panel sidebar upstream firefox ctrl+h shortcut",
             },
             {
               kind: "toggle",
@@ -784,8 +905,26 @@
               label: "Each new space has its own cookies",
               hint: "Sign in to the same site with different accounts in different spaces.",
               pref: "hune.spaces.ownContainer",
-              fallback: true,
+              fallback: false,
               keywords: "workspaces containers accounts cookies",
+            },
+            {
+              kind: "toggle",
+              label: "Offer the space where I'm already signed in",
+              hint: "In the list under a sign-in field, in spaces with their own cookies. Hune keeps only the site and the space, on this device.",
+              pref: "hune.spaces.signinOffer",
+              fallback: true,
+              keywords: "sign in login account cookies containers workspaces",
+            },
+            {
+              kind: "custom",
+              stack: true,
+              label: "Sites not offered",
+              hint: "The sites where you chose “Don't offer for this site”.",
+              render: renderSigninIgnored,
+              enabled: () => prefs.getBoolPref("hune.spaces.signinOffer", true),
+              watch: ["hune.spaces.signinOffer"],
+              keywords: "sign in login ignored sites",
             },
             {
               kind: "custom",
@@ -917,8 +1056,15 @@
             },
             {
               kind: "custom",
+              label: "Block ads and trackers",
+              hint: "Built into Hune. Stops requests to the ad and tracking servers of public lists, and hides the frames they leave. Ads in YouTube videos, and ads a site serves itself, can still show.",
+              render: renderBlocker,
+              keywords: "ads adblock blocker trackers easylist",
+            },
+            {
+              kind: "custom",
               label: "Block ads (uBlock Origin)",
-              hint: "On downloads it from addons.mozilla.org. Off lets ads through on every site.",
+              hint: "Also blocks ads in YouTube videos, and more on each page. On downloads it from addons.mozilla.org.",
               render: renderUblock,
               keywords: "ublock ads adblock blocker",
             },
@@ -1104,6 +1250,22 @@
               keywords: "master primary password lock",
             },
             {
+              kind: "select",
+              label: "Lock them again",
+              hint: "When the computer is left alone. Hune then asks for the primary password at the next site that needs it.",
+              pref: "hune.passwords.lockAfterMinutes",
+              type: "int",
+              fallback: 15,
+              options: [
+                [5, "After 5 minutes"],
+                [15, "After 15 minutes"],
+                [60, "After 1 hour"],
+                [0, "Only when Hune closes"],
+              ],
+              enabled: () => primaryPassword.isSet(),
+              keywords: "lock idle inactivity primary password",
+            },
+            {
               kind: "custom",
               label: "Saved passwords",
               render: renderSavedPasswords,
@@ -1249,7 +1411,8 @@
             {
               kind: "toggle",
               label: "Hardware acceleration",
-              hint: "Uses the graphics card to draw pages. Applies after a restart.",
+              hint: "Uses the graphics card to draw pages.",
+              restart: true,
               get: () => !prefs.getBoolPref("layers.acceleration.disabled", false),
               set: (on) => {
                 prefs.setBoolPref("layers.acceleration.disabled", !on);
@@ -1356,6 +1519,46 @@
   }
 
   // --- custom rows ------------------------------------------------------------
+  /** Hune's own blocker on or off (HuneBlocker.sys.mjs), and its lists. */
+  function renderBlocker(box) {
+    const sw = document.createElement("button");
+    sw.className = "toggle";
+    sw.setAttribute("role", "switch");
+    sw.setAttribute("aria-label", t("Block ads and trackers"));
+    const state = document.createElement("span");
+    state.className = "state";
+    box.append(state, sw);
+    const { HuneBlocker } = ChromeUtils.importESModule(
+      "resource://hune-modules/HuneBlocker.sys.mjs",
+    );
+    const refresh = () => {
+      const now = HuneBlocker.state();
+      const other = HuneBlocker.other();
+      sw.setAttribute("aria-checked", String(now !== "off"));
+      state.textContent = now === "loading"
+        ? t("Getting the lists…")
+        : now === "failed"
+        ? t("No lists yet, trying again")
+        : now === "aside"
+        ? other.privateToo
+          ? t("{name} does it now").replace("{name}", other.name)
+          : t("Private windows only")
+        : "";
+    };
+    sw.addEventListener("click", () =>
+      Services.prefs.setBoolPref(
+        "hune.blocker.enabled",
+        sw.getAttribute("aria-checked") !== "true",
+      ));
+    Services.obs.addObserver(refresh, "hune-blocker-changed");
+    Services.prefs.addObserver("hune.blocker.enabled", refresh);
+    addEventListener("unload", () => {
+      Services.obs.removeObserver(refresh, "hune-blocker-changed");
+      Services.prefs.removeObserver("hune.blocker.enabled", refresh);
+    });
+    refresh();
+  }
+
   /**
    * uBlock Origin on or off (HuneAdblock.sys.mjs): on installs it from
    * addons.mozilla.org when missing, off disables it.
@@ -1511,6 +1714,7 @@
     input.type = "number";
     input.className = "field number";
     input.min = "1";
+    input.max = String(core.MAX_SLEEP_MINUTES);
     input.step = "1";
     input.setAttribute("list", "hune-sleep-presets");
     input.setAttribute("aria-label", t("After"));
@@ -1538,30 +1742,95 @@
     box.append(input, list, unit);
   }
 
-  /** The memory that puts tabs to sleep, in GB (the pref is in MB). */
-  function renderMemoryThreshold(box) {
-    const input = document.createElement("input");
-    input.type = "number";
-    input.className = "field number";
-    input.min = String(core.MEMORY_MB.min / 1024);
-    input.max = String(core.MEMORY_MB.max / 1024);
-    input.step = "0.5";
-    input.setAttribute("aria-label", t("Sleep when memory passes"));
-    const unit = document.createElement("span");
-    unit.className = "state";
-    unit.textContent = t("GB");
-    const draw = () => {
-      input.value = String(+(core.readMemoryThresholdMB(prefs) / 1024).toFixed(2));
-    };
-    input.addEventListener("change", () => {
-      core.setMemoryThresholdMB(prefs, Number(input.value) * 1024);
-      draw();
+  /** The languages translated without asking, each with "Remove". */
+  function renderAlwaysTranslated(box) {
+    const PREF = "browser.translations.alwaysTranslateLanguages";
+    const names = new Intl.DisplayNames([globalThis.HuneI18n?.lang ?? "en"], {
+      type: "language",
     });
-    const observer = { observe: draw };
-    prefs.addObserver(UNLOAD_PREF, observer);
-    addEventListener("unload", () => prefs.removeObserver(UNLOAD_PREF, observer));
+    const read = () =>
+      prefs.getStringPref(PREF, "").split(",").map((s) => s.trim()).filter(Boolean);
+    const list = document.createElement("div");
+    list.className = "signin-ignored";
+    const draw = () => {
+      const codes = read();
+      if (!codes.length) {
+        const none = document.createElement("span");
+        none.className = "state";
+        none.textContent = t("None");
+        list.replaceChildren(none);
+        return;
+      }
+      list.replaceChildren(...codes.map((code) => {
+        let shown = code;
+        try {
+          shown = names.of(code) ?? code;
+        } catch (_) { /* the code */ }
+        const row = document.createElement("div");
+        row.className = "signin-site";
+        const name = document.createElement("span");
+        name.textContent = shown;
+        const remove = document.createElement("button");
+        remove.className = "btn sm";
+        remove.textContent = t("Remove");
+        remove.setAttribute("aria-label", `${t("Remove")}: ${shown}`);
+        remove.addEventListener("click", () => {
+          prefs.setStringPref(PREF, read().filter((x) => x !== code).join(","));
+        });
+        row.append(name, remove);
+        return row;
+      }));
+    };
     draw();
-    box.append(input, unit);
+    const observer = { observe: draw };
+    prefs.addObserver(PREF, observer);
+    addEventListener("unload", () => prefs.removeObserver(PREF, observer));
+    box.append(list);
+  }
+
+  /** The sites the sign-in offer leaves alone, each with "Offer again". */
+  function renderSigninIgnored(box) {
+    const PREF = "hune.spaces.signinIgnored";
+    const read = () => {
+      try {
+        const v = JSON.parse(prefs.getStringPref(PREF, "[]"));
+        return Array.isArray(v) ? v.filter((x) => typeof x === "string" && x) : [];
+      } catch (_) {
+        return [];
+      }
+    };
+    const list = document.createElement("div");
+    list.className = "signin-ignored";
+    const draw = () => {
+      const sites = read();
+      if (!sites.length) {
+        const none = document.createElement("span");
+        none.className = "state";
+        none.textContent = t("None");
+        list.replaceChildren(none);
+        return;
+      }
+      list.replaceChildren(...sites.map((site) => {
+        const row = document.createElement("div");
+        row.className = "signin-site";
+        const name = document.createElement("span");
+        name.textContent = site;
+        const again = document.createElement("button");
+        again.className = "btn sm";
+        again.textContent = t("Offer again");
+        again.setAttribute("aria-label", `${t("Offer again")}: ${site}`);
+        again.addEventListener("click", () => {
+          prefs.setStringPref(PREF, JSON.stringify(read().filter((x) => x !== site)));
+        });
+        row.append(name, again);
+        return row;
+      }));
+    };
+    draw();
+    const observer = { observe: draw };
+    prefs.addObserver(PREF, observer);
+    addEventListener("unload", () => prefs.removeObserver(PREF, observer));
+    box.append(list);
   }
 
   /** Resets the spaces (the workspaces feature listens for the topic). */
@@ -1633,12 +1902,31 @@
     const list = document.createElement("ul");
     list.className = "backups";
     list.setAttribute("aria-label", t("Backup of tabs and spaces"));
-    box.append(auto, bar, list);
-
-    const when = new Intl.DateTimeFormat(globalThis.HuneI18n?.lang ?? "en", {
-      dateStyle: "medium",
-      timeStyle: "short",
+    const more = document.createElement("button");
+    more.type = "button";
+    more.className = "btn sm backup-more";
+    more.textContent = t("Show more");
+    more.hidden = true;
+    let all = false;
+    more.addEventListener("click", () => {
+      all = true;
+      draw();
     });
+    box.append(auto, bar, list, more);
+
+    const lang = globalThis.HuneI18n?.lang ?? "en";
+    const clock = new Intl.DateTimeFormat(lang, { timeStyle: "short" });
+    const near = new Intl.RelativeTimeFormat(lang, { numeric: "auto" });
+    const far = new Intl.DateTimeFormat(lang, {
+      weekday: "long",
+      day: "numeric",
+      month: "long",
+    });
+    const dayName = (at) => {
+      const offset = core.dayOffset(at, Date.now());
+      const name = offset === 0 || offset === -1 ? near.format(offset, "day") : far.format(at);
+      return name.charAt(0).toLocaleUpperCase(lang) + name.slice(1);
+    };
     const KIND = {
       auto: "Automatic",
       manual: "Saved by you",
@@ -1653,16 +1941,15 @@
       status.textContent = t(ERRORS[error] ?? "That did not work. Try again.");
     };
     const counts = (b) => {
-      const tabs = b.tabCount === 1 ? t("1 tab") : t("{n} tabs").replace("{n}", b.tabCount);
-      const spaces = b.workspaceCount === 1
-        ? t("1 space")
-        : t("{n} spaces").replace("{n}", b.workspaceCount);
+      const tabs = tn(b.tabCount, "{n} tab", "{n} tabs");
+      const spaces = tn(b.workspaceCount, "{n} space", "{n} spaces");
       return `${tabs} · ${spaces}`;
     };
 
     async function draw() {
       const r = await api.list();
       list.replaceChildren();
+      more.hidden = true;
       if (!r.ok) {
         fail(r.error);
         return;
@@ -1674,59 +1961,69 @@
         list.append(li);
         return;
       }
-      for (const b of r.data) {
-        const li = document.createElement("li");
-        const text = document.createElement("span");
-        text.className = "backup-text";
-        const date = document.createElement("strong");
-        date.textContent = when.format(b.capturedAt);
-        const meta = document.createElement("span");
-        meta.className = "hint";
-        meta.textContent = `${t(KIND[b.kind])} · ${counts(b)}`;
-        text.append(date, meta);
-
-        const restore = document.createElement("button");
-        restore.className = "btn sm";
-        restore.textContent = t("Restore");
-        let armed = null;
-        restore.addEventListener("click", async () => {
-          if (!armed) {
-            restore.textContent = t("Click again to confirm");
-            status.textContent = t("Your open tabs are saved first, then replaced by this copy.");
-            armed = setTimeout(() => {
-              armed = null;
-              restore.textContent = t("Restore");
-            }, 5000);
-            return;
-          }
-          clearTimeout(armed);
-          armed = null;
-          restore.disabled = true;
-          const done = await api.restore(b.fileName);
-          restore.disabled = false;
-          restore.textContent = t("Restore");
-          if (!done.ok) return fail(done.error);
-          status.textContent = done.data.skipped
-            ? t("Restored. {n} tabs could not be reopened.").replace("{n}", done.data.skipped)
-            : t("Restored.");
-          draw();
-        });
-
-        const del = document.createElement("button");
-        del.className = "remove";
-        del.type = "button";
-        del.textContent = "×";
-        del.title = t("Delete");
-        del.setAttribute("aria-label", `${t("Delete")} ${date.textContent}`);
-        del.addEventListener("click", async () => {
-          const done = await api.remove(b.fileName);
-          if (!done.ok) return fail(done.error);
-          status.textContent = "";
-          draw();
-        });
-        li.append(text, restore, del);
-        list.append(li);
+      more.hidden = all || r.data.length <= core.BACKUP_ROWS;
+      const rows = all ? r.data.length : core.BACKUP_ROWS;
+      for (const day of core.backupDays(r.data, rows)) {
+        const head = document.createElement("li");
+        head.className = "backup-day";
+        head.textContent = dayName(day.at);
+        list.append(head);
+        for (const b of day.items) row(b, head.textContent);
       }
+    }
+
+    function row(b, day) {
+      const li = document.createElement("li");
+      const text = document.createElement("span");
+      text.className = "backup-text";
+      const date = document.createElement("strong");
+      date.textContent = clock.format(b.capturedAt);
+      const meta = document.createElement("span");
+      meta.className = "hint";
+      meta.textContent = `${t(KIND[b.kind])} · ${counts(b)}`;
+      text.append(date, meta);
+
+      const restore = document.createElement("button");
+      restore.className = "btn sm";
+      restore.textContent = t("Restore");
+      let armed = null;
+      restore.addEventListener("click", async () => {
+        if (!armed) {
+          restore.textContent = t("Click again to confirm");
+          status.textContent = t("Your open tabs are saved first, then replaced by this copy.");
+          armed = setTimeout(() => {
+            armed = null;
+            restore.textContent = t("Restore");
+          }, 5000);
+          return;
+        }
+        clearTimeout(armed);
+        armed = null;
+        restore.disabled = true;
+        const done = await api.restore(b.fileName);
+        restore.disabled = false;
+        restore.textContent = t("Restore");
+        if (!done.ok) return fail(done.error);
+        status.textContent = done.data.skipped
+          ? t("Restored. {n} tabs could not be reopened.").replace("{n}", done.data.skipped)
+          : t("Restored.");
+        draw();
+      });
+
+      const del = document.createElement("button");
+      del.className = "remove";
+      del.type = "button";
+      del.textContent = "×";
+      del.title = t("Delete");
+      del.setAttribute("aria-label", `${t("Delete")} ${day} ${date.textContent}`);
+      del.addEventListener("click", async () => {
+        const done = await api.remove(b.fileName);
+        if (!done.ok) return fail(done.error);
+        status.textContent = "";
+        draw();
+      });
+      li.append(text, restore, del);
+      list.append(li);
     }
 
     now.addEventListener("click", async () => {
@@ -2071,10 +2368,15 @@
       className,
     });
   /** Shows a value, keeping one that is not listed (set in about:config). */
-  const showValue = (select, value) => {
+  const showValue = (select, value, format = String) => {
     const v = String(value);
     if (select.options.some((o) => o.value === v)) select.value = v;
-    else select.setOptions([...select.options, { value: v, label: v }], v);
+    else {
+      select.setOptions(
+        HuneScalePair.withOption(select.options, { value: v, label: format(v) }),
+        v,
+      );
+    }
   };
   /** The grey line under a row's title, made when the row has none. */
   function hintOf(rowEl) {
@@ -2110,13 +2412,15 @@
       new CustomEvent("hune-space-theme-open", { detail: request.id ?? "" }),
     );
   }
-  /** A chrome dialog of Firefox's own (certificates, primary password). */
+  /**
+   * A dialog of Firefox's own (certificates), over this tab. Gecko refuses
+   * openDialog() called from a page in a tab (NS_ERROR_ILLEGAL_VALUE): the
+   * window's own tab dialogs draw it.
+   */
   function openDialog(url) {
-    try {
-      globalThis.openDialog(url, "", "chrome,centerscreen,resizable,dialog=no");
-    } catch (e) {
-      console.error("[HuneSettings] dialog", url, e);
-    }
+    const browser = globalThis.browsingContext.embedderElement;
+    chromeWindow().gBrowser.getTabDialogBox(browser)
+      .open(url, { allowDuplicateDialogs: false, sizeTo: "available" });
   }
   /** An armed button: the first click asks, the second within 5 s does. */
   function confirmButton(label, ask, run) {
@@ -2167,11 +2471,21 @@
     act.addEventListener("click", () => {
       const s = update?.state;
       if (s?.status === "ready") update.restartToUpdate();
+      else if (s?.status === "offered") update.accept();
       else if (s?.status === "available" && s.page) {
         Services.wm.getMostRecentWindow("navigator:browser")
           ?.openTrustedLinkIn(s.page, "tab");
       }
     });
+    // When the button was last answered: the line changes at each click,
+    // even when the answer is the same (it looked dead).
+    let asked = "";
+    const idle = (s) => {
+      if (!asked || !s.checked) return t("Up to date. Updates are signed.");
+      return s.checked === "unreachable"
+        ? t("The check did not work. Try again later.")
+        : `${t("Up to date. Updates are signed.")} · ${asked}`;
+    };
     const draw = () => {
       const s = update?.state ?? { status: "idle" };
       title.textContent = build?.VERSION
@@ -2182,26 +2496,32 @@
         checking: t("Checking…"),
         downloading: t("Downloading the update…") + pct,
         available: t("Hune {v} is available.").replace("{v}", s.version ?? ""),
+        offered: t("Hune {v} is available.").replace("{v}", s.version ?? ""),
         ready: t("Hune {v} is ready. It installs when you restart.")
           .replace("{v}", s.version ?? ""),
         failed: t("The check did not work. Try again later."),
-      }[s.status] ?? t("Up to date. Updates are signed.");
+      }[s.status] ?? idle(s);
       check.disabled = !update || s.status === "checking" ||
         s.status === "downloading";
-      check.hidden = s.status === "ready" || s.status === "available";
+      check.hidden = s.status === "ready" || s.status === "available" ||
+        s.status === "offered";
       act.hidden = !check.hidden;
       act.textContent = s.status === "ready"
         ? t("Restart to update")
+        : s.status === "offered"
+        ? t("Download and update")
         : t("Download");
     };
     check.addEventListener("click", async () => {
       try {
         const done = update.check();
-        draw();
+        hint.textContent = t("Checking…");
+        check.disabled = true;
         await done;
       } catch (e) {
         console.error("[HuneSettings] update check", e);
       }
+      asked = new Date().toLocaleTimeString(globalThis.HuneI18n?.lang);
       draw();
     });
     box.append(check, act);
@@ -2283,10 +2603,15 @@
       );
       cps.getGlobal(NAME, null, {
         handleResult(pref) {
+          defaultZoomValue = Number(pref.value) || 1;
+          redrawScaleWarning();
           const percent = String(Math.round(Number(pref.value) * 100));
           if (!select.options.some((o) => o.value === percent)) {
             select.setOptions(
-              [...select.options, { value: percent, label: `${percent} %` }],
+              HuneScalePair.withOption(select.options, {
+                value: percent,
+                label: `${percent} %`,
+              }),
               percent,
             );
           }
@@ -2300,6 +2625,8 @@
       select.disabled = true;
     }
     select.addEventListener("change", () => {
+      defaultZoomValue = Number(select.value) / 100;
+      redrawScaleWarning();
       cps?.setGlobal(NAME, Number(select.value) / 100, null, {
         handleError: (code) => console.error("[HuneSettings] zoom", code),
         handleCompletion() {},
@@ -2348,12 +2675,18 @@
       list.replaceChildren();
       let store = {};
       try {
-        store = JSON.parse(prefs.getStringPref(SPACES_STORE_PREF, "{}"));
+        store = JSON.parse(prefs.getStringPref(SPACES_STORE_PREF, "{}")) ?? {};
       } catch (_) { /* no spaces yet */ }
       const ids = Array.isArray(store.order) ? store.order : [];
+      // The store keeps its spaces as [id, space] pairs; broken ones are skipped.
+      const spaces = new Map(
+        (Array.isArray(store.data) ? store.data : []).filter((pair) =>
+          Array.isArray(pair) && typeof pair[1]?.name === "string"
+        ),
+      );
       const all = looks();
       ids.forEach((id, i) => {
-        const space = store.data?.[id];
+        const space = spaces.get(id);
         if (!space) return;
         const line = make("div", "space-line");
         const name = make("span", "space-name", space.name);
@@ -2438,20 +2771,37 @@
   }
 
   function renderPrimaryPassword(box) {
-    const b = button(t("Change…"));
-    b.addEventListener("click", () =>
-      openDialog("chrome://mozapps/content/preferences/changemp.xhtml"));
-    box.append(b);
+    let shown = [];
+    const draw = () => {
+      for (const node of shown) node.remove();
+      const act = (label, mode) => {
+        const b = button(t(label));
+        b.addEventListener("click", () => primaryPassword.ask(mode, done));
+        return b;
+      };
+      shown = primaryPassword.isSet()
+        ? [make("span", "state", t("On")), act("Change…", "change")]
+        : [act("Set…", "set")];
+      if (shown.length > 1 && Services.policies.isAllowed("removeMasterPassword")) {
+        shown.push(act("Remove", "remove"));
+      }
+      box.append(...shown);
+    };
+    // The rows that need one ("Lock them again") follow.
+    const done = () => {
+      draw();
+      for (const [, refresh] of refreshers) refresh();
+    };
+    draw();
   }
 
   function renderSavedPasswords(box, el) {
-    let n = 0;
-    try {
-      n = Services.logins.countLogins("", "", "");
-    } catch (_) { /* no login manager */ }
-    el.querySelector(".t").textContent = n === 1
-      ? t("1 saved password")
-      : t("{n} saved passwords").replace("{n}", n);
+    // Counts without decrypting: the primary password is not asked here.
+    Services.logins.countLoginsAsync("", "", "").then((n) => {
+      el.querySelector(".t").textContent = n === 1
+        ? t("1 saved password")
+        : t("{n} saved passwords").replace("{n}", n);
+    }).catch((e) => console.error("[HuneSettings] saved passwords", e?.name));
     const b = button(t("Show"));
     b.addEventListener("click", () => openTab("about:logins"));
     box.append(b);
@@ -2535,13 +2885,21 @@
     const state = make("span", "state");
     state.setAttribute("role", "status");
     const b = confirmButton("Reset…", "Click again to confirm", () => {
-      for (const name of core.prefsToReset(listedPrefs())) {
-        try {
-          prefs.clearUserPref(name);
-        } catch (e) {
-          console.error("[HuneSettings] reset", name, e);
+      // A restart setting counts again only if its value now differs from
+      // the one this run started with: read before, compared after.
+      const restartRows = SECTIONS.flatMap((s) =>
+        s.groups.flatMap((g) => (g.rows ?? []).filter((row) => row.restart))
+      );
+      core.resetAndNoteRestart(restartRows, valueOf, () => {
+        for (const name of core.prefsToReset(listedPrefs())) {
+          try {
+            prefs.clearUserPref(name);
+          } catch (e) {
+            console.error("[HuneSettings] reset", name, e);
+          }
         }
-      }
+      });
+      drawRestartBar();
       state.textContent = t("Settings reset.");
     });
     b.classList.add("danger");
@@ -2566,13 +2924,10 @@
   /**
    * The language of the menus and of Hune's pages, one setting with
    * about:preferences (intl.locale.requested, empty: the system's; see
-   * HuneLanguages.sys.mjs). The page reloads in it; a restart button stays
-   * while some menus still show the language Hune started in.
+   * HuneLanguages.sys.mjs). The page reloads in it; the restart bar counts
+   * it while some menus still show the language Hune started in.
    */
-  function renderLanguage(box, el) {
-    const languages = ChromeUtils.importESModule(
-      "resource://hune-modules/HuneLanguages.sys.mjs",
-    );
+  function renderLanguage(box) {
     const select = themedSelect(
       [
         ["", t("Automatic")],
@@ -2586,11 +2941,6 @@
       location.reload();
     });
     box.append(select);
-    if (!languages.restartNeeded()) return;
-    hintOf(el).textContent = t("Some menus switch language after a restart.");
-    const restart = button(t("Restart Hune"));
-    restart.addEventListener("click", () => languages.restart());
-    box.append(restart);
   }
 
   function renderDefaultBrowser(box, el) {
@@ -2723,8 +3073,36 @@
   }
 
   function setValue(row, v) {
-    if (row.set) return row.set(v);
-    write[row.type ?? "bool"](row.pref, row.invert ? !v : v);
+    const before = row.restart ? valueOf(row) : null;
+    if (row.set) row.set(v);
+    else write[row.type ?? "bool"](row.pref, row.invert ? !v : v);
+    // A setting that applies at the next start: one line for all of them.
+    if (row.restart) {
+      core.noteRestart(row.label, before, v);
+      drawRestartBar();
+    }
+  }
+
+  // ----- The restart bar: "Restart to apply n settings", at the bottom.
+
+  const languages = ChromeUtils.importESModule(
+    "resource://hune-modules/HuneLanguages.sys.mjs",
+  );
+  const restartBar = make("div", "restart-bar");
+  restartBar.setAttribute("role", "status");
+  restartBar.hidden = true;
+  const restartText = make("span");
+  const restartNow = button(t("Restart Hune"), "btn sm primary");
+  restartNow.addEventListener("click", () => languages.restart());
+  restartBar.append(restartText, restartNow);
+  document.body.append(restartBar);
+
+  function drawRestartBar() {
+    const n = core.restartCount() + (languages.restartNeeded() ? 1 : 0);
+    restartBar.hidden = n === 0;
+    restartText.textContent = n === 1
+      ? t("Restart to apply 1 setting")
+      : t("Restart to apply {n} settings").replace("{n}", String(n));
   }
 
   const svg = (name, extra = "") => {
@@ -2819,7 +3197,20 @@
         setValue(row, row.type === "int" ? Number(select.value) : select.value);
       });
       // A value set elsewhere (about:config) is kept, not hidden.
-      const refresh = () => showValue(select, valueOf(row));
+      let warn = null;
+      if (row.warn) {
+        warn = make("div", "d warn");
+        warn.setAttribute("role", "status");
+        main.append(warn);
+        redrawScaleWarning = () => {
+          warn.textContent = row.warn();
+          warn.hidden = !warn.textContent;
+        };
+      }
+      const refresh = () => {
+        showValue(select, valueOf(row), row.format);
+        redrawScaleWarning();
+      };
       refresh();
       refreshers.push([watch(), refresh]);
       el.append(select);
@@ -3072,6 +3463,7 @@
     });
   }
 
+  drawRestartBar();
   show(sectionOf(location.hash));
   if (location.hash === "#wallpaper") openWallpaper();
 })();

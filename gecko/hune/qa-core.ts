@@ -64,7 +64,8 @@ export const EXPECTED_HOSTS: Array<[RegExp, string]> = [
   [/^ciscobinary\.openh264\.org$/, "OpenH264"],
   // uBlock Origin is no longer installed at first start (it is offered in
   // the welcome tour, which an idle run never ends), so neither AMO's
-  // download nor its filter lists belong here.
+  // download nor its filter lists belong here. Nor do the lists of Hune's
+  // own blocker (#407): they wait for the tour too.
   [/^(versioncheck(-bg)?\.)?addons\.mozilla\.org$/, "add-on updates"],
   [
     /^dl\.hunebrowser\.app$/,
@@ -90,6 +91,66 @@ export function huneErrors(errors: ConsoleError[]): ConsoleError[] {
 
 /** A QA run (the CI job, installer step included) lasts well under this. */
 export const RUN_MAX_AGE_MS = 6 * 3600_000;
+
+/**
+ * Copies the files of every shard's artifact (one folder each) into `out`,
+ * and throws when two artifacts, or an artifact and `out`, carry a result
+ * file of the same name: a file written twice is overwritten, and a shorter
+ * one landing last leaves trailing bytes in the JSON (#209).
+ */
+export function mergeShardArtifacts(shards: string, out: string): number {
+  try {
+    Deno.statSync(shards);
+  } catch {
+    return 0;
+  }
+  const owners = new Map<string, string>();
+  for (const e of Deno.readDirSync(out)) {
+    if (e.isFile && RESULT_FILE.test(e.name)) {
+      owners.set(e.name, "the steps job");
+    }
+  }
+  const twice: string[] = [];
+  const copies: [string, string][] = [];
+  const top = [...Deno.readDirSync(shards)];
+  // One shard alone: download-artifact unpacks a single match of its
+  // pattern into the folder itself, not into a folder of its own.
+  const dirs = top.some((e) => e.isFile)
+    ? [""]
+    : top.filter((d) => d.isDirectory).map((d) => d.name).sort();
+  for (const dir of dirs) {
+    for (const e of walk(path.join(shards, dir))) {
+      if (RESULT_FILE.test(e)) {
+        const other = owners.get(e);
+        if (other) twice.push(`${e} (${other} and ${dir || "the shard"})`);
+        owners.set(e, dir || "the shard");
+      }
+      copies.push([path.join(shards, dir, e), path.join(out, e)]);
+    }
+  }
+  if (twice.length) {
+    throw new Error(
+      `result files written by two jobs, each check must run in exactly one: ${
+        twice.join(", ")
+      }`,
+    );
+  }
+  for (const [from, to] of copies) {
+    Deno.mkdirSync(path.dirname(to), { recursive: true });
+    Deno.copyFileSync(from, to);
+  }
+  return copies.length;
+}
+
+const RESULT_FILE = /^(qa|step)-.+\.json$/;
+
+function* walk(root: string, rel = ""): Generator<string> {
+  for (const e of Deno.readDirSync(path.join(root, rel))) {
+    const r = rel ? `${rel}/${e.name}` : e.name;
+    if (e.isDirectory) yield* walk(root, r);
+    else if (e.isFile) yield r;
+  }
+}
 
 /** Merges qa-*.json and step-*.json of a folder into one report. */
 export function mergeReport(
@@ -159,6 +220,11 @@ export function afterRetry(
   };
 }
 
+/** What a flaky check found at its first try. */
+export function firstFailures(check: CheckResult): Finding[] {
+  return (check.details?.firstRun as { findings?: Finding[] })?.findings ?? [];
+}
+
 /** The Markdown of a report for the CI job summary: failures, then flakes. */
 export function summaryMarkdown(
   report: ReturnType<typeof mergeReport>,
@@ -199,9 +265,14 @@ export function summaryMarkdown(
       "| --- | --- |",
     );
     for (const c of flaky) {
-      const first = (c.details?.firstRun as { findings?: Finding[] })
-        ?.findings?.[0];
-      out.push(`| \`${c.check}\` | ${first ? cell(first.what) : ""} |`);
+      const first = firstFailures(c)[0];
+      out.push(
+        `| \`${c.check}\` | ${
+          first
+            ? cell([first.what, first.error].filter(Boolean).join(": "))
+            : ""
+        } |`,
+      );
     }
     out.push("");
   }
@@ -288,7 +359,9 @@ export function prefLine(
  * page stays about:blank. Seen on the Windows runner in 3 of the 3 failing
  * runs of 2026-12-08 (evidence: remote false, busy true, only the parent
  * process after 43 s, "remoteTab is null" and SanityTestChecks
- * "addMessageListener" TypeErrors), whichever check it hit.
+ * "addMessageListener" TypeErrors), whichever check it hit. The cause found
+ * since is the null device as the browser's standard output (#398, launchHune
+ * in qa-sandbox.ts): with pipes this should not come back.
  */
 export class ColdStartError extends Error {}
 
@@ -367,6 +440,9 @@ async function startOnce(
   const prefs = {
     "hune.ui.reduceTransparency": "off",
     "ui.prefersReducedMotion": 0,
+    // Hune's blocker is on, without lists: hundreds of starts must not each
+    // download them (hune/qa-blocker.ts serves its own).
+    "hune.blocker.sources": "https://lists.invalid/none.txt",
     ...opts.prefs,
   };
   for (const [k, v] of Object.entries(prefs)) {
@@ -582,7 +658,7 @@ export const BROWSER_STATE = `(b, tab) => {
     remoteTab: !!b.frameLoader?.remoteTab,
     loadingDocument,
     busy: tab ? tab.hasAttribute("busy") : null,
-    selected: tab ? tab === tab.ownerGlobal.gBrowser.selectedTab : null,
+    selected: tab ? tab === tab.documentGlobal.gBrowser.selectedTab : null,
     processes: ChromeUtils.getAllDOMProcesses().map((p) => p.remoteType || "parent"),
   };
 }`;

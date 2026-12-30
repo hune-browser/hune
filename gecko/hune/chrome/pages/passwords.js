@@ -11,7 +11,7 @@
 "use strict";
 
 (async () => {
-  const { t, el, ibtn, icon, favicon, pageHead, searchField, open, pickFile, toast } =
+  const { t, el, ibtn, icon, favicon, pageHead, searchField, open, pickFile, toast, flashCheck, chromeWindow } =
     globalThis.HuneLibrary;
   const core = globalThis.HuneLibraryCore;
   const lang = globalThis.HuneI18n?.lang ?? "en";
@@ -26,6 +26,8 @@
   let records = [];
   let selected = "";
   let query = "";
+  /** The primary password is needed again: nothing is listed. */
+  let locked = false;
   /** "view", "edit" or "new". */
   let mode = "view";
   let revealTimer = 0;
@@ -54,34 +56,25 @@
   // the stub below has no effect in a release.
   const TEST_BUILD = true;
   const TEST_PREF = "hune.test.reauth";
-  const OS_AUTH_PREF = "signon.management.page.os-auth.enabled";
 
   async function osAuthenticate() {
+    // Bound first: a build where Gecko's service moved fails here, stub or not.
+    const service = Cc["@mozilla.org/security/osreauthenticator;1"]
+      .getService(Ci.nsIOSReauthenticator);
+    const ask = service.asyncReauthenticateUser.bind(service);
     // Test-only stub: "allow" or "deny" stands in for the Windows prompt.
     if (TEST_BUILD) {
       const stub = Services.prefs.getStringPref(TEST_PREF, "");
       if (stub) return stub === "allow";
     }
-    if (!Services.prefs.getBoolPref(OS_AUTH_PREF, true)) return true;
-    // A Windows account with no password has nothing to ask (as in Firefox).
-    // Any doubt, or an error here, still goes to the prompt.
-    try {
-      const { OSKeyStore } = ChromeUtils.importESModule(
-        "resource://gre/modules/OSKeyStore.sys.mjs",
-      );
-      if (typeof OSKeyStore.isBlankPW === "function" && (await OSKeyStore.isBlankPW())) {
-        return true;
-      }
-    } catch (_) {
-      // not available: ask
-    }
-    const store = Cc["@mozilla.org/security/oskeystore;1"].getService(Ci.nsIOSKeyStore);
-    await store.asyncReauthenticateUser(
+    // [confirmed, no Windows password to ask for, …]: a cancelled prompt
+    // resolves too, with false.
+    const [confirmed] = await ask(
       t("Confirm it is you to see or copy your passwords"),
       t("Passwords"),
-      window,
+      chromeWindow(),
     );
-    return true;
+    return confirmed === true;
   }
 
   const reauth = core.createReauth({
@@ -118,8 +111,8 @@
 
   /** The login itself, read when its password is needed. */
   async function login(guid) {
-    const logins = await Services.logins.getAllLogins();
-    return logins.find((l) => l.guid === guid) ?? null;
+    // By guid: reading them all decrypts them all (7 s for 2000).
+    return (await Services.logins.searchLoginsAsync({ guid }))[0] ?? null;
   }
 
   const day = (ms) =>
@@ -155,6 +148,7 @@
     menuItem("Import from a CSV file…", importCsv),
     menuItem("Export to a CSV file…", exportCsv),
   );
+  document.getElementById("nothing-import").addEventListener("click", () => importCsv());
   const more = ibtn("more", "Import a CSV, export…", () => {
     menu.hidden = !menu.hidden;
   }, "boxed md");
@@ -170,8 +164,11 @@
   function drawHead() {
     head.textContent = "";
     const n = records.length;
-    const lead = (n === 1 ? t("{n} password") : t("{n} passwords"))
-      .replace("{n}", String(n)) + t(", on this computer. Hune sends them nowhere.");
+    // Locked: how many there are is not known, and 0 would frighten.
+    const lead = locked
+      ? ""
+      : (n === 1 ? t("{n} password") : t("{n} passwords"))
+        .replace("{n}", String(n)) + t(", on this computer. Hune sends them nowhere.");
     const h = pageHead("Passwords", lead, [search.field, add, moreWrap]);
     head.append(h.head);
   }
@@ -217,6 +214,73 @@
     } catch (e) {
       console.error("[HunePasswords] export failed", e?.name);
       toast(t("The passwords could not be exported"));
+    }
+  }
+
+  // ----- The primary password: offered once, and the page while it is locked.
+
+  const OFFERED_PREF = "hune.passwords.lockOfferClosed";
+  const primaryPassword = globalThis.HunePrimaryPassword;
+  const lockBox = document.getElementById("lock-offer");
+
+  function drawLock() {
+    lockBox.textContent = "";
+    const offer = !locked && records.length > 0 && !primaryPassword.isSet() &&
+      !Services.prefs.getBoolPref(OFFERED_PREF, false);
+    if (!locked && !offer) return;
+    const card = el("div", "fav-offer");
+    const text = el("div", "fav-text");
+    text.append(
+      el("div", "fav-title", locked ? t("Your passwords are locked") : t("Lock these passwords")),
+      el(
+        "div",
+        "fav-detail",
+        locked
+          ? t("Hune needs the primary password to show them.")
+          : t("Without a primary password, anyone who copies Hune's files can read them, on any computer."),
+      ),
+    );
+    const acts = el("div", "fav-acts");
+    const act = (label, cls, fn) => {
+      const b = el("button", cls, label);
+      b.type = "button";
+      b.addEventListener("click", fn);
+      acts.append(b);
+    };
+    if (locked) act(t("Unlock"), "btn primary sm", () => load());
+    else {
+      act(t("Not now"), "btn quiet sm", () => {
+        Services.prefs.setBoolPref(OFFERED_PREF, true);
+        drawLock();
+      });
+      act(t("Set…"), "btn primary sm", () => primaryPassword.ask("set", drawLock));
+    }
+    card.append(text, acts);
+    lockBox.append(card);
+  }
+
+  /** Locked again (HunePasswordLock), or the primary password was refused. */
+  function lock() {
+    locked = true;
+    reauth.forget();
+    records = [];
+    selected = "";
+    mode = "view";
+    drawHead();
+    drawList();
+    drawDetail();
+    nothing.hidden = true;
+    drawLock();
+  }
+
+  /** Reads and draws; Gecko asks for the primary password when it needs it. */
+  async function load() {
+    try {
+      await refresh();
+    } catch (e) {
+      if (primaryPassword.isSet() && !Services.logins.isLoggedIn) return lock();
+      console.error("[HunePasswords] read failed", e?.name);
+      toast(t("The passwords could not be read"));
     }
   }
 
@@ -282,7 +346,13 @@
     return { kv, v };
   }
 
-  async function copy(text, secret = false) {
+  /**
+   * Copies. The button that was clicked shows a check for 2 s (flashCheck);
+   * a password also says, under its field, that the clipboard is cleared in
+   * 30 s (the delay of scheduleClipboardClear). Only a failure uses the note
+   * at the bottom of the page.
+   */
+  async function copy(text, secret = false, button = null, kv = null) {
     try {
       Cc["@mozilla.org/widget/clipboardhelper;1"]
         .getService(Ci.nsIClipboardHelper)
@@ -294,7 +364,13 @@
           clear: () => Services.clipboard.emptyClipboard(Ci.nsIClipboard.kGlobalClipboard),
         });
       }
-      toast(t("Copied"));
+      if (button) flashCheck(button);
+      if (secret && kv) {
+        kv.querySelector(".clip-note")?.remove();
+        const note = el("div", "clip-note", t("Cleared from the clipboard in 30 s"));
+        kv.append(note);
+        setTimeout(() => note.remove(), 30000);
+      }
     } catch (_) {
       toast(t("Nothing was copied"));
     }
@@ -345,7 +421,7 @@
       ibtn("trash", "Delete", async () => {
         if (!confirm(t("Delete this saved password?"))) return;
         const l = await login(r.guid);
-        if (l) Services.logins.removeLogin(l);
+        if (l) await Services.logins.removeLoginAsync(l);
         selected = "";
         await refresh();
       }, "danger"),
@@ -353,7 +429,7 @@
     detail.append(top);
 
     const user = field("Username", r.username || "", [
-      ibtn("copy", "Copy the username", () => copy(r.username), "xs"),
+      ibtn("copy", "Copy the username", (_, b) => copy(r.username, false, b), "xs"),
     ]);
     detail.append(user.kv);
 
@@ -370,10 +446,10 @@
       clearView = pw.v;
       revealTimer = setTimeout(hide, 30000);
     }, "xs");
-    const cp = ibtn("copy", "Copy the password", async () => {
+    const cp = ibtn("copy", "Copy the password", async (_, b) => {
       if (!(await allowed())) return;
       const l = await login(r.guid);
-      if (l) await copy(l.password, true);
+      if (l) await copy(l.password, true, b, pw.kv);
     }, "xs");
     pw.kv.querySelector(".field").append(eye, cp);
     detail.append(pw.kv);
@@ -442,7 +518,7 @@
           const next = old.clone();
           next.username = user.value;
           if (pass.value) next.password = pass.value;
-          Services.logins.modifyLogin(old, next);
+          await Services.logins.modifyLoginAsync(old, next);
         }
         pass.value = "";
         mode = "view";
@@ -458,20 +534,24 @@
 
   async function refresh() {
     await readAll();
+    locked = false;
     if (selected && !records.some((r) => r.guid === selected)) selected = "";
     if (!selected && records.length && mode === "view") selected = records[0].guid;
     drawHead();
     drawList();
     drawDetail();
+    drawLock();
   }
 
   // A change from elsewhere waits while a login is being edited here.
   const observer = {
-    observe: () => {
-      if (mode === "view") refresh().catch(() => {});
+    observe: (_subject, topic) => {
+      if (topic === "hune-passwords-locked") lock();
+      else if (mode === "view" && !locked) refresh().catch(() => {});
     },
   };
   Services.obs.addObserver(observer, "passwordmgr-storage-changed");
+  Services.obs.addObserver(observer, "hune-passwords-locked");
   // Closing or putting the tab to sleep: the copied password leaves the
   // clipboard now (if it is still there) and nothing stays in the page.
   addEventListener("pagehide", () => {
@@ -485,12 +565,8 @@
     hide();
     reauth.forget();
     Services.obs.removeObserver(observer, "passwordmgr-storage-changed");
+    Services.obs.removeObserver(observer, "hune-passwords-locked");
   });
 
-  try {
-    await refresh();
-  } catch (e) {
-    console.error("[HunePasswords] read failed", e?.name);
-    toast(t("The passwords could not be read"));
-  }
+  await load();
 })();

@@ -78,7 +78,7 @@ export const FULL_RULES: [RegExp, string][] = [
 /** Changed paths that reach no check (docs, host tests, other tools). */
 const NO_CHECKS: RegExp[] = [
   /\.md$/,
-  /^(site|docs|design|\.da|sketches)\//,
+  /^(site|docs|design|sketches)\//,
   /^\.github\/(?!workflows\/)/,
   /^[^/]+$/, // root files (README, LICENSE, .gitignore)
   /^gecko\/hune\/health-baseline\.json$/, // the health gate's ratchet

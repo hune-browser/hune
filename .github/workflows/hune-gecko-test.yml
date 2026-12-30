@@ -2,13 +2,14 @@
 # part 2; speed-ups in gecko/docs/dev-loop.md, "CI"). Manual:
 # `gh workflow run hune-gecko-test.yml --ref <branch>` (add
 # `-f qa_preset=zoom -f visual=false` for a fast run of one area), also
-# called by hune-gecko-windows.yml (`-f test=true`) and the nightly.
+# called by the nightly and by a labelled pull request.
 #
 #   build         package, installer, sizes; plans the QA shards (as many
 #                 runners as the chosen checks need, at most 8) and uploads
 #                 the installer first.
 #   check         check.ts (format, lint, types, unit tests) on Windows, in
-#                 parallel with the build; its result joins the report.
+#                 parallel with the build, only when "Hune Gecko: checks"
+#                 did not finish on this commit (job checks-gate).
 #   test          (needs build) installer, HKCU, session, update steps, each
 #                 a result in gecko/_dist/hune-qa (hune/qa.ts step).
 #   qa            (needs build) the QA checks of hune/qa.ts in parallel
@@ -20,8 +21,8 @@
 #                 qa-report.json (artifact hune-qa), writes the job summary
 #                 (failures, flaky checks, slowest) and fails when a check
 #                 failed.
-#   visual        (needs build) the visual bench as 4 parallel shards, one
-#                 per theme and scale (hune/visual.ts --themes --scales).
+#   visual        (needs build) the visual bench as 8 parallel shards, two
+#                 per theme and scale (hune/visual.ts --themes --scales --only).
 #   visual-merge  (needs visual) joins the shards into one `visual`
 #                 artifact (visual.ts --merge): one report, every screen.
 #
@@ -37,12 +38,12 @@
 #
 # The test build's installer is packed fast (zip, not
 # lzma2/ultra64: about two minutes less); the files it installs are the
-# same. Installers to hand-test come from "Hune Gecko: Windows portable",
+# same. Installers to hand-test come from "Windows package and smoke",
 # which keeps the shipping packing, like the release.
 # Artifacts: hune-qa (report, screenshots, sizes; 14 days), visual, the
 # portable zip and the installer (14 days).
 
-name: "Hune Gecko: Windows test"
+name: "Windows QA (on demand)"
 
 on:
   workflow_dispatch:
@@ -56,7 +57,7 @@ on:
         type: boolean
         default: false
       visual:
-        description: "Run the visual bench (4 parallel shards, then one merged visual artifact)"
+        description: "Run the visual bench (8 parallel shards, then one merged visual artifact)"
         type: boolean
         default: false
       lang:
@@ -120,9 +121,11 @@ on:
         type: string
         default: ""
 
-# Deno's cache folder, out of the checkout (saved by green jobs only).
+# Deno's cache folder, out of the checkout (saved by green jobs only). A
+# sibling of the checkout: actions/cache refuses a path with "..", so the
+# old `<workspace>/../deno-dir` was never saved and every job started cold.
 env:
-  DENO_DIR: ${{ github.workspace }}/../deno-dir
+  DENO_DIR: ${{ github.workspace }}-deno
 
 permissions:
   contents: read
@@ -162,7 +165,7 @@ jobs:
         working-directory: .
         run: git config --global core.autocrlf false
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           sparse-checkout: gecko
           persist-credentials: false
@@ -174,7 +177,7 @@ jobs:
       # Deno's cache of this job, saved below only by a green run.
       - name: Restore Deno's cache
         id: deno-cache
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: ${{ env.DENO_DIR }}
           key: deno-${{ runner.os }}-${{ github.job }}-${{ hashFiles('gecko/deno.lock') }}
@@ -235,7 +238,7 @@ jobs:
           echo "QA: $(tr ',' '\n' <<<"$only" | wc -l) check(s) on $(jq '.shards | length' <<<"$plan") runner(s)" | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Cache Firefox runtime and rcedit
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: |
             gecko/_dist/hune-cache
@@ -264,7 +267,7 @@ jobs:
 
       # The folder to copy into the bucket behind hune.packs.baseUrl; the
       # test job downloads it for the installer smoke test.
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: ${{ inputs.packs }}
         with:
           name: hune-packs
@@ -291,14 +294,14 @@ jobs:
           echo "zip=$(cat _dist/hune-package/package-name.txt)" >> "$GITHUB_OUTPUT"
 
       # First, so the test and visual jobs start as soon as possible.
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: ${{ steps.setup.outputs.exe }}
           path: gecko/_dist/hune-package/${{ steps.setup.outputs.exe }}
           retention-days: 14
           compression-level: 0
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: ${{ steps.setup.outputs.zip }}
           path: gecko/_dist/hune-package/${{ steps.setup.outputs.zip }}
@@ -315,7 +318,7 @@ jobs:
           head -3 "$QA/sizes.txt"
 
       # Sizes and installer time, merged into the report by the test job.
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: ${{ always() }}
         with:
           name: qa-build
@@ -326,14 +329,61 @@ jobs:
       # After a green job only: a failed one never leaves a partial cache.
       - name: Save Deno's cache
         if: ${{ success() && steps.deno-cache.outputs.cache-hit != 'true' }}
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         with:
           path: ${{ env.DENO_DIR }}
           key: ${{ steps.deno-cache.outputs.cache-primary-key }}
 
+  # check.ts runs once per commit on Windows (#263): the same gate as
+  # hune-gecko-windows.yml. `check` below runs it only when no run of "Hune
+  # Gecko: checks" finished on this commit.
+  checks-gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      covered: ${{ steps.wait.outputs.covered }}
+    steps:
+      - name: Wait for the "checks (windows)" job of this commit (push run)
+        id: wait
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          deadline=$((SECONDS + 900))
+          while :; do
+            # The push run of the checks workflow itself, not a twin of it.
+            run_id="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/hune-gecko-checks.yml/runs?head_sha=$GITHUB_SHA&event=push" \
+              --jq '[.workflow_runs[]] | sort_by(.id) | (last // {}) | .id // empty')"
+            row=""
+            if [ -n "$run_id" ]; then
+              row="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run_id/jobs?per_page=100" \
+                --jq '[.jobs[] | select(.name == "checks (windows)")] | (last // empty) | [.status, (.conclusion // "-")] | @tsv')"
+            fi
+            echo "checks (windows): ${row:-none yet}"
+            case "$row" in
+              completed*success)
+                echo "covered=true" >> "$GITHUB_OUTPUT"
+                exit 0 ;;
+              completed*failure | completed*timed_out)
+                echo "::error::checks (windows) failed on $GITHUB_SHA: see Hune Gecko: checks."
+                exit 1 ;;
+              completed*)
+                break ;;
+            esac
+            if [ -z "$row" ] && [ "$SECONDS" -gt 150 ]; then break; fi
+            if [ "$SECONDS" -gt "$deadline" ]; then break; fi
+            sleep 10
+          done
+          echo "::notice::No finished checks (windows) on this commit: check.ts runs in this workflow."
+          echo "covered=false" >> "$GITHUB_OUTPUT"
+
   # check.ts on Windows (the primary platform), next to the build instead
   # of before the test job's steps: about two minutes off a short run.
   check:
+    needs: checks-gate
+    if: ${{ needs.checks-gate.outputs.covered != 'true' }}
     runs-on: windows-latest
     timeout-minutes: 30
     defaults:
@@ -353,7 +403,7 @@ jobs:
         working-directory: .
         run: git config --global core.autocrlf false
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           # .github: release_workflow_test.ts and workflows_test.ts (in
           # check.ts) read the workflows.
@@ -369,7 +419,7 @@ jobs:
       # Deno's cache of this job, saved below only by a green run.
       - name: Restore Deno's cache
         id: deno-cache
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: ${{ env.DENO_DIR }}
           key: deno-${{ runner.os }}-${{ github.job }}-${{ hashFiles('gecko/deno.lock') }}
@@ -384,7 +434,7 @@ jobs:
           mkdir -p "$QA"
           deno run -A hune/qa.ts step check "visible bug" -- deno run -A hune/check.ts
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: ${{ always() }}
         with:
           name: hune-qa-check
@@ -395,7 +445,7 @@ jobs:
       # After a green job only: a failed one never leaves a partial cache.
       - name: Save Deno's cache
         if: ${{ success() && steps.deno-cache.outputs.cache-hit != 'true' }}
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         with:
           path: ${{ env.DENO_DIR }}
           key: ${{ steps.deno-cache.outputs.cache-primary-key }}
@@ -422,7 +472,7 @@ jobs:
         working-directory: .
         run: git config --global core.autocrlf false
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           # .github: hune/release_workflow_test.ts (in check.ts) reads the
           # workflows.
@@ -443,7 +493,7 @@ jobs:
       # Deno's cache of this job, saved below only by a green run.
       - name: Restore Deno's cache
         id: deno-cache
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: ${{ env.DENO_DIR }}
           key: deno-${{ runner.os }}-${{ github.job }}-${{ hashFiles('gecko/deno.lock') }}
@@ -452,18 +502,18 @@ jobs:
       - name: Install UI dependencies
         run: deno install
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: ${{ needs.build.outputs.exe }}
           path: gecko/_dist/hune-package
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         continue-on-error: true
         with:
           name: qa-build
           path: gecko/_dist/hune-qa
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         if: ${{ inputs.packs }}
         with:
           name: hune-packs
@@ -547,7 +597,7 @@ jobs:
         shell: pwsh
         run: ./hune/ci/runner-folders.ps1 -Report
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: ${{ always() }}
         with:
           name: hune-qa-steps
@@ -558,7 +608,7 @@ jobs:
       # After a green job only: a failed one never leaves a partial cache.
       - name: Save Deno's cache
         if: ${{ success() && steps.deno-cache.outputs.cache-hit != 'true' }}
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         with:
           path: ${{ env.DENO_DIR }}
           key: ${{ steps.deno-cache.outputs.cache-primary-key }}
@@ -591,7 +641,7 @@ jobs:
         working-directory: .
         run: git config --global core.autocrlf false
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           sparse-checkout: |
             gecko
@@ -610,7 +660,7 @@ jobs:
       # Deno's cache of this job, saved below only by a green run.
       - name: Restore Deno's cache
         id: deno-cache
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: ${{ env.DENO_DIR }}
           key: deno-${{ runner.os }}-${{ github.job }}-${{ hashFiles('gecko/deno.lock') }}
@@ -619,7 +669,7 @@ jobs:
       - name: Install UI dependencies
         run: deno install
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: ${{ needs.build.outputs.exe }}
           path: gecko/_dist/hune-package
@@ -667,7 +717,7 @@ jobs:
         shell: pwsh
         run: Start-Process -FilePath "${{ steps.install.outputs.dir }}\unins000.exe" -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -Wait
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: ${{ always() }}
         with:
           name: hune-qa-shard-${{ matrix.shard }}
@@ -678,7 +728,7 @@ jobs:
       # After a green job only: a failed one never leaves a partial cache.
       - name: Save Deno's cache
         if: ${{ success() && steps.deno-cache.outputs.cache-hit != 'true' }}
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         with:
           path: ${{ env.DENO_DIR }}
           key: ${{ steps.deno-cache.outputs.cache-primary-key }}
@@ -687,7 +737,7 @@ jobs:
   # Linux: it only reads JSON files (a Windows runner spent a minute and a
   # half restoring Deno's cache for nine seconds of work).
   qa-merge:
-    needs: [check, test, qa]
+    needs: [checks-gate, check, test, qa]
     if: ${{ !cancelled() && needs.qa.result != 'skipped' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -698,7 +748,7 @@ jobs:
     env:
       QA: _dist/hune-qa
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           sparse-checkout: |
             gecko
@@ -711,7 +761,7 @@ jobs:
       # Deno's cache of this job, saved below only by a green run.
       - name: Restore Deno's cache
         id: deno-cache
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: ${{ env.DENO_DIR }}
           key: deno-${{ runner.os }}-${{ github.job }}-${{ hashFiles('gecko/deno.lock') }}
@@ -720,24 +770,32 @@ jobs:
       - name: Install UI dependencies
         run: deno install
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         continue-on-error: true
         with:
           name: hune-qa-steps
           path: gecko/_dist/hune-qa
 
-      - uses: actions/download-artifact@v4
+      # Skipped when the checks run of this commit already passed (checks-gate):
+      # no artifact then, and no error on the run page.
+      - uses: actions/download-artifact@v8
+        if: ${{ needs.check.result != 'skipped' }}
         continue-on-error: true
         with:
           name: hune-qa-check
           path: gecko/_dist/hune-qa
 
-      - uses: actions/download-artifact@v4
+      # One folder per shard, never overwritten into one another: a result
+      # file written by two jobs fails the merge (#209).
+      - uses: actions/download-artifact@v8
         continue-on-error: true
         with:
           pattern: hune-qa-shard-*
-          path: gecko/_dist/hune-qa
-          merge-multiple: true
+          path: gecko/_dist/hune-qa-shards
+
+      - name: Merge the shards
+        id: merge
+        run: deno run -A hune/qa.ts merge-shards _dist/hune-qa-shards --out "$QA"
 
       # Also writes the job summary: failures, flaky checks, slowest.
       - name: Report
@@ -745,7 +803,7 @@ jobs:
         continue-on-error: true
         run: deno run -A hune/qa.ts report --out "$QA"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: ${{ always() }}
         with:
           name: hune-qa
@@ -755,19 +813,25 @@ jobs:
 
       - name: Fail when a check failed
         if: ${{ always() && steps.report.outcome != 'success' }}
+        env:
+          MERGE: ${{ steps.merge.outcome }}
         run: |
+          if [ "$MERGE" = "failure" ]; then
+            echo "::error::the shards could not be merged: two jobs wrote the same result file (#209), see the 'Merge the shards' step; no check result was read"
+            exit 1
+          fi
           echo "at least one check failed (twice, when run again alone): see the summary and qa-report.json in the hune-qa artifact"
           exit 1
 
       # After a green job only: a failed one never leaves a partial cache.
       - name: Save Deno's cache
         if: ${{ success() && steps.deno-cache.outputs.cache-hit != 'true' }}
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         with:
           path: ${{ env.DENO_DIR }}
           key: ${{ steps.deno-cache.outputs.cache-primary-key }}
 
-  # The visual bench in 4 parallel shards (one per theme and scale); run
+  # The visual bench in 8 parallel shards (two per theme and scale); run
   # serially it took 26 minutes. Each shard installs the build and captures
   # its screens; visual-merge joins them. Never fails the pass: look at the
   # report.
@@ -781,6 +845,9 @@ jobs:
       matrix:
         theme: [day, night]
         scale: [1, 2]
+        # The window screens alone, the pages and popups together: about
+        # the same time each (popups exist at 1x only).
+        only: ["window", "pages,popups"]
     defaults:
       run:
         shell: bash
@@ -796,7 +863,7 @@ jobs:
         working-directory: .
         run: git config --global core.autocrlf false
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           sparse-checkout: gecko
           persist-credentials: false
@@ -813,7 +880,7 @@ jobs:
       # Deno's cache of this job, saved below only by a green run.
       - name: Restore Deno's cache
         id: deno-cache
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: ${{ env.DENO_DIR }}
           key: deno-${{ runner.os }}-${{ github.job }}-${{ hashFiles('gecko/deno.lock') }}
@@ -822,7 +889,7 @@ jobs:
       - name: Install UI dependencies
         run: deno install
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: ${{ needs.build.outputs.exe }}
           path: gecko/_dist/hune-package
@@ -844,7 +911,7 @@ jobs:
       # Menus and panels are captured from the screen of the runner.
       - name: Visual bench (${{ matrix.theme }} ${{ matrix.scale }}x)
         continue-on-error: true
-        run: deno run -A hune/visual.ts --bin "${{ steps.install.outputs.dir }}" --out _dist/hune-visual --themes ${{ matrix.theme }} --scales ${{ matrix.scale }} --lang ${{ inputs.lang }}
+        run: deno run -A hune/visual.ts --bin "${{ steps.install.outputs.dir }}" --out _dist/hune-visual --themes ${{ matrix.theme }} --scales ${{ matrix.scale }} --only ${{ matrix.only }} --lang ${{ inputs.lang }}
 
       - name: Who wrote into the real browser folders (diagnostic)
         if: ${{ always() }}
@@ -852,10 +919,10 @@ jobs:
         shell: pwsh
         run: ./hune/ci/runner-folders.ps1 -Report
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: ${{ always() }}
         with:
-          name: visual-shard-${{ matrix.theme }}-${{ matrix.scale }}x
+          name: visual-shard-${{ matrix.theme }}-${{ matrix.scale }}x-${{ strategy.job-index }}
           path: gecko/_dist/hune-visual
           retention-days: 1
           if-no-files-found: warn
@@ -863,7 +930,7 @@ jobs:
       # After a green job only: a failed one never leaves a partial cache.
       - name: Save Deno's cache
         if: ${{ success() && steps.deno-cache.outputs.cache-hit != 'true' }}
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         with:
           path: ${{ env.DENO_DIR }}
           key: ${{ steps.deno-cache.outputs.cache-primary-key }}
@@ -882,7 +949,7 @@ jobs:
         working-directory: .
         run: git config --global core.autocrlf false
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           sparse-checkout: gecko
           persist-credentials: false
@@ -894,7 +961,7 @@ jobs:
       # Deno's cache of this job, saved below only by a green run.
       - name: Restore Deno's cache
         id: deno-cache
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: ${{ env.DENO_DIR }}
           key: deno-${{ runner.os }}-${{ github.job }}-${{ hashFiles('gecko/deno.lock') }}
@@ -903,7 +970,7 @@ jobs:
       - name: Install UI dependencies
         run: deno install
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           pattern: visual-shard-*
           path: gecko/_dist/shards
@@ -911,7 +978,7 @@ jobs:
       - name: Merge the shards (one report, every screen)
         run: deno run -A hune/visual.ts --merge _dist/shards/* --out _dist/hune-visual
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: ${{ always() }}
         with:
           name: visual
@@ -922,7 +989,7 @@ jobs:
       # After a green job only: a failed one never leaves a partial cache.
       - name: Save Deno's cache
         if: ${{ success() && steps.deno-cache.outputs.cache-hit != 'true' }}
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         with:
           path: ${{ env.DENO_DIR }}
           key: ${{ steps.deno-cache.outputs.cache-primary-key }}

@@ -34,9 +34,10 @@ type LinkedBrowserLike = {
 };
 
 function tabOwnerDocumentHidden(tab: SplitViewTab): boolean {
-  const og = (tab as unknown as { ownerGlobal?: { document?: Document } })
-    .ownerGlobal;
-  return Boolean(og?.document?.hidden);
+  // documentGlobal: this engine's nodes have no other name for their window.
+  const win = (tab as unknown as { documentGlobal?: { document?: Document } })
+    .documentGlobal;
+  return Boolean(win?.document?.hidden);
 }
 
 const findTabForPanelId = findTabByPanelId;
@@ -300,6 +301,8 @@ export function scheduleSequentialSplitTabSelectionForLoad(
   const step = (): void => {
     if (tabOwnerDocumentHidden(anchor)) {
       logger.debug("[splitPaneCycle] aborted: window hidden");
+      // Hune: the panes stop loading, the selection still goes back.
+      gb.selectedTab = saved;
       return;
     }
 

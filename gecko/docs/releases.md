@@ -4,10 +4,10 @@ Status: decided (G11), CI part written, browser side built (2026-12-03),
 installer built and tested silently in CI (2026-12-03), updates that
 download only changed files built (2026-12-03, no update server yet),
 release workflow on `v*` tags with publishing to R2, update test,
-staged rollout and upstream watch written (2026-12-06, not run yet),
-release key made (2026-12-06: private key only in the environment
-`release`, public key in `hune/release-public-key.txt`), no release made
-yet.
+staged rollout and upstream watch written (2026-12-06), release key made
+(2026-12-06: private key only in the environment `release`, public key in
+`hune/release-public-key.txt`). Releases 1.0.0 to 1.0.4 are out. `main`
+takes pull requests only: see "How to ship" for the release commit.
 
 ## What Hune ships
 
@@ -59,6 +59,13 @@ Windows workflow.
   value on `.html` or `http` themselves, no UserChoice. The taskbar id
   `FlukxStudio.Hune` is written to `Software\Mozilla\Hune\TaskBarIDs`
   (read by `hune.exe` for its install folder) and set on the shortcut.
+- **Document icons after an in-app update** (#153). Only the installer writes
+  the registry, and before 1.0.4 it gave PDF and HTML files `hune.exe,0`. At
+  each launch `HuneDefaultBrowser.fixFileIcons` replaces that exact value by
+  `hune-html.ico` and `hune-pdf.ico` and tells Windows (`SHChangeNotify`),
+  for a per-user install only: nothing is written for an install for all
+  users (running its installer again does it), and an icon the user picked
+  stays. No new key, so the uninstaller removes the same ones.
 - **"Make default" in Hune** (welcome, settings) opens Settings > Default
   apps on Hune's entry (`ms-settings:defaultapps?registeredAppUser=Hune`,
   `HuneDefaultBrowser.sys.mjs`) when this `hune.exe` is the registered
@@ -194,7 +201,10 @@ an accent; good zip, wrong SHA-256, undeletable `.old`).
 Every failure (network, bad shape, bad signature, wrong size or SHA-256,
 unpack, swap) is one `[hune-update]` line in the browser console and shows
 nothing in the window, except a failure after the update card showed,
-which turns it into "Update stopped". `hune.update.enabled` = `false` turns it all off.
+which turns it into "Update stopped". `hune.update.enabled` = `false` turns off
+the check at launch; "Check" in Settings still asks and offers the release,
+downloaded only after "Download and update"; once accepted, the next launches
+finish it (`docs/auto-update.md`, "Off switch").
 Windows only for now; on Linux the updater only says so in the console.
 
 The release workflow fails if the tag's version differs from
@@ -227,7 +237,11 @@ release that has the same file), and the list
 `{ product, version, target, files: [{ path, size, sha256, compressed }] }`.
 The list is not signed on its own: it is a file of the signed manifest,
 so its size and SHA-256 are signed, and with them every file's SHA-256.
-The manifest fetched at each launch stays a few hundred bytes. The
+The manifest fetched at each launch holds the notes of every language and
+stays under 64 KiB: an installed Hune reads no further ("manifest is too
+large") and would never update, so `release.ts sign` writes it on one line and
+refuses a longer one (shorten the notes; `release_test.ts` checks the notes
+file of the next release). The
 workflow adds the list to the manifest, attaches it to the draft release,
 copies the zip and the manifest next to it and keeps `_dist/hune-updates/`
 as the artifact `hune-updates` (30 days): that folder is the server's
@@ -476,7 +490,14 @@ release when, since the previous release (`notes.ts securityReasons`):
    local copy of the update server (`hune/update-smoke.ts`: manifest,
    signature, download or changed files, restart, folder swapped, no
    leftover, "update installed", and the new Hune asks for the manifest
-   again and finds itself up to date); not for the first release. It adds the
+   again and finds itself up to date); not for the first release. That the
+   user's **profile** survives is checked earlier, by the QA checks `upgrade`
+   and `upgrade-variants` of every full Windows run (`hune/qa-upgrade.ts`):
+   the latest published release fills a profile (spaces and their cookies,
+   folders, split view, windows, settings, saved passwords, extension...) and
+   the new build must show every item of it, then after two more restarts.
+   By hand: `deno run -A hune/qa.ts --bin <new Hune folder> --old <previous
+   Hune folder> --only upgrade,upgrade-variants`. It adds the
    manifest to the draft, copies to the R2 bucket (`hune/release-upload.ts`)
    `packs/` (light builds), `updates/files/`, the list and the zip, the
    installer, zip, list and `SHA256SUMS` under `releases/<version>/`,
@@ -492,9 +513,16 @@ release when, since the previous release (`notes.ts securityReasons`):
    `files/<sha256>.gz` of the per-file list is there with its size, and
    that `SHA256SUMS` agrees. Red here: installs may fail to update; see
    "Rollback".
-5. **Site**: a pull request on the `site` branch adds the release on top
-   of the site's release notes (`site/content/roadmap.js`, `notes.ts
-   site`), to reword for people before merging.
+5. **Site**: after `verify`, a pull request on the `site` branch adds the
+   release on top of the site's "Every release" page (`releases.json`) and
+   its Changelog (`roadmap.js`), written by `hune/site-release.ts` from the
+   English `note:` lines of `gecko/docs/notes-<version>.md`, never from
+   commit subjects. It also moves the version the site shows (`builtOn` in
+   `site/content/site.js`, `PIN` of the docs page), never back. A second run changes nothing (branch or entry already
+   there); the compare page is not touched. The pull request is merged by
+   hand; with the repository variable `SITE_AUTOMERGE=true` the job merges
+   it and then waits up to 15 minutes for `hunebrowser.app/releases` to
+   list the version, and fails with the branch to check if it does not.
 
 Nothing is published without such a tag. A re-run replaces its own draft
 and never touches a published release. The draft is made by a small Linux
@@ -506,7 +534,8 @@ SHA-256 and how to check it; every release has a `SHA256SUMS` asset.
 **Dry run** (no tag, no approval, no secret, nothing published):
 `gh workflow run release.yml --ref <branch>` (or "Run workflow" on the
 Actions page). The same guard, build, installer and smoke tests, then the
-manifest signed with a throwaway key, copied to a local folder under
+manifest signed with a throwaway key (and, having no tag, with the
+message `deno task release` would put on it), copied to a local folder under
 `ci-selftest/<run id>/` laid out like the bucket, and checked there by
 `release-verify.ts`. Its summary shows the notes as they would be
 published and the exact `aws` commands of the real upload. A dispatch
@@ -551,8 +580,9 @@ work). The command (`hune/release-cut.ts`):
 2. writes `hune/version.json`, TESTER.md's version line, a line in
    `JOURNAL.md` and the version's section at the top of `CHANGELOG.md`
    (repository root: the commit subjects since the last tag grouped by
-   area, plus the merged pull requests; `--notes <file>` puts your own
-   paragraph first), runs `check.ts` and `test:host`, then commits
+   area, plus the merged pull requests; with `--notes <file>`, its
+   paragraph, then its English `note:` lines under Security, Fixed, Added,
+   Changed and Removed, the commits and pull requests folded below), runs `check.ts` and `test:host`, then commits
    `release: 1.0.1`; failing tests leave the tree as it was;
 3. pushes it (only with `--yes`), waits for that commit's checks, runs the
    tests again on it, tags `v1.0.1` (annotated, `rollout: N`; `--rollout
@@ -561,8 +591,8 @@ work). The command (`hune/release-cut.ts`):
 Then the release workflow runs: download the draft from the run, install
 it, `TESTER.md`'s short list, and watch the verify job go green. A plain
 patch needs no approval; a security patch, a minor or a major waits for
-the click in `approve` (environment `release-approval`). To reword the notes, edit `CHANGELOG.md`
-before step 3 (run without `--yes` first: the commit stays local) or in a
+the click in `approve` (environment `release-approval`). To reword the GitHub release, edit `CHANGELOG.md`
+(the signed notes come from the notes file) before step 3 (run without `--yes` first: the commit stays local) or in a
 pull request; the workflow publishes CHANGELOG.md's section.
 
 If `main` requires pull requests, the push in step 3 is refused: the
@@ -571,6 +601,49 @@ merged, `git pull && deno task release 1.0.1 --yes` goes on from the tag.
 Any stop (red check, failing test, timeout) is safe to run again: it picks
 up where it was. Never re-tag: a tag cannot be moved or deleted; fix and
 ship the next number.
+
+### Release notes
+
+The notes of a release are written once, in a file passed to the command:
+`deno task release 1.0.2 --notes docs/notes-1.0.2.md` (the file also
+makes CHANGELOG.md's section and the GitHub release). The file must be
+`gecko/docs/notes-<version>.md`, committed: a unit test (`whats_new_test.ts`)
+reads it and fails if it is missing or differs from `HuneReleaseNotes.mjs`. Its `note:` lines
+become the signed notes of the manifest:
+
+- `note: fixed: A tab in a folder closes again (#217)`, in English, and
+  `note.fr: fixed: ...` in French (any two-letter language; English is
+  required). The type is one of `security`, `fixed`, `added`,
+  `changed`, `removed`; the issue or pull request number is optional and
+  becomes a link. At most 30 lines per language, 400 characters each,
+  plain text, no `<` or `>`. A line with no type (`note: Firefox 162
+  security fixes`) is a plain line, shown as "Changed".
+- These lines go into the signed `changes.lines` (what the What's new page
+  groups by type). `release.ts sign` also signs `changes.links`: the GitHub
+  release, the workflow run and the comparison with the previous release,
+  built from the version, `--previous`, `--run` and the repository, never
+  typed by hand. A link that is not a github.com address of those three
+  shapes makes the browser refuse the manifest.
+- Write the notes in every interface language (`ar de en es fr hi it ja ko
+  pt ru zh`), the same lines in the same order. The manifest carries them
+  all; the browser saves only English and the user's language in
+  `hune.update.notes` (`savedNotesFor`, HuneUpdateCore.mjs) to keep that
+  string pref short. A tag such as `pt-BR` or `zh-CN` picks `pt` or `zh`;
+  an unknown language shows English.
+- Hune 1.0.1 and earlier refuse a manifest whose `notes` are not at most
+  4 plain lines of 140 characters, so `notes` is always written too, from
+  the typed lines (security, added, changed, then fixed): the update card
+  shows them, and those versions ignore `changes`.
+- `deno task release` also writes `gecko/hune/chrome/modules/
+  HuneReleaseNotes.mjs` (the same lines and the release and comparison
+  links, no run link) so the page still has its notes after an update from
+  a version that did not save the signed ones. Do not edit it by hand.
+- The tag message carries the notes of this file in every language
+  (`deno task release <v> --yes` reads `gecko/docs/notes-<v>.md`, and stops
+  if it is missing); CHANGELOG.md stays English. `release.ts sign` prints the
+  languages of the manifest and refuses one that has fewer than the build's
+  `HuneReleaseNotes.mjs`. After the release, read `changes.lines` of
+  `hune-release.json` and check that it lists all twelve languages.
 
 ### Setup (once)
 

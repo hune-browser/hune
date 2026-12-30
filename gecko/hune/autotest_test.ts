@@ -307,6 +307,8 @@ Deno.test("copy filter: history, bookmarks, cookies, tabs, extensions; never pas
     const f of [
       "Bookmarks",
       "History",
+      "History-wal",
+      "History-journal",
       "Favicons",
       "Network/Cookies",
       "Extensions/abc/1.0/manifest.json",

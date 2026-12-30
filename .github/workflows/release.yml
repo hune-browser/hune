@@ -72,9 +72,10 @@ on:
         type: boolean
         default: true
 
-# Deno's cache folder, out of the checkout (saved by green jobs only).
+# Deno's cache folder, out of the checkout (saved by green jobs only). A
+# sibling of the checkout: actions/cache refuses a path with "..".
 env:
-  DENO_DIR: ${{ github.workspace }}/../deno-dir
+  DENO_DIR: ${{ github.workspace }}-deno
 
 permissions: {}
 
@@ -122,7 +123,7 @@ jobs:
             echo "dry_run=false" >> "$GITHUB_OUTPUT"
           fi
 
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           sparse-checkout: gecko
           fetch-depth: 0
@@ -197,7 +198,8 @@ jobs:
         run: |
           if [ "$DRY_RUN" = "true" ]; then
             version="$(jq -r .version hune/version.json)"
-            : > "$RUNNER_TEMP/tag-message.txt"
+            # No tag: the message deno task release would put on it.
+            deno run -A hune/release-cut.ts tag-message "$version" > "$RUNNER_TEMP/tag-message.txt"
           else
             version="${TAG#v}"
             # The tag's message (an annotated tag) may hold "rollout: <0-100>"
@@ -270,11 +272,27 @@ jobs:
             cat "$RUNNER_TEMP/notes.md"
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      # The site job reads this file after publication: fail now, not then.
+      - name: The notes file of the version exists and parses
+        env:
+          DRY_RUN: ${{ steps.mode.outputs.dry_run }}
+          VERSION: ${{ steps.facts.outputs.version }}
+        run: |
+          if ! deno run -A hune/site-release.ts --check "docs/notes-$VERSION.md"; then
+            if [ "$DRY_RUN" = "true" ]; then
+              echo "::warning::gecko/docs/notes-$VERSION.md is missing or unreadable (a real release would stop here)."
+              exit 0
+            fi
+            echo "::error::gecko/docs/notes-$VERSION.md is missing or unreadable: the site pages are written from it. Add it (a summary line, then note: lines) before tagging."
+            exit 1
+          fi
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-notes
           # The tag message too: its "note:" lines become the signed notes
-          # of the update card (release.ts sign --notes).
+          # of the update card, and the typed ones of the What's new page, which
+          # signs its three links too (release.ts sign --notes --previous --run).
           path: |
             ${{ runner.temp }}/notes.md
             ${{ runner.temp }}/tag-message.txt
@@ -309,7 +327,7 @@ jobs:
         working-directory: .
         run: git config --global core.autocrlf false
 
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # .github: hune/release_workflow_test.ts (in check.ts) reads the
           # workflows.
@@ -331,14 +349,14 @@ jobs:
       # Deno's cache of this job, saved below only by a green run.
       - name: Restore Deno's cache
         id: deno-cache
-        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ env.DENO_DIR }}
           key: deno-${{ runner.os }}-${{ github.job }}-${{ hashFiles('gecko/deno.lock') }}
           restore-keys: deno-${{ runner.os }}-${{ github.job }}-
 
       - name: Cache Firefox runtime and rcedit
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             gecko/_dist/hune-cache
@@ -406,7 +424,7 @@ jobs:
       - name: Unsigned installer for SignPath
         id: unsigned
         if: ${{ vars.HUNE_SIGNPATH == 'on' }}
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: unsigned-setup
           path: gecko/_dist/hune-package/${{ steps.setup.outputs.exe }}
@@ -415,7 +433,7 @@ jobs:
 
       - name: Sign the installer (SignPath)
         if: ${{ vars.HUNE_SIGNPATH == 'on' }}
-        uses: signpath/github-action-submit-signing-request@c92b958760219087e01f8d67a1669ed57afe2627 # v2.3
+        uses: signpath/github-action-submit-signing-request@a2c5b60d9c75f073142b653c354b632eedce097b # v3.2
         with:
           api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
           organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
@@ -485,7 +503,7 @@ jobs:
           (cd _dist/assets && sha256sum -- * > SHA256SUMS)
           cat _dist/assets/SHA256SUMS
 
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: release-notes
           path: gecko/_dist/notes
@@ -516,7 +534,7 @@ jobs:
           mv _dist/assets-notes.md _dist/notes/notes.md
           cat _dist/notes/notes.md >> "$GITHUB_STEP_SUMMARY"
 
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ always() }}
         with:
           name: smoke-tests
@@ -527,7 +545,7 @@ jobs:
           if-no-files-found: ignore
 
       - name: Manifest body for the release job
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: manifest-body
           path: gecko/_dist/manifest/body.json
@@ -536,7 +554,7 @@ jobs:
 
       # What the release job copies to the bucket, as is.
       - name: Update server files
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: hune-updates
           path: gecko/_dist/hune-updates
@@ -545,7 +563,7 @@ jobs:
           if-no-files-found: error
 
       - name: Release assets for the draft and the bucket
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-assets
           path: |
@@ -559,7 +577,7 @@ jobs:
       # optional packs, copied under packs/ before the manifest.
       - name: Optional packs
         if: ${{ hashFiles('gecko/_dist/hune-package/packs/*') != '' }}
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: hune-packs
           path: gecko/_dist/hune-package/packs
@@ -569,7 +587,7 @@ jobs:
       # After a green job only: a failed one never leaves a partial cache.
       - name: Save Deno's cache
         if: ${{ success() && steps.deno-cache.outputs.cache-hit != 'true' }}
-        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ env.DENO_DIR }}
           key: ${{ steps.deno-cache.outputs.cache-primary-key }}
@@ -587,7 +605,7 @@ jobs:
       VERSION: ${{ needs.guard.outputs.version }}
       TAG: ${{ github.ref_name }}
     steps:
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: release-assets
           path: rel
@@ -682,7 +700,7 @@ jobs:
         working-directory: .
         run: git config --global core.autocrlf false
 
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           sparse-checkout: gecko
           persist-credentials: false
@@ -697,27 +715,27 @@ jobs:
         with:
           deno-version: v2.9.x
 
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: hune-updates
           path: gecko/_dist/hune-updates
 
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: manifest-body
           path: gecko/_dist/manifest
 
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: release-assets
           path: gecko/_dist/rel
 
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: hune-packs
           path: gecko/_dist/packs
 
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: release-notes
           path: gecko/_dist/notes
@@ -728,7 +746,7 @@ jobs:
         env:
           HUNE_RELEASE_KEY: ${{ secrets.HUNE_RELEASE_KEY }}
         run: |
-          deno run -A hune/release.ts sign _dist/manifest/body.json --notes _dist/notes/tag-message.txt > _dist/hune-updates/hune-release.json
+          deno run -A hune/release.ts sign _dist/manifest/body.json --notes _dist/notes/tag-message.txt --previous "$PREVIOUS" --run "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" > _dist/hune-updates/hune-release.json
           deno run -A hune/release.ts verify _dist/hune-updates/hune-release.json "$(cat hune/release-public-key.txt)"
           test "$(jq -r .version _dist/hune-updates/hune-release.json | tr -d '\r')" = "$VERSION"
 
@@ -760,7 +778,7 @@ jobs:
           deno run -A hune/update-smoke.ts --old "$(cygpath -w "$RUNNER_TEMP/n1/Hune")" \
             --tree _dist/hune-updates --version "$VERSION" --work "$(cygpath -w "$RUNNER_TEMP/u")"
 
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ always() }}
         with:
           name: update-smoke
@@ -821,9 +839,11 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
   # The release as installs see it, from the outside, after publishing.
+  # !cancelled(): without a status check, the approve job skipped by a patch
+  # release skips this one too (#367).
   verify:
     needs: [guard, release]
-    if: ${{ needs.guard.outputs.dry_run != 'true' && vars.HUNE_R2 != 'off' }}
+    if: ${{ !cancelled() && needs.release.result == 'success' && needs.guard.outputs.dry_run != 'true' && vars.HUNE_R2 != 'off' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -836,7 +856,7 @@ jobs:
         shell: bash
         working-directory: gecko
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           sparse-checkout: gecko
           persist-credentials: false
@@ -862,6 +882,7 @@ jobs:
       contents: read
     env:
       VERSION: ${{ needs.guard.outputs.version }}
+      PREVIOUS: ${{ needs.guard.outputs.previous }}
       ROLLOUT: ${{ needs.guard.outputs.rollout }}
       PREFIX: ci-selftest/${{ github.run_id }}/
     defaults:
@@ -869,7 +890,7 @@ jobs:
         shell: bash
         working-directory: gecko
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           sparse-checkout: gecko
           persist-credentials: false
@@ -878,22 +899,22 @@ jobs:
         with:
           deno-version: v2.9.x
 
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: hune-updates
           path: gecko/_dist/hune-updates
 
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: manifest-body
           path: gecko/_dist/manifest
 
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: release-assets
           path: gecko/_dist/rel
 
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: release-notes
           path: gecko/_dist/notes
@@ -905,7 +926,7 @@ jobs:
           priv="$(awk '$1 == "private" {print $2}' "$RUNNER_TEMP/key.txt")"
           echo "::add-mask::$priv"
           echo "public=$(awk '$1 == "public" {print $2}' "$RUNNER_TEMP/key.txt")" >> "$GITHUB_OUTPUT"
-          HUNE_RELEASE_KEY="$priv" deno run -A hune/release.ts sign _dist/manifest/body.json --notes _dist/notes/tag-message.txt > _dist/hune-updates/hune-release.json
+          HUNE_RELEASE_KEY="$priv" deno run -A hune/release.ts sign _dist/manifest/body.json --notes _dist/notes/tag-message.txt --previous "$PREVIOUS" --run "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" > _dist/hune-updates/hune-release.json
           rm "$RUNNER_TEMP/key.txt"
 
       - name: What the real upload would run
@@ -930,10 +951,11 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
   site:
-    needs: [guard, release]
-    if: ${{ needs.guard.outputs.dry_run != 'true' }}
+    needs: [guard, release, verify]
+    # verify is skipped when HUNE_R2=off: that is fine, a failed one is not.
+    if: ${{ !cancelled() && needs.guard.outputs.dry_run != 'true' && needs.release.result == 'success' && (needs.verify.result == 'success' || needs.verify.result == 'skipped') }}
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 25
     permissions:
       contents: write
       pull-requests: write
@@ -942,7 +964,7 @@ jobs:
       PREVIOUS: ${{ needs.guard.outputs.previous }}
       BRANCH: changelog/v${{ needs.guard.outputs.version }}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           sparse-checkout: gecko
           fetch-depth: 0
@@ -950,10 +972,12 @@ jobs:
           persist-credentials: false
 
       # Credentials kept: this checkout pushes the pull request's branch.
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: site
-          sparse-checkout: site/content
+          sparse-checkout: |
+            site/content
+            site/app/docs
           path: site-branch
           token: ${{ secrets.HUNE_BOT_TOKEN || github.token }}
 
@@ -961,22 +985,60 @@ jobs:
         with:
           deno-version: v2.9.x
 
-      - name: Site release notes pull request
+      - name: Site release pages, from the notes file
         env:
           GH_TOKEN: ${{ secrets.HUNE_BOT_TOKEN || github.token }}
+          SITE_AUTOMERGE: ${{ vars.SITE_AUTOMERGE }}
         run: |
+          set -euo pipefail
+          # Idempotent: a branch or an entry that exists is left alone, and
+          # the live check below still runs.
           if git -C site-branch ls-remote --exit-code --heads origin "$BRANCH" >/dev/null; then
-            echo "::notice::$BRANCH already exists: nothing to do."
+            echo "::warning::$BRANCH already exists: the release pages were NOT regenerated. Check that its pull request holds Hune $VERSION and is merged."
+            echo "### Site: $BRANCH already exists, release pages not regenerated" >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
-          (cd src/gecko && deno run -A hune/notes.ts site \
-            "$GITHUB_WORKSPACE/site-branch/site/content/roadmap.js" "$PREVIOUS" "$GITHUB_SHA" "$VERSION" "$(date -u +%F)")
+          (cd src/gecko && deno run -A hune/site-release.ts \
+            "$GITHUB_WORKSPACE/site-branch/site/content" "$VERSION" "$(date -u +%F)" \
+            "$PREVIOUS" "$GITHUB_SHA" "$GITHUB_RUN_ID" "docs/notes-$VERSION.md")
           cd site-branch
+          if git diff --quiet; then
+            echo "::notice::Hune $VERSION is already in the site's release pages."
+            exit 0
+          fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git switch -c "$BRANCH"
-          git commit -am "site: release notes for Hune $VERSION"
+          git commit -am "site: release pages for Hune $VERSION"
           git push origin "$BRANCH"
           gh pr create --base site --head "$BRANCH" \
-            --title "site: release notes for Hune $VERSION" \
-            --body "Hune $VERSION is published. This adds it to the site's release notes (site/content/roadmap.js), written from the commit subjects: reword the summary and the points for people before merging."
+            --title "site: release pages for Hune $VERSION" \
+            --body "Hune $VERSION is published. This adds it to site/content/releases.json (Every release) and site/content/roadmap.js (Changelog), written from gecko/docs/notes-$VERSION.md, and moves the version shown by site/content/site.js and the docs page to it (release workflow, #278)."
+          if [ "$SITE_AUTOMERGE" = "true" ]; then
+            # The site branch has no required check: merge now.
+            gh pr merge "$BRANCH" --squash --delete-branch || gh pr merge "$BRANCH" --squash --delete-branch --auto
+          else
+            echo "::notice::Pull request $BRANCH is open: merge it to publish the release pages (set the repository variable SITE_AUTOMERGE=true to merge by itself)."
+          fi
+
+      - name: The live site lists the version
+        env:
+          SITE_AUTOMERGE: ${{ vars.SITE_AUTOMERGE }}
+        run: |
+          set -euo pipefail
+          if [ "$SITE_AUTOMERGE" != "true" ]; then
+            echo "::notice::The site pull request is merged by hand: the live check is skipped."
+            exit 0
+          fi
+          # Cloudflare builds the site branch after the merge: wait up to 15 minutes.
+          for i in $(seq 1 45); do
+            # The page is read whole first: under pipefail, grep -q leaving early would fail curl.
+            page=$(curl -fsSL --max-time 20 "https://hunebrowser.app/releases?v=$GITHUB_RUN_ID") || page=""
+            if grep -qF "releases/tag/v$VERSION\"" <<< "$page"; then
+              echo "Hune $VERSION is on https://hunebrowser.app/releases"
+              exit 0
+            fi
+            sleep 20
+          done
+          echo "::error::https://hunebrowser.app/releases does not list Hune $VERSION 15 minutes after the site pull request: check the pull request from branch $BRANCH and the Cloudflare build of the site branch."
+          exit 1

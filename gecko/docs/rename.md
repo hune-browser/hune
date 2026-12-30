@@ -9,7 +9,7 @@ checks it (`--check`, part of `hune/check.ts`).
 
 | What | From | To | Where it shows |
 | --- | --- | --- | --- |
-| Prefs | 145 names in all: `floorp.*`, `noraneko.*` and `nora.*` (`nora.dev.port_offset`, `nora.dev.allow_http_loader`, `nora.loader.initialized`, ...) in `prefs` of `rename.json`, and the prefixes `floorp.releaseNotes`, `floorp.panelSidebar`, `floorp.experiments`, `nora.tests` | `hune.*` | `about:config` / `hune://config` |
+| Prefs | 145 names in all: `floorp.*`, `noraneko.*` and `nora.*` (`nora.dev.port_offset`, `nora.dev.allow_http_loader`, `nora.loader.initialized`, ...) in `prefs` of `rename.json`, and the prefixes `floorp.releaseNotes`, `floorp.panelSidebar`, `floorp.experiments`, `floorp.notifications.history.v2`, `nora.tests` | `hune.*` | `about:config` / `hune://config` |
 | Synced pref | `services.sync.prefs.sync.floorp.*` | `services.sync.prefs.sync.hune.*` | `about:config` |
 | Debug pref | `extensions.floorp.debug` | `extensions.hune.debug` | `about:config` |
 | Log messages | strings starting with `[Floorp`, `[Noraneko`, `[noraneko]`, `Floorp Hub:` (`logPrefixes`) | `[Hune`, `[hune]`, `Hune Hub:` | browser console (Ctrl+Shift+J) |

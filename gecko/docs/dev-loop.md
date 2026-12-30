@@ -41,7 +41,7 @@ startup cache. Prefs in `hune/prefs/hune.js` and policies are written by
 
 ## On CI
 
-"Hune Gecko: Windows test" (`hune-gecko-test.yml`) builds the package and
+"Windows QA (on demand)" (`hune-gecko-test.yml`) builds the package and
 the installer once, then runs the test steps, the QA checks and the visual
 bench on parallel runners that install that same build.
 
@@ -119,8 +119,8 @@ min), not by the QA.
 - **Deno's cache on a Windows runner** takes about 50 s to restore in every
   job (94 MB of small files), with or without Defender. Skipping it means
   downloading the same packages, which measured no faster.
-- **The visual bench** (7 to 9 min per theme and scale) captures every
-  screen; it runs when asked (`visual=true`, the nightly, `qa:full`).
+- **The visual bench** (about 11 min per theme and scale on one runner,
+  split over two) captures every screen; it runs when asked (`visual=true`, the nightly, `qa:full`).
 - **The release build** keeps the shipping installer packing (about 2 min
   of lzma2/ultra64) and runs every check before signing: a release is not
   the place to save minutes.
@@ -128,13 +128,13 @@ min), not by the QA.
 ## Repository settings (Thomas's call, not changed by any script)
 
 - **Require status checks before merging** on `main` (ruleset "Protect
-  gecko and main"): "checks (windows)", "checks (linux)" and "actionlint"
+  gecko and main"): "checks (windows)" and "checks (linux)" (not actionlint)
   from "Hune Gecko: checks". Do it after v1.0.0 is tagged, or the release
   commit cannot be pushed without a pull request (`deno task release`
   then prints the pull request steps).
 - **Require a pull request** on `main` once a second person works on Hune;
   alone, the checks above are enough.
-- **Do not** require "Hune Gecko: Windows test": it runs on demand, a
+- **Do not** require "Windows QA (on demand)": it runs on demand, a
   required check that never runs blocks every merge.
 - **Labels** used by the workflows and the template: `qa:full`,
   `qa:smoke` (start the Windows test on a pull request), `ready to ship`

@@ -20,9 +20,11 @@ on:
     paths: ["gecko/**", ".github/**"]
   workflow_dispatch:
 
-# Deno's cache folder, out of the checkout (saved by green jobs only).
+# Deno's cache folder, out of the checkout (saved by green jobs only). A
+# sibling of the checkout: actions/cache refuses a path with "..", so the
+# old `<workspace>/../deno-dir` was never saved and every job started cold.
 env:
-  DENO_DIR: ${{ github.workspace }}/../deno-dir
+  DENO_DIR: ${{ github.workspace }}-deno
 
 permissions:
   contents: read
@@ -62,7 +64,7 @@ jobs:
         working-directory: .
         run: git config --global core.autocrlf false
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           # .github: hune/release_workflow_test.ts reads the workflows.
           sparse-checkout: |
@@ -77,7 +79,7 @@ jobs:
       # Deno's cache of this job, saved below only by a green run.
       - name: Restore Deno's cache
         id: deno-cache
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: ${{ env.DENO_DIR }}
           key: deno-${{ runner.os }}-${{ github.job }}-${{ hashFiles('gecko/deno.lock') }}
@@ -104,7 +106,7 @@ jobs:
       # After a green job only: a failed one never leaves a partial cache.
       - name: Save Deno's cache
         if: ${{ success() && steps.deno-cache.outputs.cache-hit != 'true' }}
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         with:
           path: ${{ env.DENO_DIR }}
           key: ${{ steps.deno-cache.outputs.cache-primary-key }}
@@ -116,7 +118,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           sparse-checkout: .github
           persist-credentials: false

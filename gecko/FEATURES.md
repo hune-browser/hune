@@ -11,7 +11,13 @@ Linux package; Windows checks are pending (TESTER.md).
   or "Firefox" except in the credits (`hune/strings.ts --check`).
 - Privacy at LibreWolf's level: strict tracking protection, no telemetry,
   no Google or Microsoft services, Floorp's own services off; an empty
-  profile talks to 6 hosts, all listed in `docs/connections.md`.
+  profile left idle talks to 7 hosts (Windows, 25 December 2026), then to the
+  2 of the blocker's lists once the welcome tour is past that step; all are
+  listed in `docs/connections.md`.
+- Ads and trackers blocked by Hune itself, on by default, without an
+  extension; off in Settings, or for one site from the shield. Ads in
+  YouTube videos are taken out; YouTube makes such a video wait, 4 to 5 s
+  in 15 loads of 26, 12 to 21 s in ten (`docs/blocker.md`).
 - uBlock Origin offered in the welcome tour (ticked by default) and in
   settings; cookie banners hidden; "Forget this site"; DRM off until the
   user turns it on.
@@ -35,8 +41,9 @@ Linux package; Windows checks are pending (TESTER.md).
   only help, troubleshooting and About Hune.
 - Address field aligned with the page, address on the left, few icons:
   the shield (safety only: connection, tracking protection, the site's
-  permissions with Remove buttons), the extensions button, and copy and
-  the star on hover. A bookmarks bar under the field, as wide as it.
+  permissions with Remove buttons), and one button for the site's tools:
+  link, screenshot, eyedropper, bookmark, extensions and permissions. A
+  bookmarks bar under the field, as wide as it, can be turned off.
 - Compact modes on Ctrl+B: everything hidden, top bar only or tab list
   only; they slide back on hover at the window's edge.
 - Window controls in Hune's style; Hune's fonts (Red Hat Display,
@@ -66,7 +73,12 @@ Linux package; Windows checks are pending (TESTER.md).
 - Creating a space asks what it is for, a name, an icon (16 of Hune's
   own) and a colour (8); the window takes the colour, which glides on
   switch.
-- A space can keep its own cookies and sign-ins (its own container).
+- Spaces share cookies and sign-ins; one can keep its own (its own
+  container), a box to tick when it is made; its card says which. Under a sign-in
+  field, and in the site panel, Hune offers the space where the site is
+  already signed in ("Signed in from Work · Open there"; it keeps only
+  the site and the space). A tab moved to a space with other cookies is
+  reopened in them ("Reopen in Work").
 - Space snapshots: save the tabs, open them later asleep.
 
 ## New tab and launcher
@@ -83,8 +95,11 @@ Linux package; Windows checks are pending (TESTER.md).
   trackers).
 - Import from Firefox-family browsers (bookmarks, history, cookies,
   passwords, open tabs, including Firefox from the Microsoft Store) and
-  from Chromium browsers (bookmarks, history, passwords through a CSV);
+  from Chromium browsers (bookmarks, history, open and pinned tabs, tab
+  groups, passwords through a CSV);
   in onboarding and settings. Copies are temporary and deleted.
+- Passwords page, with an optional primary password that locks saved
+  passwords after 15 minutes idle or on sleep.
 - `hune://memory`: what each tab and extension costs in memory.
 - Hune's history and bookmarks pages.
 - Customisable context menus, short by default (no external browser,

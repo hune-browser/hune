@@ -37,9 +37,9 @@ on:
       - gecko/hune/omni.ts
       - .github/workflows/hune-gecko-linux.yml
 
-# Deno's cache folder, out of the checkout (saved by green jobs only).
+# Deno's cache folder, next to the checkout (actions/cache refuses "..").
 env:
-  DENO_DIR: ${{ github.workspace }}/../deno-dir
+  DENO_DIR: ${{ github.workspace }}-deno
 
 permissions:
   contents: read

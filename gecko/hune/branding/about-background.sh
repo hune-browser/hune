@@ -1,6 +1,6 @@
 #!/bin/sh
 # Builds about-background.png (1280x640), the About dialog's backdrop:
-# night sky over a dune, in .da/tokens.css night colours. Original work.
+# night sky over a dune, in design/brand/tokens.css night colours. Original work.
 # Needs ImageMagick. Run from gecko/: sh hune/branding/about-background.sh
 set -e
 out=hune/branding/about-background.png

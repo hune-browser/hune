@@ -5,6 +5,7 @@ import {
   createWorkspaceSnapshotMetadata,
   extractUrlFromState,
   toNumber,
+  toWorkspaceSnapshotTab,
 } from "../utils/workspace-snapshot.ts";
 import type { TWorkspaceID } from "../utils/type.ts";
 import {
@@ -223,6 +224,27 @@ function testSnapshotMetadataPreservesRawIconCategories(): void {
 // Runner
 // ---------------------------------------------------------------------------
 
+function testSnapshotTabLeavesSessionStorageOut(): void {
+  const state = {
+    entries: [{ url: "https://a.example/", title: "A" }],
+    index: 1,
+    storage: { "https://a.example": { token: "secret" } },
+  };
+  const tab = {
+    getAttribute: () => null,
+    hasAttribute: (name: string) => name === "pending",
+  } as unknown as XULElement;
+  const got = toWorkspaceSnapshotTab(
+    tab,
+    state,
+    { isWorkspaceID: (_id): _id is TWorkspaceID => true },
+    false,
+  );
+  assert(!JSON.stringify(got).includes("secret"), "no session storage");
+  assertEquals(got.url, "https://a.example/", "the page is kept");
+  assert("storage" in state, "the tab's own state is left as it is");
+}
+
 export function runAllTests(): void {
   const tests: TestCase[] = [
     { name: "toNumber valid string", fn: testToNumberValidString },
@@ -252,6 +274,10 @@ export function runAllTests(): void {
     {
       name: "snapshot metadata preserves raw icon categories",
       fn: testSnapshotMetadataPreservesRawIconCategories,
+    },
+    {
+      name: "snapshot leaves sessionStorage out",
+      fn: testSnapshotTabLeavesSessionStorageOut,
     },
   ];
 

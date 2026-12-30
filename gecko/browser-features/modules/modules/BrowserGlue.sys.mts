@@ -347,7 +347,12 @@ const JS_WINDOW_ACTORS: {
 // - Created in every frame of every page for a feature Hune leaves out of
 //   the bundle (browser-features/chrome/common/mod.ts): web apps (pwa) and
 //   web panels (panel-sidebar).
-const HUNE_UNUSED_ACTORS = ["NRProgressiveWebApp", "NRWebPanelClipboard"];
+// - Floorp's plugin store, broken since Firefox 162.
+const HUNE_UNUSED_ACTORS = [
+  "NRProgressiveWebApp",
+  "NRWebPanelClipboard",
+  "NRPluginStore",
+];
 // - Floorp OS (off and hidden in Hune): registered with its modules, only in
 //   a profile where it was turned on (NoranekoStartup.sys.mts).
 const FLOORP_OS_ACTORS = ["NRWebScraper"];

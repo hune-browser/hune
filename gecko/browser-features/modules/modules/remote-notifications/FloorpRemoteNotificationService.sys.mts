@@ -17,6 +17,7 @@ import type {
   RemoteNotificationFeed,
   RemoteNotificationHistory,
   RemoteNotificationPrefType,
+  SnapshotNotificationChannel,
 } from "./types.ts";
 
 const { AppConstants } = ChromeUtils.importESModule(
@@ -32,7 +33,14 @@ const { setTimeout, clearTimeout } = ChromeUtils.importESModule(
 const FEED_URL_PREF = "hune.notifications.feedUrl";
 const ENABLED_PREF = "hune.notifications.enabled";
 const DISABLE_ENV = "FLOORP_DISABLE_REMOTE_NOTIFICATIONS";
-const HISTORY_PREF = "hune.notifications.history.v1";
+const SNAPSHOT_CHANNEL: SnapshotNotificationChannel | undefined =
+  AppConstants.MOZ_UPDATE_CHANNEL === "daylight" ||
+    AppConstants.MOZ_UPDATE_CHANNEL === "starlight"
+    ? AppConstants.MOZ_UPDATE_CHANNEL
+    : undefined;
+const HISTORY_PREF = SNAPSHOT_CHANNEL
+  ? `hune.notifications.history.v2.${SNAPSHOT_CHANNEL}`
+  : "hune.notifications.history.v1";
 const LAST_CHECK_PREF = "hune.notifications.lastCheck";
 const INITIAL_DELAY_PREF = "hune.notifications.initialDelayMs";
 const INTERVAL_PREF = "hune.notifications.intervalHours";
@@ -244,7 +252,7 @@ function usableFeedUrl(urlText: string): boolean {
 
 function parseFeed(payloadText: string): RemoteNotificationFeed | null {
   try {
-    return validateNotificationFeed(JSON.parse(payloadText));
+    return validateNotificationFeed(JSON.parse(payloadText), SNAPSHOT_CHANNEL);
   } catch {
     return null;
   }
@@ -263,7 +271,11 @@ async function fetchValidatedFeed(
 }
 
 async function loadVerifiedFeed(): Promise<RemoteNotificationFeed | null> {
-  const feedUrl = prefString(FEED_URL_PREF, DEFAULT_FEED_URL);
+  const startupMode = prefString("nora.startup.mode", "");
+  const feedUrl =
+    SNAPSHOT_CHANNEL && startupMode !== "dev" && startupMode !== "test"
+      ? DEFAULT_FEED_URL
+      : prefString(FEED_URL_PREF, DEFAULT_FEED_URL);
   if (!usableFeedUrl(feedUrl)) {
     console.error(
       "[HuneRemoteNotifications] feed URL is not allowed",
@@ -369,8 +381,13 @@ function targetingLocales(): string[] {
 function targetingContext(now: Date) {
   return {
     now,
+    channel: SNAPSHOT_CHANNEL,
     appVersion: String(NoranekoConstants.version2),
-    firefoxVersion: AppConstants.MOZ_APP_VERSION,
+    firefoxVersion: SNAPSHOT_CHANNEL
+      ? AppConstants.MOZ_APP_VERSION_DISPLAY
+      : AppConstants.MOZ_APP_VERSION,
+    compareGeckoVersions: (left: string, right: string) =>
+      Services.vc.compare(left, right),
     os: Services.appinfo.OS,
     locales: targetingLocales(),
     designInterface: currentDesignInterface(),

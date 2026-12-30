@@ -8,8 +8,16 @@
 // keep it until they wake. This gives them the title their page would
 // have today, from the pages' own dictionaries (hune/chrome/pages/
 // locales/*.js, same keys as the pages' <title>), without waking them.
+//
+// They are not drawn asleep either (HUNE_PAGE_ATTR, folders.css): these
+// pages live in the main process, Firefox never unloads one, and one the
+// session has not loaded yet opens at once.
 
+import { isHunePage } from "../hune-pages/url.ts";
 import { huneLang } from "./locale.ts";
+
+/** On an unloaded tab of one of Hune's pages: no sleeping look. */
+export const HUNE_PAGE_ATTR = "hune-page";
 
 /** Hune's pages, by address, with their English <title>. */
 export const HUNE_PAGE_TITLES: Record<string, string> = {
@@ -93,6 +101,23 @@ function tabUrl(tab: TabLike): string {
   return tab.linkedBrowser?.currentURI?.spec ?? "";
 }
 
+/** Whether a tab, asleep or awake, is on one of Hune's own pages. */
+export function onHunePage(tab: TabLike): boolean {
+  return isHunePage(
+    tab.hasAttribute("pending")
+      ? tabUrl(tab)
+      : tab.linkedBrowser?.currentURI?.spec ?? "",
+  );
+}
+
+/** Says on an unloaded tab whether it is one of Hune's pages. */
+function markPage(tab: TabLike): void {
+  tab.toggleAttribute(
+    HUNE_PAGE_ATTR,
+    tab.hasAttribute("pending") && onHunePage(tab),
+  );
+}
+
 /** Gives one sleeping tab its title in today's language. */
 function retitle(gb: TabBrowserLike, tab: TabLike, dict: Dict): void {
   if (!tab.hasAttribute("pending")) return;
@@ -106,11 +131,12 @@ function retitle(gb: TabBrowserLike, tab: TabLike, dict: Dict): void {
 /**
  * Keeps the titles of sleeping tabs on Hune's pages in the language of
  * the menus: when the session restores them, and when the language
- * changes. Returns the cleanup.
+ * changes; and says which are Hune's pages. Returns the cleanup.
  */
 export function sleepingTitles(gb: TabBrowserLike): () => void {
   const onRestoring = (e: Event) => {
     const tab = e.target as TabLike;
+    markPage(tab);
     // SessionStore sets the saved title right after this event.
     globalThis.setTimeout(() => retitle(gb, tab, pageDict(huneLang())), 0);
   };
@@ -121,20 +147,29 @@ export function sleepingTitles(gb: TabBrowserLike): () => void {
     const changed = (e as CustomEvent<{ changed?: string[] }>).detail?.changed;
     if (!changed?.includes("label")) return;
     const tab = e.target as TabLike;
+    markPage(tab);
     globalThis.setTimeout(() => retitle(gb, tab, pageDict(huneLang())), 0);
   };
   const all = () => {
     const dict = pageDict(huneLang());
-    for (const tab of gb.tabs) retitle(gb, tab, dict);
+    for (const tab of gb.tabs) {
+      markPage(tab);
+      retitle(gb, tab, dict);
+    }
   };
+  // A site put to sleep: a tab restored on one of Hune's pages may have
+  // gone elsewhere since.
+  const onDiscarded = (e: Event) => markPage(e.target as TabLike);
   const observer = { observe: all };
   gb.tabContainer.addEventListener("SSTabRestoring", onRestoring);
   gb.tabContainer.addEventListener("TabAttrModified", onLabel);
+  gb.tabContainer.addEventListener("TabBrowserDiscarded", onDiscarded);
   Services.obs.addObserver(observer, "intl:app-locales-changed");
   all();
   return () => {
     gb.tabContainer.removeEventListener("SSTabRestoring", onRestoring);
     gb.tabContainer.removeEventListener("TabAttrModified", onLabel);
+    gb.tabContainer.removeEventListener("TabBrowserDiscarded", onDiscarded);
     Services.obs.removeObserver(observer, "intl:app-locales-changed");
   };
 }

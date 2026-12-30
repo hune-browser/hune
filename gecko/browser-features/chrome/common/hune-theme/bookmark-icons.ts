@@ -14,7 +14,7 @@
 // the text colour, never too dark), and an icon that arrives later changes
 // the stored one, not the item's address.
 
-import { DARK_ICON, iconLightness } from "../hune-tabs/icons.ts";
+import { darkIcon } from "../hune-tabs/icons.ts";
 
 export const DARK_ICON_ATTR = "hune-dark-icon";
 
@@ -43,8 +43,8 @@ export function darkBookmarkIcons(doc: Document): () => void {
     "resource://gre/modules/PlacesUtils.sys.mjs",
   ) as { PlacesUtils: Places };
   const seen = new Map<string, boolean>();
-  const lightness = (src: string) =>
-    new Promise<number | null>((resolve) => {
+  const pixels = (src: string) =>
+    new Promise<ArrayLike<number> | null>((resolve) => {
       const img = new win.Image(16, 16);
       img.onload = () => {
         try {
@@ -58,7 +58,7 @@ export function darkBookmarkIcons(doc: Document): () => void {
           }) as CanvasRenderingContext2D | null;
           if (!ctx) return resolve(null);
           ctx.drawImage(img, 0, 0, 16, 16);
-          resolve(iconLightness(ctx.getImageData(0, 0, 16, 16).data));
+          resolve(ctx.getImageData(0, 0, 16, 16).data);
         } catch {
           resolve(null);
         }
@@ -77,8 +77,8 @@ export function darkBookmarkIcons(doc: Document): () => void {
           Services.io.newURI(url),
           16,
         );
-        const l = icon ? await lightness(icon.dataURI.spec) : null;
-        dark = l !== null && l < DARK_ICON;
+        const px = icon ? await pixels(icon.dataURI.spec) : null;
+        dark = px !== null && darkIcon(px);
         seen.set(url, dark);
       } catch {
         return;

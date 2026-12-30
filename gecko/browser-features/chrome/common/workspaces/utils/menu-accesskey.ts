@@ -12,6 +12,13 @@ export function getWorkspaceMenuAccessKey(
   fallbackAccessKeys: string[] = ["K", "W", "F"],
 ): string {
   const usedKeys = new Set<string>();
+  // Hune (#270): a closed menu's rows are only checked by their attributes;
+  // their style is read while the menu opens (popupshowing, popupshown).
+  // Reading it at every change of the closed tab menu cost about 20 ms per
+  // window start.
+  const popupState = (menu.parentElement as { state?: string } | null)
+    ?.state;
+  const readStyle = popupState !== "closed";
   for (const sibling of menu.parentElement?.children ?? []) {
     if (
       sibling === menu ||
@@ -19,7 +26,9 @@ export function getWorkspaceMenuAccessKey(
     ) {
       continue;
     }
-    const style = menu.ownerDocument.defaultView?.getComputedStyle(sibling);
+    const style = readStyle
+      ? menu.ownerDocument.defaultView?.getComputedStyle(sibling)
+      : null;
     if (
       sibling.getAttribute("hidden") === "true" ||
       sibling.getAttribute("collapsed") === "true" ||

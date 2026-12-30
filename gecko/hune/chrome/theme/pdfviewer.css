@@ -1,0 +1,32 @@
+/* The PDF viewer in Hune's colours: pdf.js's own colour variables mapped to
+ * Hune's, day and night (light-dark() follows the theme). This is not a sheet
+ * of its own: hune/apply.ts appends it to pdf.js's viewer.css, which only the
+ * built-in viewer loads (resource://pdf.js is not open to web pages), so no
+ * web page can receive these rules, whatever it puts on its root. The viewer's
+ * policy allows fonts from resource: only, so its type stays the system's.
+ * Skipped in forced colours. Measured by the QA check `theme-media`. */
+@media not (forced-colors: active) {
+  :root {
+    --main-color: light-dark(#2B2118, #F3EADF) !important;
+    --body-bg-color: light-dark(#F3E7D6, #0E0C11) !important;
+    --progressBar-color: #E0763A !important;
+    --toolbar-bg-color: light-dark(#FFFAF3, #1A1720) !important;
+    --toolbar-border-color: light-dark(#E8D9C4, #2A2530) !important;
+    --toolbar-icon-bg-color: light-dark(#5C4C3C, #CFC3B5) !important;
+    --sidebar-toolbar-bg-color: light-dark(#FFFAF3, #1A1720) !important;
+    --sidebar-narrow-bg-color: light-dark(#FBF6EE, #15121A) !important;
+    --button-hover-color: light-dark(rgba(43, 33, 24, .09), rgba(243, 234, 223, .1)) !important;
+    --toggled-btn-bg-color: light-dark(rgba(43, 33, 24, .11), rgba(243, 234, 223, .14)) !important;
+    --dropdown-btn-bg-color: light-dark(rgba(43, 33, 24, .055), rgba(243, 234, 223, .06)) !important;
+    --separator-color: light-dark(rgba(43, 33, 24, .09), rgba(243, 234, 223, .08)) !important;
+    --field-color: light-dark(#2B2118, #F3EADF) !important;
+    --field-bg-color: light-dark(#FFFCF7, #15121A) !important;
+    --field-border-color: light-dark(rgba(43, 33, 24, .16), rgba(243, 234, 223, .15)) !important;
+    --doorhanger-bg-color: light-dark(#FFFAF3, #1A1720) !important;
+    --doorhanger-border-color: light-dark(#E8D9C4, #2A2530) !important;
+    --text-primary-color: light-dark(#2B2118, #F3EADF) !important;
+  }
+  :root :is(.toolbarField, #numPages, select, .toolbarButton, .dropdownToolbarButton) {
+    border-radius: 8px !important;
+  }
+}

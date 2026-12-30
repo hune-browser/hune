@@ -12,11 +12,14 @@ import {
 import { isNewTabKey, isUntouched } from "../keys.ts";
 
 function testKey(): void {
-  assert(isNewTabKey({ key: "t", ctrlKey: true }), "Ctrl+T");
-  assert(isNewTabKey({ key: "T", ctrlKey: true }), "Caps lock");
-  assert(!isNewTabKey({ key: "t", ctrlKey: true, shiftKey: true }), "reopen");
-  assert(!isNewTabKey({ key: "t", ctrlKey: true, altKey: true }), "Alt");
-  assert(!isNewTabKey({ key: "t" }), "plain t");
+  assert(isNewTabKey({ key: "t", ctrlKey: true }, false), "Ctrl+T");
+  assert(isNewTabKey({ key: "T", ctrlKey: true }, false), "Caps lock");
+  assert(
+    !isNewTabKey({ key: "t", ctrlKey: true, shiftKey: true }, false),
+    "reopen",
+  );
+  assert(!isNewTabKey({ key: "t", ctrlKey: true, altKey: true }, false), "Alt");
+  assert(!isNewTabKey({ key: "t" }, false), "plain t");
   assert(isNewTabKey({ key: "t", metaKey: true }, true), "Cmd+T");
   assert(!isNewTabKey({ key: "t", ctrlKey: true }, true), "Ctrl on mac");
 }

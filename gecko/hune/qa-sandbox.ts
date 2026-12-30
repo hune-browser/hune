@@ -68,16 +68,33 @@ export interface LaunchOptions {
   args: string[];
   /** Added to the process environment; the sandbox always wins. */
   env?: Record<string, string>;
-  stdout?: "piped" | "null" | "inherit";
-  stderr?: "piped" | "null" | "inherit";
+  /** Read by the caller, which gives both; without them the output is dropped. */
+  stdout?: "piped";
+  stderr?: "piped";
   cwd?: string;
   /** An existing sandbox (from `isolatedEnv`), to read its folders afterwards. */
   sandbox?: Record<string, string>;
 }
 
+/** Reads and drops what a browser prints, until it has quit. */
+function dropOutput(child: Deno.ChildProcess): void {
+  const quit = new AbortController();
+  child.status.finally(() => quit.abort());
+  for (const stream of [child.stdout, child.stderr]) {
+    stream.pipeTo(new WritableStream(), { signal: quit.signal })
+      .catch(() => {});
+  }
+}
+
 /**
  * Starts a browser (Hune, or another one the bench compares with) in a
  * sandbox. Returns the process and the sandbox it runs in.
+ *
+ * Its standard output and error are pipes, never the null device (#398).
+ * Gecko's launcher process passes on files and pipes only, but the browser
+ * still gets the null device's number. When that number names one of the
+ * browser's own files, the sandbox gives it to every child process and
+ * Windows refuses to create them: no page loads in that session.
  */
 export function launchHune(
   exe: string,
@@ -88,10 +105,11 @@ export function launchHune(
   const child = spawn(exe, {
     args: options.args,
     env: { ...(options.env ?? {}), ...sandbox },
-    stdout: options.stdout ?? "null",
-    stderr: options.stderr ?? "null",
+    stdout: "piped",
+    stderr: "piped",
     ...(options.cwd ? { cwd: options.cwd } : {}),
   });
+  if (!options.stdout) dropOutput(child);
   return { child, sandbox };
 }
 

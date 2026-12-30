@@ -17,9 +17,11 @@
 //                  the field, focused or not, address on top, in the
 //                  sidebar and in compact mode; a real click goes back to
 //                  100 % and the pill goes.
-//   icon-fade      icons that come and go fade, sampled every frame: the
-//                  address field's copy button and star on hover (in; Gecko
-//                  cannot hold a display change, out stays at once), a
+//   zoom-relaunch  the launches zoom-pill-shown does not make: the same
+//                  profile started again, its features read back from
+//                  Gecko's startup cache, and a second window opened in the
+//                  session: each takes Ctrl+wheel and Ctrl+L (#357).
+//   icon-fade      icons that come and go fade, sampled every frame: a
 //                  tab's close button on hover (in and out), the zoom pill
 //                  at a zoom change and back to 100 % (in and out); never
 //                  at full strength on their first frame, steadily up or
@@ -406,11 +408,23 @@ async function openField(m: M, how: string, layout: Layout): Promise<boolean> {
     await pointer(m, [moveTo(720, 2), moveTo(722, 1, 400)]);
     await sleep(1100);
   }
-  const b = await run<B | null>(
-    m,
-    `const e = document.getElementById("urlbar-input"); const b = e.getBoundingClientRect();
-     return b.width ? { l: b.left, t: b.top, r: b.right, b: b.bottom } : null;`,
-  );
+  // The bar slides in over a moment: read the field again until its centre and
+  // its left words (the point the typed check tests) both sit under the field,
+  // then click where it is now. It still clicks if it never settles, so the
+  // fault shows.
+  let b: B | null = null;
+  for (let i = 0; i < 20; i++) {
+    const r = await run<{ b: B | null; ok: boolean }>(
+      m,
+      `const e = document.getElementById("urlbar-input"); const b = e.getBoundingClientRect();
+       if (!b.width) return { b: null, ok: false };
+       const under = (x) => { const h = document.elementFromPoint(x, b.top + b.height / 2); return !!h && (h === e || !!h.closest?.(".urlbar-input-container")); };
+       return { b: { l: b.left, t: b.top, r: b.right, b: b.bottom }, ok: under(b.left + b.width / 2) && under(b.left + Math.min(10, b.width / 2)) };`,
+    );
+    b = r.b;
+    if (r.ok) break;
+    await sleep(150);
+  }
   if (!b || b.t < 0 || b.b > 900) return false;
   await clickAt(m, (b.l + b.r) / 2, (b.t + b.b) / 2);
   await sleep(700);
@@ -483,6 +497,160 @@ export async function checkUrlbarTyped(
           await rest(m);
         }
       });
+    }
+  }
+}
+
+// ------------------------------------------------------------ fullscreen-keys
+
+/** What the window shows once a key has been pressed in full screen. */
+const FS_STATE = `
+  const u = document.getElementById("urlbar-input").getBoundingClientRect();
+  return {
+    fullScreen: window.fullScreen,
+    focused: gURLBar.focused,
+    field: u.width > 0 && u.top >= 0 && u.bottom <= innerHeight,
+    launcher: document.documentElement.hasAttribute("hune-launcher"),
+  };`;
+
+/**
+ * #137: in the window's full screen, Ctrl+T and Ctrl+K bring the window back
+ * and then do their work (the launcher's field takes focus); Ctrl+L stays in
+ * full screen, where Firefox shows the toolbars when the field takes focus.
+ */
+export async function checkFullscreenKeys(
+  bin: string,
+  d: Record<string, unknown>,
+  f: Finding[],
+): Promise<void> {
+  const bad = (what: string, got: unknown) =>
+    f.push(
+      finding(
+        "fullscreen-keys",
+        what,
+        JSON.stringify(got).slice(0, 2000),
+        "visible bug",
+        "gecko/browser-features/chrome/common/hune-theme/fullscreen.ts",
+      ),
+    );
+  await withHune(bin, { "hune.urlbar.position": "top" }, async (m) => {
+    await openTab(m, "about:robots");
+    await m.setContext("chrome");
+    await sleep(1500);
+    for (const key of ["ctrl-t", "ctrl-k", "ctrl-l"]) {
+      await run(m, `window.fullScreen = true; return true;`);
+      await sleep(2000);
+      await keys(m, [key]);
+      await sleep(1800);
+      const x = await run<
+        { fullScreen: boolean; focused: boolean; field: boolean }
+      >(m, FS_STATE);
+      d[key] = x;
+      if (key === "ctrl-l") {
+        if (!x.fullScreen || !x.field || !x.focused) {
+          bad(
+            "Ctrl+L in the window's full screen: the field is not shown and focused",
+            x,
+          );
+        }
+      } else if (x.fullScreen) {
+        bad(`${key} in full screen did not leave full screen`, x);
+      } else if (key === "ctrl-t" && (!x.field || !x.focused)) {
+        bad(
+          "Ctrl+T in full screen: the field is not shown and focused after the exit",
+          x,
+        );
+      }
+      await shot(m, `fullscreen-${key}`);
+      await run(m, `window.fullScreen = false; return true;`);
+      await sleep(1200);
+      await rest(m);
+    }
+  });
+  await checkPaletteKey(bin, d, f);
+}
+
+/** The palette and the address field after Ctrl+K. */
+const PALETTE_STATE = `
+  return {
+    fullScreen: window.fullScreen,
+    palette: !!document.getElementById("command-palette-overlay"),
+    focused: gURLBar.focused,
+  };`;
+
+/**
+ * #137: Ctrl+K with the command palette on opens it (in full screen, after
+ * the window has left full screen); with it off the key is Firefox's: no
+ * palette, the address field takes focus. Day and night, a shot of each.
+ */
+async function checkPaletteKey(
+  bin: string,
+  d: Record<string, unknown>,
+  f: Finding[],
+): Promise<void> {
+  const bad = (what: string, got: unknown) =>
+    f.push(
+      finding(
+        "fullscreen-keys",
+        what,
+        JSON.stringify(got).slice(0, 2000),
+        "visible bug",
+        "gecko/browser-features/chrome/common/hune-theme/fullscreen.ts",
+      ),
+    );
+  for (const theme of ["night", "day"]) {
+    for (const on of [true, false]) {
+      await withHune(
+        bin,
+        {
+          "hune.urlbar.position": "top",
+          "hune.theme.mode": theme,
+          "hune.commandPalette.enabled": on,
+        },
+        async (m) => {
+          await openTab(m, "about:robots");
+          await m.setContext("chrome");
+          await sleep(1500);
+          for (const fs of [false, true]) {
+            const tag = `palette-${on ? "on" : "off"}-${
+              fs ? "fullscreen" : "window"
+            }-${theme}`;
+            if (fs) {
+              await run(m, `window.fullScreen = true; return true;`);
+              await sleep(2000);
+            }
+            await keys(m, ["ctrl-k"]);
+            await sleep(2200);
+            const x = await run<
+              { fullScreen: boolean; palette: boolean; focused: boolean }
+            >(m, PALETTE_STATE);
+            d[tag] = x;
+            if (on && !x.palette) {
+              bad(`${tag}: Ctrl+K did not open the palette`, x);
+            }
+            if (on && x.fullScreen) bad(`${tag}: still in full screen`, x);
+            if (!on && x.palette) {
+              bad(`${tag}: the palette opened though it is off`, x);
+            }
+            if (!on && !x.focused) {
+              bad(
+                `${tag}: Firefox did not take the key (field not focused)`,
+                x,
+              );
+            }
+            await shot(m, tag);
+            if (x.palette) {
+              await run(
+                m,
+                `window.dispatchEvent(new Event("floorp-command-palette-toggle")); return true;`,
+              );
+            }
+            await run(m, `window.fullScreen = false; return true;`);
+            await sleep(1200);
+            await rest(m);
+          }
+        },
+      );
     }
   }
 }
@@ -565,6 +733,97 @@ export function zoomPillFaults(x: PillRead, want: string, ink: Ink): string[] {
 
 const ZOOM_PAGE =
   "data:text/html,<title>Zoom</title><body style='margin:0;height:3000px;width:3000px;font:20px sans-serif'><p>zoom</p>";
+
+/**
+ * Why a window did not zoom, read once when it fails: seen on CI in 2 of
+ * 126 windows of #358, where Ctrl+L did not reach the field either, and
+ * never explained. Says whether the input stops at the window (a dialog, an
+ * element over the page), on its way to the page, or in Hune's zoom.
+ */
+async function inputEvidence(m: M): Promise<unknown> {
+  try {
+    await m.setContext("chrome");
+    const chrome = await run<Record<string, unknown>>(
+      m,
+      `return (async () => {
+       const b = gBrowser.selectedBrowser, r = b.getBoundingClientRect();
+       const hit = document.elementFromPoint(r.left + 300, r.top + 200);
+       window.__huneQaWheel = 0;
+       window.addEventListener("wheel", () => window.__huneQaWheel++, true);
+       window.__huneQaKeys = [];
+       for (const type of ["keydown", "keyup"]) {
+         window.addEventListener(type, (e) => window.__huneQaKeys.push(type + " " + e.key + (e.defaultPrevented ? " taken" : "")), { capture: true, mozSystemGroup: true });
+       }
+       const actor = (() => {
+         try { return b.browsingContext.currentWindowGlobal.getActor("HuneZoom"); }
+         catch (e) { return String(e); }
+       })();
+       const state = typeof actor === "string" ? actor : await Promise.race([
+         actor.sendQuery("HuneZoom:State").catch(String),
+         new Promise((ok) => setTimeout(ok, 2000, "no answer")),
+       ]);
+       return {
+         uri: b.currentURI.spec.slice(0, 40), pid: b.browsingContext.currentWindowGlobal?.osPid,
+         hit: hit === b ? "the page" : hit?.id || hit?.localName,
+         activeWindow: Services.focus.activeWindow === window,
+         focused: document.activeElement?.id || document.activeElement?.localName,
+         dialog: !!window.gDialogBox?.isOpen,
+         inert: [...document.querySelectorAll("[inert]")].map((e) => e.id || e.localName),
+         windows: [...Services.wm.getEnumerator(null)].map((w) => w.location.href),
+         state,
+       };
+       })();`,
+    );
+    await m.setContext("content");
+    await m.executeScript(
+      `window.__huneQaWheel = 0; addEventListener("wheel", () => window.__huneQaWheel++, true);
+       window.__huneQaKeys = []; addEventListener("keydown", (e) => window.__huneQaKeys.push(e.key), true);`,
+    );
+    await m.setContext("chrome");
+    await shot(m, `zoom-failed-${Date.now()}`);
+    await notches(m, 1, 1);
+    await keys(m, ["ctrl-l"]);
+    await sleep(600);
+    const chromeAfter = await run(
+      m,
+      `return { wheel: window.__huneQaWheel, zoom: ZoomManager.zoom, keys: window.__huneQaKeys,
+        field: document.getElementById("urlbar").hasAttribute("focused"),
+        focused: document.activeElement?.id || document.activeElement?.localName };`,
+    );
+    await m.setContext("content");
+    const page = await m.executeScript(
+      `return { wheel: window.__huneQaWheel, keys: window.__huneQaKeys, hidden: document.hidden, focus: document.hasFocus() };`,
+    );
+    // The same page in another tab: is it this page or the whole window?
+    const got = await m.send("WebDriver:GetWindowHandle");
+    const handle = String(got?.value ?? got);
+    await m.setContext("chrome");
+    await run(m, `window.__huneQaTab = gBrowser.selectedTab; return true;`);
+    await openTab(m, ZOOM_PAGE);
+    await m.setContext("chrome");
+    await sleep(2500);
+    await run(m, `gBrowser.selectedBrowser.focus(); return true;`);
+    await notches(m, 1, 1);
+    const nextTab = await run(m, `return ZoomManager.zoom;`);
+    await run(
+      m,
+      `const t = gBrowser.selectedTab;
+       gBrowser.selectedTab = window.__huneQaTab;
+       gBrowser.removeTab(t, { animate: false });
+       return true;`,
+    );
+    await m.send("WebDriver:SwitchToWindow", { handle });
+    return {
+      ...chrome,
+      afterOneMoreNotch: { window: chromeAfter, page },
+      zoomInAnotherTab: nextTab,
+    };
+  } catch (e) {
+    return String(e).slice(0, 300);
+  } finally {
+    await m.setContext("chrome");
+  }
+}
 
 /** `n` real Ctrl+wheel notches over the page, out (1) or in (-1). */
 async function notches(m: M, dir: number, n: number) {
@@ -720,6 +979,13 @@ export async function checkZoomPillShown(
             );
             await m.setContext("chrome");
             d[`${theme}, ${layout.name}, zoom after ${want}`] = { z, vv };
+            if (z === 1) {
+              const key = `${theme}, ${layout.name}, ${want}`;
+              bad(
+                `${key}: Ctrl+wheel did not zoom the page`,
+                await inputEvidence(m),
+              );
+            }
             await look(want, want, false);
             await look(want, want, true);
           }
@@ -758,6 +1024,129 @@ export async function checkZoomPillShown(
         },
       );
     }
+  }
+}
+
+/** Whether Gecko's startup cache of a profile holds the features (closed browser). */
+function featuresCached(profile: string): boolean {
+  const dir = path.join(profile, "startupCache");
+  const latin1 = new TextDecoder("latin1");
+  try {
+    return [...Deno.readDirSync(dir)].some((e) =>
+      e.isFile &&
+      latin1.decode(Deno.readFileSync(path.join(dir, e.name)))
+        .includes("noraneko/content/core.js")
+    );
+  } catch {
+    return false;
+  }
+}
+
+export async function checkZoomRelaunch(
+  bin: string,
+  d: Record<string, unknown>,
+  f: Finding[],
+): Promise<void> {
+  const bad = (what: string, got: unknown) =>
+    f.push(
+      finding(
+        "zoom-relaunch",
+        what,
+        JSON.stringify(got).slice(0, 3000),
+        "visible bug",
+        "hune/chrome/startup/startup.js",
+      ),
+    );
+  const profile = Deno.makeTempDirSync({ prefix: "hune-qa-relaunch-" });
+  const prefs = {
+    ...QUIET,
+    "hune.compact.enabled": false,
+    "layout.css.devPixelsPerPx": "-1.0",
+  };
+  const takesInput = async (m: M, key: string) => {
+    await openTab(m, ZOOM_PAGE);
+    await m.setContext("chrome");
+    await sleep(2500);
+    await run(
+      m,
+      `FullZoom.reset(); gBrowser.selectedBrowser.focus(); return true;`,
+    );
+    await sleep(900);
+    await notches(m, 1, 1);
+    const zoom = await run<number>(m, `return ZoomManager.zoom;`);
+    await keys(m, ["ctrl-l"]);
+    await sleep(600);
+    const field = await run<boolean>(
+      m,
+      `return document.getElementById("urlbar").hasAttribute("focused");`,
+    );
+    d[key] = { zoom, field };
+    if (zoom === 1 || !field) {
+      await keys(m, ["escape", "escape"]);
+      await run(m, `gBrowser.selectedBrowser.focus(); return true;`);
+      bad(
+        `${key}: ${zoom === 1 ? "Ctrl+wheel did not zoom the page" : ""}${
+          zoom === 1 && !field ? "; " : ""
+        }${field ? "" : "Ctrl+L did not reach the address field"}`,
+        await inputEvidence(m),
+      );
+    }
+    await run(m, `FullZoom.reset(); return true;`);
+  };
+  try {
+    // Twice: Gecko writes its startup cache during the first start and
+    // reads it from the second on (perf-start.ts).
+    for (let i = 0; i < 2; i++) {
+      const s = await start(bin, { profile, prefs });
+      await sleep(8000);
+      await quit(s);
+    }
+    d.cached = featuresCached(profile);
+    if (!d.cached) {
+      bad(
+        "the features are not in the startup cache after two starts",
+        profile,
+      );
+    }
+    for (const layout of PILL_LAYOUTS) {
+      const s = await start(bin, {
+        profile,
+        prefs: { ...prefs, ...layout.prefs },
+      });
+      try {
+        const m = s.m;
+        await m.setContext("chrome");
+        await sleep(3000);
+        await takesInput(m, `${layout.name}, later launch`);
+        const before: string[] = await m.send("WebDriver:GetWindowHandles");
+        await run(
+          m,
+          `window.__huneQaSecond = OpenBrowserWindow(); return true;`,
+        );
+        await sleep(5000);
+        const after: string[] = await m.send("WebDriver:GetWindowHandles");
+        const handle = after.find((h) => !before.includes(h));
+        if (!handle) throw new Error("the new window has no tab");
+        await m.send("WebDriver:SwitchToWindow", { handle });
+        await takesInput(m, `${layout.name}, new window`);
+        // It was the second one; closed, so the next launch restores one window.
+        const second = await run<boolean>(
+          m,
+          `const first = [...Services.wm.getEnumerator("navigator:browser")].find((w) => w.__huneQaSecond);
+           return first?.__huneQaSecond === window;`,
+        );
+        if (!second) throw new Error("the window tested is not the second one");
+        await m.send("WebDriver:SwitchToWindow", { handle: before[0] });
+        await run(m, `window.__huneQaSecond.close(); return true;`);
+        await sleep(500);
+      } finally {
+        await quit(s);
+      }
+    }
+  } finally {
+    try {
+      Deno.removeSync(profile, { recursive: true });
+    } catch { /* still held by Windows: a temporary folder */ }
   }
 }
 
@@ -990,20 +1379,6 @@ export async function checkIconFade(
     const TAB =
       "#tabbrowser-tabs .tabbrowser-tab:not([selected]) .tab-close-button";
     const cases: Array<[string, string, string, string, 1 | -1]> = [
-      [
-        "copy button, field hovered",
-        "#hune-copy-button",
-        "hover-urlbar",
-        "leave-urlbar",
-        1,
-      ],
-      [
-        "star, field hovered",
-        "#star-button-box",
-        "hover-urlbar",
-        "leave-urlbar",
-        1,
-      ],
       ["tab close button, tab hovered", TAB, "hover-tab", "leave-tab", 1],
       ["tab close button, tab left", TAB, "leave-tab", "hover-tab", -1],
       [

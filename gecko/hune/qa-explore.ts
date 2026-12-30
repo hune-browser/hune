@@ -50,7 +50,7 @@ const OTHER_BRAND = /\b(floorp|firefox|noraneko|mozilla)\b/i;
 
 /** Controls never switched by the explorer: they leave the page or the machine. */
 const DANGER =
-  /restart|redémarr|hardware|accélération|acceleration|default browser|par défaut|sync|delete|supprim|clear|effacer|reset|réinit|remove|retirer|erase|forget|oublier|sign|connexion|password|mot de passe|import|export|update|mise à jour|language|langue|sprache|proxy|dns|telemetry|download folder/i;
+  /restart|redémarr|hardware|accélération|acceleration|default browser|par défaut|sync|delete|supprim|clear|effacer|ublock|reset|réinit|remove|retirer|erase|forget|oublier|sign|connexion|password|mot de passe|import|export|update|mise à jour|language|langue|sprache|proxy|dns|telemetry|download folder/i;
 
 export const POPUPS_OPEN = `
   return [...document.querySelectorAll("menupopup, panel")]
@@ -173,8 +173,11 @@ export const TOGGLE = `
   const root = document.querySelector(rootSel) ?? document.body;
   const re = new RegExp(danger, "i");
   const wait = (t) => new Promise((r) => setTimeout(r, t));
-  const label = (el) => (el.closest("label")?.textContent ?? el.getAttribute("aria-label") ??
-    el.closest(".row, .setting, .srow, li, section")?.querySelector("h3, .title, .label, span")?.textContent ?? el.id ?? "").trim().slice(0, 80);
+  // Hune's switches and lists are named by another element.
+  const named = (el) => document.getElementById((el.matches(".hui-select") ? el.querySelector("button") : el)
+    ?.getAttribute("aria-labelledby") ?? "")?.textContent || null;
+  const label = (el) => (named(el) ?? el.closest("label")?.textContent ?? el.getAttribute("aria-label") ??
+    el.closest(".row, .setting, .srow, li, section")?.querySelector("h3, .t, .title, .label, span")?.textContent ?? el.id ?? "").trim().slice(0, 80);
   const shown = (el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && !el.disabled; };
   const out = [];
   const controls = [...root.querySelectorAll('input[type=checkbox], [role=switch], input[type=radio], .hui-select')]
@@ -844,9 +847,9 @@ export async function explore(o: PhaseOptions): Promise<void> {
          menu.hidePopup();
          await new Promise((r) => setTimeout(r, 900));
          const deleted = gBrowser.getAllTabGroups().length;
-         const toast = [...document.querySelectorAll("#hune-undo-toast")]
+         const toast = [...document.querySelectorAll("#hune-toast")]
            .find((e) => e.getBoundingClientRect().width > 0);
-         const undo = toast?.querySelector(".hune-undo-button");
+         const undo = toast?.querySelector(".hune-toast-button");
          undo?.click();
          await new Promise((r) => setTimeout(r, 900));
          return { undoPrefs, before, deleted, toast: !!toast, undone: gBrowser.getAllTabGroups().length };`,
@@ -1394,13 +1397,17 @@ export async function explore(o: PhaseOptions): Promise<void> {
       await act(`sidebar-${view}`, async (m) => {
         const r = await chrome<string>(
           m,
-          `try { await SidebarController.show(arguments[0]); } catch (e) { return "error " + e; }
+          `Services.prefs.setBoolPref("hune.sidebar.upstreamPanels", true);
+           try { await SidebarController.show(arguments[0]); } catch (e) { return "error " + e; }
            await new Promise((r) => setTimeout(r, 1200));
            return SidebarController.isOpen ? SidebarController.currentID : "closed";`,
           [view],
         );
         await shot(m, shots, view);
-        await chrome(m, "SidebarController.hide(); return true;");
+        await chrome(
+          m,
+          `SidebarController.hide(); Services.prefs.clearUserPref("hune.sidebar.upstreamPanels"); return true;`,
+        );
         if (r !== view) {
           rec.add("bars", `the ${view} panel does not open`, "visible bug", {
             error: r,
@@ -1634,6 +1641,8 @@ export async function explore(o: PhaseOptions): Promise<void> {
         await sleep(700);
         await shot(m, shots, `settings-${id}`);
         if (o.quick) return;
+        // The capture leaves the chrome context: the controls are the page's.
+        await m.setContext("content");
         const res = await exec(m, TOGGLE, [
           `[id="${id}"]`,
           SAFE_DANGER,
@@ -1701,6 +1710,7 @@ export async function explore(o: PhaseOptions): Promise<void> {
         );
         return;
       }
+      await m.setContext("content");
       const res = await exec(m, TOGGLE, ["body", SAFE_DANGER, 20]) as {
         restored?: boolean;
         name: string;

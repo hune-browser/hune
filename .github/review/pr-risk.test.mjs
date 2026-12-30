@@ -24,7 +24,7 @@ const CASES = [
   ['gecko/HANDOFF.md\ngecko/hune/TOUCHED.md\ngecko/docs/releases.md', 'low', 'none', []],
   ['site/README.md', 'low', 'none', []],
   // Only Markdown is documentation: any other file gets at least the small model.
-  ['.da/brand.html', 'medium', 'light', []],
+  ['design/brand/brand.html', 'medium', 'light', []],
   ['docs/notes.txt', 'medium', 'light', []],
   ['docs/shots/day.png', 'medium', 'light', []],
   ['design/refonte/mockup.html\ndocs/a.md', 'medium', 'light', []],
@@ -275,12 +275,19 @@ test('workflow: forks reviewed without running their code; secrets only where ne
   const sdkStep = steps.find((s) => s.includes('id: sdk\n'));
   assert.doesNotMatch(sdkStep, /ANTHROPIC_API_KEY|secrets\./, 'the reviewer step has no key');
   assert.match(sdkStep, /ANTHROPIC_BASE_URL: \$\{\{ steps\.proxy\.outputs\.url \}\}/);
-  // Forks: only authors with write access are exempt; review:ok is consumed by the review it allows.
+  // Forks are reviewed on every commit with no maintainer label (2026-12-14); the caps below bound the spend.
   const gate = steps.find((s) => s.includes('id: pr\n'));
-  assert.match(gate, /\^\(OWNER\|MEMBER\|COLLABORATOR\)\$/);
-  assert.doesNotMatch(gate, /CONTRIBUTOR/);
+  assert.doesNotMatch(gate, /review:ok|consume_ok|OWNER\|MEMBER/);
+  assert.match(gate, /is a draft: no review until it is ready\."\n\s+else\n\s+go=true\n\s+fi/, 'a fork reaches go=true like any pull request');
+  assert.match(code, /MAX_PER_DAY: \$\{\{ vars\.PR_REVIEW_MAX_PER_DAY \|\| 3 \}\}/, 'the per-PR cap applies to every pull request, forks included');
   const labelsStep = steps.find((s) => s.includes('name: Risk labels and pending status'));
-  assert.match(labelsStep, /if \[ "\$CONSUME_OK" = true \]; then\n\s+gh api -X DELETE "repos\/\$REPO\/issues\/\$NUMBER\/labels\/review%3Aok"/);
+  assert.doesNotMatch(labelsStep, /CONSUME_OK|review%3Aok/);
+  const copyStep = steps.find((s) => s.includes('name: Labels and milestone from the linked issue'));
+  assert.match(copyStep, /select\(test\("\^\(review:\|risk:\|qa:\|/, 'labels that start a review or a QA run are never copied from an issue');
+  assert.match(copyStep, /continue-on-error: true/, 'a wrong issue number never costs the review');
+  assert.match(copyStep, /grep -oiE '\\b\(part of\|fixes\|closes\|refs\?\)/, 'the keyword has a word boundary ("prefixes #1" is not "fixes #1")');
+  assert.match(copyStep, /if ! gh api "repos\/\$REPO\/issues\/\$issue"[^\n]*::warning::[^\n]*exit 0; fi/, 'an unknown issue is a warning, not a failure');
+  assert.doesNotMatch(copyStep, /\$\{\{ (?!github\.token|github\.repository|steps\.pr\.outputs\.number)/, 'no pull-request text inside the step');
   // Costs: the cap counts this run's budget before the call, a reservation is written, unknown spend = budget.
   const cap = steps.find((s) => s.includes('id: cap\n'));
   assert.match(cap, /exit !\(u \+ b > m\)/);
@@ -310,5 +317,5 @@ test('workflow: forks reviewed without running their code; secrets only where ne
   assert.match(trigger, /^name: PR review trigger$/m);
   assert.match(trigger, /^permissions: \{\}$/m);
   assert.doesNotMatch(trigger.replace(/^\s*#.*$/gm, ''), /secrets\.|uses:/, 'the trigger has no secret and checks nothing out');
-  assert.match(trigger, /github\.event\.label\.name == 'review:ok' \|\| github\.event\.label\.name == 'review:opus'/, 'labels set by the review itself start nothing');
+  assert.match(trigger, /github\.event\.action != 'labeled' \|\|\n\s+github\.event\.label\.name == 'review:opus'\n/, 'only review:opus starts a review by label; labels set by the review itself start nothing');
 });

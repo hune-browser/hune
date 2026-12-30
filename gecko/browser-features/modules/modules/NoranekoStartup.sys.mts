@@ -15,9 +15,11 @@ import {
 import { huneAboutPages } from "../../chrome/common/hune-pages/url.ts";
 import {
   FIRST_SIZE_PREF,
+  migrateTopbarMode,
   registerFirstPaint,
   seedWindowSize,
   syncChromeScheme,
+  watchEarlyLayout,
 } from "../../chrome/common/hune-theme/early.ts";
 
 interface ScreenLike {
@@ -77,7 +79,7 @@ try {
   console.error("[Hune] chrome colour scheme not set:", error);
 }
 // Hune: the frame's colour on the first frame, until the theme runs.
-try {
+const firstPaint = () =>
   registerFirstPaint(
     Cc["@mozilla.org/content/style-sheet-service;1"].getService(
       Ci.nsIStyleSheetService,
@@ -85,8 +87,28 @@ try {
     (spec: string) => Services.io.newURI(spec),
     Services.prefs.getStringPref("hune.theme.mode", "system"),
   );
+try {
+  firstPaint();
+  Services.prefs.addObserver("hune.theme.mode", firstPaint);
 } catch (error) {
   console.error("[Hune] first-paint sheet not registered:", error);
+}
+
+// Hune: the saved compact choice on each window's root before its first
+// frame (#125).
+try {
+  migrateTopbarMode(Services.prefs);
+  watchEarlyLayout(
+    Services.ww,
+    Services.prefs,
+    (win) =>
+      (ChromeUtils.importESModule(
+        "resource://gre/modules/PrivateBrowsingUtils.sys.mjs",
+      ) as { PrivateBrowsingUtils: { isWindowPrivate(w: unknown): boolean } })
+        .PrivateBrowsingUtils.isWindowPrivate(win),
+  );
+} catch (error) {
+  console.error("[Hune] early layout not watched:", error);
 }
 
 // Hune: the first window of a new profile is at least 1080 px wide (RC6, C4).
@@ -108,6 +130,14 @@ try {
   ChromeUtils.importESModule("resource://hune-modules/HuneLanguages.sys.mjs");
 } catch (error) {
   console.error("[Hune] built-in languages not registered:", error);
+}
+
+// Hune: before the first top sites are computed (#408).
+try {
+  ChromeUtils.importESModule("resource://hune-modules/HuneTopSiteIcons.sys.mjs")
+    .init();
+} catch (error) {
+  console.error("[Hune] site icon forms not set:", error);
 }
 
 const { AppConstants } = ChromeUtils.importESModule(
@@ -297,6 +327,7 @@ export function onFinalUIStartup(): void {
 }
 
 async function openReleaseNotesInRecentWindow(): Promise<void> {
+  if (RELEASE_NOTES_URL === null) return;
   const { SessionStore } = await ChromeUtils.importESModule(
     "moz-src:///browser/components/sessionstore/SessionStore.sys.mjs",
   );
@@ -376,6 +407,7 @@ async function openReleaseNotesInRecentWindow(): Promise<void> {
 }
 
 function showReleaseNotesChoice(): void {
+  if (RELEASE_NOTES_URL === null) return;
   if (
     !shouldShowReleaseNotesChoice(
       Services.prefs.getStringPref(RELEASE_NOTES_PREFS.audience, "existing"),

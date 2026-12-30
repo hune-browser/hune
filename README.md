@@ -13,19 +13,15 @@ spaces with their own colours, folders, a compact mode, day and night themes,
 and tracking blocked by default. It aims to be light, private, and good enough
 to be your main browser.
 
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/media/window-night.webp">
-    <img src="docs/media/window-day.webp" alt="The Hune window: a tab list on the left, the new tab page on the right" width="860">
-  </picture>
-</p>
+<p align="center"><a href="https://hunebrowser.app"><img src="docs/media/live-demo.webp" alt="The Hune window playing a loop: changing space, picking a colour, dragging a tab, finding an open page from the address bar, counting blocked trackers, tabs falling asleep, compact mode, then day turning to night" width="860"></a></p>
 
-<p align="center"><sub>The real browser, day and night, from the project's Windows test run.</sub></p>
+<p align="center"><sub>A recording of the interactive preview on <a href="https://hunebrowser.app">hunebrowser.app</a>. Sample sites and sample counts, not a measurement.</sub></p>
 
 ## Status
 
-**Version 1.** Hune is ready for daily use and passes the project's checks on
-Windows (more than 190 automated checks, run in a real window on CI).
+**Version 1.** The current release is Hune 1.0.5
+([changelog](CHANGELOG.md)). Hune is ready for daily use and passes the project's checks on
+Windows (more than 280 automated checks, run in a real window on CI).
 Download the installer from the
 [latest release](https://github.com/hune-browser/hune/releases/latest).
 
@@ -40,30 +36,6 @@ downloaded.
 - Linux builds for development and is not supported. macOS is not set up.
 - Known gaps are listed in [`gecko/HANDOFF.md`](gecko/HANDOFF.md).
 
-## What it looks like
-
-<p align="center"><img src="docs/media/tour.gif" alt="A new tab and an address typed in, a tab dragged onto another to make a folder that is named, folded and unfolded, then a switch to another space and back" width="860"></p>
-
-**A day of tabs.** Tabs run down the side. Group them in a folder, fold it and its tabs sleep, switch space.
-
-<p align="center"><img src="docs/media/spaces.gif" alt="The space menu opens the space card, five colours are picked in turn, then saved, and the sidebar and window frame take the colour" width="860"></p>
-
-**Spaces and colour.** Each space has its own icon and colour; the sidebar and the window frame follow it.
-
-<p align="center"><img src="docs/media/compact.gif" alt="The sidebar edge dragged in to fold the tab list to icons only and out again, then the sidebar hidden and shown again from the left edge of the window" width="860"></p>
-
-**Compact modes.** Fold the tab list to icons, or hide everything and let the page take the window (Ctrl+B).
-
-<p align="center"><img src="docs/media/panel.gif" alt="The shield in the address bar opens the site panel, and the tracking protection switch is turned off then on" width="860"></p>
-
-**Site panel.** The shield shows the connection and what was blocked, and holds the switch for this site.
-
-<p align="center"><img src="docs/media/theme.gif" alt="In Settings, Day or night is set to Night, then back to Day, and the whole window follows" width="860"></p>
-
-**Day and night.** Light sand by day, a dark desert by night, or follow Windows.
-
-<sub>These clips were recorded from the real browser on the project's Windows test run (<code>gecko/hune/qa-video.ts</code>). The pages inside them are test pages written for the run.</sub>
-
 ## Features
 
 The full list is in [`gecko/FEATURES.md`](gecko/FEATURES.md).
@@ -77,15 +49,19 @@ The full list is in [`gecko/FEATURES.md`](gecko/FEATURES.md).
   Ctrl+B with the list sliding back over the page. Split view (2 to 4 panes)
   and Glance, to peek at a link in a card.
 - **Quick access.** A launcher (Ctrl+T), a command palette (Ctrl+K) and
-  Ctrl+Tab with page previews. Shortcuts are in
+  Ctrl+Tab with page previews. One button by the address holds the tools of a
+  site: link, screenshot, bookmarks, extensions and permissions. Shortcuts are in
   [`gecko/docs/shortcuts.md`](gecko/docs/shortcuts.md).
-- **Privacy.** Strict tracking protection, no telemetry, uBlock Origin offered
-  on first start, a site panel (the shield) with a switch for tracking
-  protection, "Forget this site". `hune://memory` shows what each tab and
+- **Privacy.** Ads and trackers blocked by Hune itself, with a switch per site
+  (the shield); uBlock Origin offered on first start, for YouTube's video ads
+  too. Strict tracking protection, no telemetry, "Forget this site". A primary password can lock saved passwords. `hune://memory` shows what each tab and
   extension costs.
 - **Switching.** One-shot import of bookmarks, history, cookies, passwords and
-  open tabs from Firefox-family browsers, and of bookmarks, history and
-  passwords from Chromium browsers.
+  open tabs from Firefox-family browsers; from Arc and Zen (experimental) with
+  their spaces, pinned tabs and folders; from Chromium browsers, bookmarks,
+  history, open and pinned tabs and tab groups, and passwords through a CSV
+  export. Sign-ins a browser locks to itself, as recent Chrome does, stay
+  behind.
 - **Extensions and mods.** Firefox extensions run as they are. Mods (CSS for
   the interface or for sites) are managed in settings.
 - **Languages.** 12. Ten are machine drafts that need a native review.
@@ -132,7 +108,8 @@ faster and wins the JavaScript test; Zen is also faster on that test. Chrome
 and Edge use about a third of Hune's memory at idle and start nearly three
 times faster. On a brand new profile (another runner of the same run) Firefox
 uses slightly less memory than Hune (328 MB against 338 MB at idle). Hune
-1.0.0 runs Gecko 161, one version behind Firefox 162. The method, both tables
+1.0.0 runs Gecko 161, one version behind Firefox 162 (Hune 1.0.5 is built on
+Firefox 162.0.1). The method, both tables
 and what they do not show are on the
 [compare page](https://hunebrowser.app/compare) and in
 [`gecko/docs/bench-browsers.md`](gecko/docs/bench-browsers.md); the workflow
@@ -167,10 +144,12 @@ Requirements, the installer, checks and CI are in
 - [`gecko/`](gecko): the source tree Hune is built on. Hune's own code is in
   [`gecko/hune/`](gecko/hune); the files changed in the upstream tree are
   listed in [`gecko/hune/TOUCHED.md`](gecko/hune/TOUCHED.md).
-- [`.da/`](.da/README.md): design tokens, logo and brand sheet.
+- [`design/brand/`](design/brand/README.md): design tokens, logo and brand sheet.
 - [`design/`](design): interface mock-ups.
 - [`site/`](site): the website, [hunebrowser.app](https://hunebrowser.app).
 - [`AGENTS.md`](AGENTS.md): product scope, architecture and working rules.
+
+News and releases also go to Hune's [LinkedIn page](https://www.linkedin.com/company/hune-browser).
 
 ## Contributing
 

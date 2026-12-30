@@ -326,6 +326,68 @@ Deno.test("workflows: Deno's cache is saved by green jobs only", () => {
   assertEquals(faults, []);
 });
 
+/**
+ * Cache paths actions/cache refuses ("Relative pathing '.' and '..' is not
+ * allowed"): it then warns, restores nothing and saves nothing, and the run
+ * stays green. `${{ env.X }}` is read from the workflow's and the job's env.
+ */
+export function cachePathFaults(doc: Y): string[] {
+  const out: string[] = [];
+  for (const [id, job] of Object.entries(doc.jobs ?? {}) as [string, Y][]) {
+    const env = { ...(doc.env ?? {}), ...(job.env ?? {}) };
+    for (const step of job.steps ?? []) {
+      if (!isAction(step, "actions/cache")) continue;
+      const raw = String(step.with?.path ?? "").replace(
+        /\$\{\{\s*env\.(\w+)\s*\}\}/g,
+        (_, k) => String(env[k] ?? ""),
+      );
+      for (const p of raw.split("\n").map((l) => l.trim()).filter(Boolean)) {
+        if (p.split(/[\\/]/).some((s) => s === "." || s === "..")) {
+          out.push(`${id}: cache path ${p} has a "." or ".." segment`);
+        }
+      }
+    }
+  }
+  return out;
+}
+
+Deno.test("cachePathFaults: finds the path actions/cache refuses", () => {
+  const doc = parse(`
+env:
+  DENO_DIR: \${{ github.workspace }}/../deno-dir
+jobs:
+  a:
+    runs-on: x
+    steps:
+      - uses: actions/cache/restore@v6
+        with:
+          path: \${{ env.DENO_DIR }}
+      - uses: actions/cache@v6
+        with:
+          path: |
+            gecko/_dist/hune-cache
+            ./gecko/_tools
+  b:
+    runs-on: x
+    env:
+      DENO_DIR: \${{ github.workspace }}-deno
+    steps:
+      - uses: actions/cache/save@v6
+        with:
+          path: \${{ env.DENO_DIR }}
+`);
+  assertEquals(cachePathFaults(doc), [
+    'a: cache path ${{ github.workspace }}/../deno-dir has a "." or ".." segment',
+    'a: cache path ./gecko/_tools has a "." or ".." segment',
+  ]);
+});
+
+Deno.test("workflows: every cache path is one actions/cache accepts", () => {
+  const faults = workflows
+    .flatMap((w) => cachePathFaults(w.doc).map((f) => `${w.file}: ${f}`));
+  assertEquals(faults, []);
+});
+
 const HEAVY = [
   "hune-gecko-windows.yml",
   "hune-gecko-linux.yml",
@@ -418,4 +480,75 @@ Deno.test("workflows: the code map shortens only what a pull request asks for", 
   // The cheap gate runs the health ratchet.
   const checks = byFile("hune-gecko-checks.yml").doc.jobs.checks.steps as Y[];
   assert(checks.some((s) => String(s.run).includes("health:gate")));
+});
+
+Deno.test("workflows: every workflow file is in the audit of ci-rules.md", () => {
+  const rules = Deno.readTextFileSync(
+    new URL("../docs/ci-rules.md", import.meta.url),
+  );
+  const audit = rules.slice(rules.indexOf("## Workflow audit"));
+  const missing = workflows.map((w) => w.file).filter((f) =>
+    !audit.includes("`" + f + "`")
+  );
+  assertEquals(missing, [], "add a row to the workflow audit in ci-rules.md");
+  // The ruleset's required checks are jobs of the checks workflow: keep them.
+  const jobs = byFile("hune-gecko-checks.yml").doc.jobs;
+  assertEquals(jobs.checks.name, "checks (${{ matrix.name }})");
+});
+
+Deno.test("workflows: a pull request that only changes docs still gets the required checks", () => {
+  const checks = byFile("hune-gecko-checks.yml").doc;
+  const twin = byFile("hune-gecko-checks-docs.yml").doc;
+  assertEquals(
+    twin.on.pull_request["paths-ignore"],
+    checks.on.pull_request.paths,
+  );
+  assertEquals(twin.on.pull_request.branches, checks.on.pull_request.branches);
+  assert(!twin.on.push, "the twin only answers pull requests");
+  // The ruleset requires exactly these two names.
+  assertEquals(
+    Object.values(twin.jobs).map((j: Y) => j.name).sort(),
+    ["checks (linux)", "checks (windows)"],
+  );
+  for (const j of Object.values(twin.jobs) as Y[]) {
+    assert(!JSON.stringify(j).includes("checkout"), "it builds nothing");
+    assert(
+      JSON.stringify(j).includes("hune-gecko-checks.yml"),
+      "it copies the real result",
+    );
+  }
+});
+
+Deno.test("workflows: check.ts runs once per commit on Windows", () => {
+  const w = byFile("hune-gecko-windows.yml").doc;
+  const runsCheck = (job: Y) =>
+    (job.steps ?? []).some((s: Y) => /hune\/check\.ts/.test(s.run ?? ""));
+  assert(
+    !runsCheck(w.jobs["windows-portable"]),
+    "the package job does not run check.ts",
+  );
+  // The fallback runs only when no checks run finished on the commit.
+  assertEquals(w.jobs.check.needs, "checks-gate");
+  assert(String(w.jobs.check.if).includes("covered"));
+  assert(runsCheck(w.jobs.check));
+  // The gate fails with the checks run: no continue-on-error anywhere.
+  assert(!JSON.stringify(w.jobs["checks-gate"]).includes("continue-on-error"));
+  assertEquals(w.jobs["checks-gate"].permissions.actions, "read");
+});
+
+Deno.test("workflows: the test pass runs check.ts only when the checks run did not (#263)", () => {
+  const test = byFile("hune-gecko-test.yml").doc.jobs;
+  const windows = byFile("hune-gecko-windows.yml").doc.jobs;
+  assertEquals(test.check.needs, "checks-gate");
+  assert(String(test.check.if).includes("covered"));
+  // One gate, the same steps in both workflows.
+  assertEquals(test["checks-gate"].steps, windows["checks-gate"].steps);
+  assert(test["qa-merge"].needs.includes("checks-gate"));
+  // A called workflow cannot read more than its caller grants.
+  for (const w of workflows) {
+    for (const job of Object.values(w.doc.jobs) as Y[]) {
+      if (job.uses !== "./.github/workflows/hune-gecko-test.yml") continue;
+      assertEquals(job.permissions?.actions, "read", w.file);
+    }
+  }
 });

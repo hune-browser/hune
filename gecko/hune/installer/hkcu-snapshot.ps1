@@ -32,6 +32,11 @@ foreach ($root in $roots) {
     # A Firefox installed on the machine (GitHub's runner image has one)
     # writes here on its own, from its default browser agent task.
     if ($path -match '\\Software\\Mozilla\\Firefox(\\|$)') { continue }
+    # Windows registers its own packaged apps' file and protocol classes here
+    # (AppX<hash> keys of Microsoft.SecHealthUI, "Windows Security", and the
+    # AppX value under Classes\.all\OpenWithProgids) at some point of a run on
+    # a runner, whatever program is installed; neither belongs to a browser.
+    if ($path -match '\\Software\\Classes\\AppX[0-9a-z]{20,}(\\|$)|\\Software\\Classes\\\.all(\\|$)') { continue }
     # The engine's own state, written by every start (apply.ts,
     # rebrandRegistryNames, and its Installer subkeys); smoke.ps1 checks they
     # are gone after an uninstall.

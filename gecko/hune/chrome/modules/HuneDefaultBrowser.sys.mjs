@@ -11,6 +11,9 @@
 // runtime's own names for an executable Hune does not have. The package
 // leaves that helper out (hune/apply.ts, UNUSED_FILES), so the call fails.
 // Checking whether Hune is the default still uses the shell service.
+//
+// The registration's document icons are also put right here at launch
+// (fixFileIcons): only the installer writes them, an in-app update does not.
 
 const lazy = {};
 ChromeUtils.defineESModuleGetters(lazy, {
@@ -19,6 +22,8 @@ ChromeUtils.defineESModuleGetters(lazy, {
 
 const REGISTERED = "Software\\RegisteredApplications";
 const CLIENT = "Software\\Clients\\StartMenuInternet\\Hune";
+/** The icons hune.iss gives Hune's document types, next to hune.exe. */
+const DOCUMENT_ICONS = { HuneHTML: "hune-html.ico", HunePDF: "hune-pdf.ico" };
 
 function readString(root, key, name) {
   const reg = Cc["@mozilla.org/windows-registry-key;1"].createInstance(
@@ -33,6 +38,27 @@ function readString(root, key, name) {
     return reg.hasValue(name) ? reg.readStringValue(name) : null;
   } finally {
     reg.close();
+  }
+}
+
+/** Tells Windows that file type icons changed: Explorer draws them again. */
+function notifyFileTypesChanged() {
+  const { ctypes } = ChromeUtils.importESModule(
+    "resource://gre/modules/ctypes.sys.mjs",
+  );
+  const shell32 = ctypes.open("shell32.dll");
+  try {
+    shell32.declare(
+      "SHChangeNotify",
+      ctypes.winapi_abi,
+      ctypes.void_t,
+      ctypes.long,
+      ctypes.unsigned_int,
+      ctypes.voidptr_t,
+      ctypes.voidptr_t,
+    )(0x08000000, 0, null, null); // SHCNE_ASSOCCHANGED, SHCNF_IDLIST
+  } finally {
+    shell32.close();
   }
 }
 
@@ -54,6 +80,41 @@ export const HuneDefaultBrowser = {
     ShellService.setDefaultBrowser = async () => {
       HuneDefaultBrowser.openSettings();
     };
+  },
+
+  /**
+   * At idle startup (hune.manifest), #153: installers before 1.0.4 gave PDF
+   * and HTML files Hune's app icon ("<folder>\\hune.exe,0"), and an in-app
+   * update leaves the registry as it was. Only that exact old value is
+   * replaced, only for the current user's own install (HKCU): an install for
+   * all users, another copy's keys and an icon the user picked stay.
+   */
+  fixFileIcons() {
+    if (this.registration() !== "user") return;
+    const exe = Services.dirsvc.get("XREExeF", Ci.nsIFile);
+    const old = `${exe.path},0`.toLowerCase();
+    const root = Ci.nsIWindowsRegKey.ROOT_KEY_CURRENT_USER;
+    let fixed = false;
+    for (const [type, name] of Object.entries(DOCUMENT_ICONS)) {
+      const key = `Software\\Classes\\${type}\\DefaultIcon`;
+      if (readString(root, key, "")?.toLowerCase() !== old) continue;
+      const icon = exe.parent;
+      icon.append(name);
+      if (!icon.exists()) continue;
+      const reg = Cc["@mozilla.org/windows-registry-key;1"].createInstance(
+        Ci.nsIWindowsRegKey,
+      );
+      reg.open(root, key, Ci.nsIWindowsRegKey.ACCESS_WRITE);
+      try {
+        reg.writeStringValue("", icon.path);
+      } finally {
+        reg.close();
+      }
+      fixed = true;
+    }
+    if (!fixed) return;
+    notifyFileTypesChanged();
+    console.info("[hune-icons] document icons set, Windows told");
   },
 
   /**

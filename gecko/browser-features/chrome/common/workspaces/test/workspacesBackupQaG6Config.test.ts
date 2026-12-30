@@ -299,7 +299,7 @@ async function testNonIntegerValues(): Promise<void> {
       {
         enabled: false,
         intervalMinutes: 15,
-        retentionDays: 7,
+        retentionDays: 14,
         maxPreRestoreBackups: 1,
       },
       "NaN/Infinity default, negative fraction clamps",

@@ -149,11 +149,11 @@ Root: HKCU; Subkey: "Software\Hune"; Flags: dontcreatekey uninsdeletekey
 ; File and link types Hune can open.
 Root: HKA; Subkey: "Software\Classes\HuneHTML"; ValueType: string; ValueName: ""; ValueData: "{cm:HtmlDocument}"; Flags: uninsdeletekey
 Root: HKA; Subkey: "Software\Classes\HuneHTML"; ValueType: string; ValueName: "FriendlyTypeName"; ValueData: "{cm:HtmlDocument}"
-Root: HKA; Subkey: "Software\Classes\HuneHTML\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\hune.exe,0"
+Root: HKA; Subkey: "Software\Classes\HuneHTML\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\hune-html.ico"
 Root: HKA; Subkey: "Software\Classes\HuneHTML\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\hune.exe"" -osint -url ""%1"""
 Root: HKA; Subkey: "Software\Classes\HunePDF"; ValueType: string; ValueName: ""; ValueData: "{cm:PdfDocument}"; Flags: uninsdeletekey
 Root: HKA; Subkey: "Software\Classes\HunePDF"; ValueType: string; ValueName: "FriendlyTypeName"; ValueData: "{cm:PdfDocument}"
-Root: HKA; Subkey: "Software\Classes\HunePDF\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\hune.exe,0"
+Root: HKA; Subkey: "Software\Classes\HunePDF\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\hune-pdf.ico"
 Root: HKA; Subkey: "Software\Classes\HunePDF\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\hune.exe"" -osint -url ""%1"""
 Root: HKA; Subkey: "Software\Classes\HuneURL"; ValueType: string; ValueName: ""; ValueData: "Hune URL"; Flags: uninsdeletekey
 Root: HKA; Subkey: "Software\Classes\HuneURL"; ValueType: string; ValueName: "FriendlyTypeName"; ValueData: "Hune URL"

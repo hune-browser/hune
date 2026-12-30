@@ -30,6 +30,24 @@
 
   const steps = [...document.querySelectorAll(".step")];
   const markers = [...document.querySelectorAll(".steps li")];
+  // Run again from Settings: the spaces of the tour are the first ones of a
+  // profile, they are not asked again (making them would rename the first
+  // space and replace what the user has). The step stays in the page,
+  // hidden and out of the steps, so its list and button still exist for the
+  // code below.
+  if (!firstLaunch) {
+    const at = steps.findIndex((s) => s.dataset.step === "spaces");
+    if (at >= 0) {
+      steps[at].hidden = true;
+      steps.splice(at, 1);
+      STEP_ORDER.splice(STEP_ORDER.indexOf("spaces"), 1);
+    }
+    const mark = markers.findIndex((li) => li.dataset.for === "spaces");
+    if (mark >= 0) {
+      markers[mark].remove();
+      markers.splice(mark, 1);
+    }
+  }
   const next = document.getElementById("next");
   const back = document.getElementById("back");
   const skip = document.getElementById("skip");
@@ -305,6 +323,16 @@
     });
   }
 
+  // Hune's own blocker (HuneBlocker.sys.mjs, the same switch as Settings).
+  const { HuneBlocker } = load("resource://hune-modules/HuneBlocker.sys.mjs");
+  // Its lists are downloaded once this step was seen, or the tour closed.
+  addEventListener("unload", () => HuneBlocker.toured());
+  const BLOCKER_PREF = "hune.blocker.enabled";
+  const blockerBox = document.getElementById("blocker");
+  blockerBox.checked = Services.prefs.getBoolPref(BLOCKER_PREF, true);
+  blockerBox.addEventListener("change", () =>
+    Services.prefs.setBoolPref(BLOCKER_PREF, blockerBox.checked));
+
   // The category as Firefox's settings switch it (the same calls as
   // hune-privacy's first strict choice, which then stays out of the way).
   const CATEGORY_PREF = "browser.contentblocking.category";
@@ -339,6 +367,16 @@
   bannerBox.checked = Services.prefs.getBoolPref(BANNERS_PREF, true);
   bannerBox.addEventListener("change", () =>
     Services.prefs.setBoolPref(BANNERS_PREF, bannerBox.checked));
+
+  // The primary password: offered, never set for the user.
+  const primarySet = document.getElementById("primary-set");
+  const drawPrimary = () => {
+    const on = globalThis.HunePrimaryPassword.isSet();
+    primarySet.hidden = on;
+    document.getElementById("primary-state").textContent = on ? t("On") : "";
+  };
+  primarySet.addEventListener("click", () => globalThis.HunePrimaryPassword.ask("set", drawPrimary));
+  drawPrimary();
 
   // --- spaces -----------------------------------------------------------
   // One card per space: a badge (its colour and icon, opening a small
@@ -652,6 +690,7 @@
 
   function show(i) {
     closeLook(false);
+    if (steps[index].dataset.step === "adblock") HuneBlocker.toured();
     index = Math.max(0, Math.min(steps.length - 1, i));
     steps.forEach((s, n) => {
       s.hidden = n !== index;
@@ -729,7 +768,7 @@
   async function finish() {
     next.disabled = true;
     closing = true;
-    applySpaces();
+    if (planClose(false).spaces) applySpaces();
     Services.prefs.setBoolPref(DONE_PREF, true);
     await applyAdblock();
     if (inWindow) {

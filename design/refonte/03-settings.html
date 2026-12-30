@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Hune redesign: settings</title>
-<link rel="stylesheet" href="../../.da/tokens.css">
+<link rel="stylesheet" href="../brand/tokens.css">
 <link rel="stylesheet" href="refonte.css">
 <style>
   .set-body .list + .group-title { margin-top: var(--s-5); }
@@ -115,7 +115,7 @@
         r("Durée des animations", "Barre latérale, mode compact, changement d'espace. Une seule chose bouge à la fois.", seg(["Aucune", "Rapide", "Normale", "Douce"], 2)),
       ]),
       group("Nouvel onglet", [
-        r("Fond", "Dunes, couleur de l'espace, dégradé ou votre photo.", `<span class="wall"><i class="on" style="background: url(../../.da/${THEME === "night" ? "hero-night" : "hero-day"}.jpg) center/cover"></i><i style="background: var(--sp-sand)"></i><i style="background: linear-gradient(135deg, var(--sp-rose), var(--sp-sage))"></i><i style="background: var(--hover); display:grid; place-items:center; color: var(--muted)">${icon("plus", "s14")}</i></span>`),
+        r("Fond", "Dunes, couleur de l'espace, dégradé ou votre photo.", `<span class="wall"><i class="on" style="background: url(../brand/${THEME === "night" ? "hero-night" : "hero-day"}.jpg) center/cover"></i><i style="background: var(--sp-sand)"></i><i style="background: linear-gradient(135deg, var(--sp-rose), var(--sp-sage))"></i><i style="background: var(--hover); display:grid; place-items:center; color: var(--muted)">${icon("plus", "s14")}</i></span>`),
       ]),
       group("Texte", [
         r("Taille du texte des pages", "", sel("Moyenne (16 px)")),

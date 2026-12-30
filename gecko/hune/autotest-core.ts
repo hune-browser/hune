@@ -624,7 +624,7 @@ export function copyAllowed(rel: string, family: ProfileFamily): boolean {
       /^zen-sessions(-backup)?(\/[^/]+)?\.jsonlz4$/.test(r) ||
       /^zen-sessions\.jsonlz4$/.test(r);
   }
-  return /^(Bookmarks|History|Favicons|Cookies|Network\/Cookies|Preferences)$/
+  return /^(Bookmarks|History(-wal|-journal)?|Favicons|Cookies|Network\/Cookies|Preferences)$/
     .test(r) ||
     /^Extensions\/[^/]+\/[^/]+\/manifest\.json$/.test(r) ||
     /^Extensions\/[^/]+\/[^/]+\/_locales\/[^/]+\/messages\.json$/.test(r);

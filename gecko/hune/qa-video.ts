@@ -32,7 +32,7 @@
 
 import * as path from "@std/path";
 import { type Finding, finding, quit, sleep, start } from "./qa-core.ts";
-import { activate } from "./qa-rc14.ts";
+import { activate } from "./qa-sidebar.ts";
 import { chrome, DIR, handler, QUIET } from "./qa-media.ts";
 
 // 60 was tried: a 1280x800 grab takes about 20 ms on the runner, so it

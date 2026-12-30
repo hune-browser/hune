@@ -44,6 +44,7 @@ import { installLangpacks } from "./langpacks.ts";
 import { LINUX_LOOSE, packOmni } from "./omni.ts";
 import { findDevUrls } from "./devurls.ts";
 import { minifyScripts } from "./minify.ts";
+import { applyStartupLoader } from "./startup-loader.ts";
 import { takeOutPacks } from "./packs.ts";
 import { loadTable, rewriteRuntime } from "./rename.ts";
 import { assertResidue } from "./residue.ts";
@@ -453,6 +454,11 @@ async function main(): Promise<void> {
   applyFloorpPatches(binDir, target);
   applyFloorpPrefs(binDir);
   injectUi(binDir);
+  log(
+    `start: ${await applyStartupLoader(
+      binDir,
+    )} scripts load their chunks from the startup cache`,
+  );
   if (Deno.args.includes("--skip-langpacks")) {
     // Development only, where archive.mozilla.org cannot be reached: a
     // package without the 11 built-in languages must never be released.
@@ -544,6 +550,14 @@ async function main(): Promise<void> {
   const finalDir = path.join(stage, "Hune");
   if (existsSync(finalDir)) Deno.removeSync(finalDir, { recursive: true });
   Deno.renameSync(binDir, finalDir);
+  // The icons Explorer shows for .pdf and .html files (the DefaultIcon of
+  // HunePDF and HuneHTML in installer/hune.iss, #153).
+  for (const kind of ["pdf", "html"]) {
+    Deno.copyFileSync(
+      path.join(ROOT, "hune", "branding", "icons", "documents", `${kind}.ico`),
+      path.join(finalDir, `hune-${kind}.ico`),
+    );
+  }
   Deno.writeTextFileSync(
     path.join(finalDir, "HUNE-BUILD.txt"),
     [

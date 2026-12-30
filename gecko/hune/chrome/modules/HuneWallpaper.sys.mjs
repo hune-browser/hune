@@ -45,7 +45,7 @@ export const PREFS = {
   current: "hune.wallpaper.photos.current",
 };
 
-/** Colours of .da/tokens.css that adapt to day and night (wallpaper.css). */
+/** Colours of design/brand/tokens.css that adapt to day and night (wallpaper.css). */
 export const COLOURS = ["base", "sand", "honey", "rose", "sage"];
 /** Gradients built from the same tokens (wallpaper.css). */
 export const GRADIENTS = ["dusk", "dunes", "honey", "rose", "sage"];
@@ -82,7 +82,7 @@ function contrast(a, b) {
   return (hi + 0.05) / (lo + 0.05);
 }
 
-// Text colours of the day and night themes (.da/tokens.css --text).
+// Text colours of the day and night themes (design/brand/tokens.css --text).
 const DAY_TEXT = parseHex("#2B2118");
 const NIGHT_TEXT = parseHex("#F3EADF");
 

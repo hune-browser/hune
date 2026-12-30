@@ -396,8 +396,9 @@ Deno.test("address field: the icons fold instead of vanishing, and stay for thei
   const css = Deno.readTextFileSync(
     new URL("./chrome/theme/topbar.css", import.meta.url),
   );
-  // Firefox marks #star-button [starred], not its box.
-  assert(/#star-button-box:not\(:has\(> #star-button\[starred\]\)\)/.test(css));
+  // #108: the star went into the site tools panel; the field's reload
+  // still folds.
+  assert(/#urlbar #star-button-box \{\s*display: none !important;/.test(css));
   assert(/#urlbar:not\(:hover, \[focused\], \[hune-anchored\]\)/.test(css));
   assert(/width: 0 !important;/.test(css));
   const copy = Deno.readTextFileSync(

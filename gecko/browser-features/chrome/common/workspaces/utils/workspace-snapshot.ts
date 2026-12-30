@@ -193,7 +193,10 @@ export const toWorkspaceSnapshotTab = (
 ): TWorkspaceSnapshotTab => {
   const pinned = tab.hasAttribute("pinned") ||
     Boolean((tab as unknown as { pinned?: boolean }).pinned);
-  const sessionState = state ?? null;
+  // What the page keeps in sessionStorage (a sign-in, often) stays out of
+  // the file this is written to (#174).
+  const { storage: _storage, ...withoutStorage } = state ?? {};
+  const sessionState = state ? withoutStorage : null;
   const title = extractTitleFromTab(tab, sessionState);
   const url = extractUrlFromTab(tab, sessionState);
   const userContextId = toNumber(tab.getAttribute("usercontextid"));

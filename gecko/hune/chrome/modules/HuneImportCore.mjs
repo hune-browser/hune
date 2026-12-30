@@ -1505,3 +1505,1460 @@ export function createIconTally() {
     },
   };
 }
+
+// ---------------------------------------------------------- Arc
+
+/** Prefix of Arc's Microsoft Store package folder under LocalAppData\Packages. */
+export const ARC_PACKAGE_PREFIX = "TheBrowserCompany.Arc_";
+
+/**
+ * Candidate Windows `User Data` paths for Arc under `localAppData`: any
+ * package folder matching `TheBrowserCompany.Arc_` (without hard-coding its
+ * publisher hash), followed by the non-packaged `Arc/User Data` location.
+ *
+ * @param {string} localAppData
+ * @param {string[]} [packageNames]
+ * @returns {string[]}
+ */
+export function arcUserDataCandidates(localAppData, packageNames = []) {
+  if (!localAppData) return [];
+  const sep = localAppData.includes("\\") ? "\\" : "/";
+  const join = (...parts) => parts.join(sep);
+  const base = localAppData.replace(/[\\/]+$/, "");
+  const out = [];
+  const prefix = ARC_PACKAGE_PREFIX.toLowerCase();
+  const matched = [...packageNames]
+    .filter((n) => typeof n === "string" && n.toLowerCase().startsWith(prefix))
+    .sort((a, b) => a.localeCompare(b));
+  for (const name of matched) {
+    out.push(join(base, "Packages", name, "LocalCache", "Local", "Arc", "User Data"));
+  }
+  out.push(join(base, "Arc", "User Data"));
+  return out;
+}
+
+/**
+ * Arc's sidebar file: `StorableSidebar.json` next to its `User Data` folder
+ * (Windows and macOS), "" when there is no folder.
+ *
+ * @param {string} userDataDir
+ * @returns {string}
+ */
+export function arcSidebarBeside(userDataDir) {
+  if (typeof userDataDir !== "string" || !userDataDir.trim()) return "";
+  const sep = userDataDir.includes("\\") ? "\\" : "/";
+  const parts = userDataDir.trim().replace(/[\\/]+$/, "").split(/[\\/]/);
+  if (parts.length < 2) return "";
+  parts.pop();
+  return [...parts, "StorableSidebar.json"].join(sep);
+}
+
+// ------------------------------------------------- Arc sidebar (StorableSidebar.json)
+
+export const ARC_SIDEBAR_MAX_BYTES = 64 * 1024 * 1024;
+export const ARC_DEFAULT_PROFILE = "Default";
+const ARC_MAX_DEPTH = 12;
+const ARC_MAX_ITEMS = 20000;
+/** Spaces Hune makes from Arc's (its own limit, the first and five more). */
+const ARC_MAX_SPACES = 6;
+/** Spaces read from the file at most: a bound on a malformed file only. */
+const ARC_MAX_PARSED_SPACES = 100;
+export const ARC_SEEN_MAX = 2000;
+
+/**
+ * The Chromium profile an Arc space or Favorites marker belongs to.
+ *
+ * Firefox's ArcProfileMigrator reads `custom._0.directoryBasename` and takes
+ * "Default" for anything else; that is the only layout seen (no real
+ * StorableSidebar.json was available, gecko/docs/arc-import.md). Swift
+ * enums with an associated value may also be encoded without the `_0`
+ * wrapper, or flat, so `custom.directoryBasename` and `directoryBasename`
+ * are read too. A plain string marker (`"default"` in older files) and
+ * anything else stay "Default": no file seen names another profile that
+ * way, and guessing would send spaces to the wrong profile.
+ */
+function arcProfileOf(value) {
+  for (const name of [
+    value?.custom?._0?.directoryBasename,
+    value?.custom?.directoryBasename,
+    value?.directoryBasename,
+  ]) {
+    if (typeof name === "string" && name.trim()) return name.trim();
+  }
+  return ARC_DEFAULT_PROFILE;
+}
+
+/**
+ * The row the "Spaces and pinned tabs" row replaces, per browser: the same
+ * tabs would otherwise come in twice. Arc's bookmarks are its sidebar
+ * (Firefox's Arc migrator turns the spaces and Favorites into bookmark
+ * folders); the open tabs of Zen and Vivaldi are the tabs of their spaces.
+ */
+export const SPACES_REPLACE = { arc: "bookmarks", zen: "tabs", vivaldi: "tabs" };
+
+/** The kind skipped because the spaces bring it, "" when none. */
+export function skippedForSpaces(sourceKey, kinds) {
+  const other = Object.hasOwn(SPACES_REPLACE, sourceKey) ? SPACES_REPLACE[sourceKey] : "";
+  return other && Array.isArray(kinds) && kinds.includes("spaces") &&
+      kinds.includes(other)
+    ? other
+    : "";
+}
+
+/**
+ * The row to untick when `ticked` is ticked, "" when the two rows do not
+ * exclude each other (another browser, or only one of the two offered).
+ */
+export function rowToUntick(sourceKey, kinds, ticked) {
+  const other = skippedForSpaces(sourceKey, kinds);
+  if (!other) return "";
+  return ticked === "spaces" ? other : ticked === other ? "spaces" : "";
+}
+
+/** Arc: with the spaces brought in as spaces, the bookmarks step is skipped. */
+export function arcBookmarksSkipped(sourceKey, kinds) {
+  return sourceKey === "arc" && skippedForSpaces(sourceKey, kinds) === "bookmarks";
+}
+
+// ---------------------------------------------------------------------------
+// Sign-ins of a Firefox-family profile (#174): cookies of every container,
+// session cookies kept by the session file, partitioned cookies, local
+// storage and the grants that let an embedded site use its sign-in.
+
+/**
+ * The container of stored origin attributes (a cookie's, an origin's), and
+ * its partition: { jar, partitionKey }, or null for attributes Hune never
+ * holds (a private window's, first-party isolation's).
+ *
+ * @param {{ userContextId?: number, partitionKey?: string, privateBrowsingId?: number,
+ *   firstPartyDomain?: string, geckoViewSessionContextId?: string }} oa
+ */
+export function storedJar(oa) {
+  if (!oa || typeof oa !== "object") return null;
+  if (oa.privateBrowsingId || oa.firstPartyDomain || oa.geckoViewSessionContextId) return null;
+  const jar = Number(oa.userContextId ?? 0);
+  if (!Number.isInteger(jar) || jar < 0) return null;
+  return { jar, partitionKey: String(oa.partitionKey ?? "") };
+}
+
+/**
+ * The container each site's sign-in comes from. Hune opens imported tabs
+ * and spaces in the default container, so a sign-in kept in a container (a
+ * Zen space's own) is brought into it. One container per site, so two
+ * accounts of one site are never mixed: the default container when it holds
+ * the site (a cookie that is not partitioned, or local storage), else the
+ * container that used the site last. A visit without an account leaves only
+ * cookies the page can read (a preference, a counter): the default container
+ * then gives way to one with an HttpOnly cookie, as sign-ins are kept. A
+ * site seen only as an embed (partitioned) keeps the default container.
+ *
+ * @param {Array<{ site: string, jar: number, partitioned?: boolean, last?: number,
+ *   httpOnly?: boolean, storage?: boolean }>} entries
+ * @returns {Map<string, number>}
+ */
+export function chooseJars(entries) {
+  const seen = new Map();
+  for (const e of entries) {
+    if (e.partitioned) continue;
+    let jars = seen.get(e.site);
+    if (!jars) seen.set(e.site, jars = new Map());
+    const jar = jars.get(e.jar) ?? { last: -Infinity, httpOnly: false, storage: false };
+    jar.last = Math.max(jar.last, Number(e.last) || 0);
+    jar.httpOnly ||= !!e.httpOnly;
+    jar.storage ||= !!e.storage;
+    jars.set(e.jar, jar);
+  }
+  const out = new Map();
+  for (const [site, jars] of seen) {
+    let list = [...jars];
+    const own = jars.get(0);
+    const signedIn = list.filter(([, j]) => j.httpOnly);
+    if (own && (own.httpOnly || own.storage || !signedIn.length)) {
+      out.set(site, 0);
+      continue;
+    }
+    if (own) list = signedIn;
+    list.sort(([a, x], [b, y]) => y.last - x.last || a - b);
+    out.set(site, list[0][0]);
+  }
+  return out;
+}
+
+/** Whether an entry of `site` held in container `jar` comes in (chooseJars). */
+export function jarKept(chosen, site, jar) {
+  return (chosen.get(site) ?? 0) === jar;
+}
+
+/**
+ * The containers holding a second account: something of a site whose
+ * sign-in comes from another container (chooseJars). Each gets a space with
+ * its own cookies (#332).
+ *
+ * @param {Array<{ site: string, jar: number, partitioned?: boolean }>} entries
+ * @param {Map<string, number>} chosen
+ * @returns {number[]}
+ */
+export function secondJars(entries, chosen) {
+  const out = new Set();
+  for (const e of entries) {
+    if (e.jar && !e.partitioned && !jarKept(chosen, e.site, e.jar)) out.add(e.jar);
+  }
+  return [...out].sort((a, b) => a - b);
+}
+
+/**
+ * The name of container `id` of a profile: the user's, kept in its
+ * containers.json (`identities`). Firefox's own four (1 to 4: Personal,
+ * Work, Banking, Shopping) have none there: `label` gives Hune's, the same.
+ * "" for none.
+ *
+ * @param {Array<{ userContextId?: number, name?: string }>} identities
+ * @param {number} id
+ * @param {(id: number) => string} label
+ */
+export function containerName(identities, id, label) {
+  const name = String(identities.find((c) => c?.userContextId === id)?.name ?? "").trim();
+  return name.slice(0, 40) || (id <= 4 ? label(id) : "");
+}
+
+/** A time in milliseconds, from microseconds (PRTime) or milliseconds. */
+export function toMs(t) {
+  const n = Number(t) || 0;
+  return n > 1e14 ? Math.floor(n / 1000) : n;
+}
+
+/**
+ * The origin of a folder of storage/default: "https+++example.com+8080^…"
+ * gives { origin: "https://example.com:8080", suffix: "^…" }; null for
+ * anything but a web origin (files, extensions, IPv6).
+ */
+export function storageOrigin(name) {
+  const at = name.indexOf("^");
+  const base = at < 0 ? name : name.slice(0, at);
+  const suffix = at < 0 ? "" : name.slice(at);
+  const m = /^(https?)\+\+\+([a-z0-9.-]+)(?:\+(\d+))?$/i.exec(base);
+  if (!m) return null;
+  return { origin: `${m[1]}://${m[2]}${m[3] ? `:${m[3]}` : ""}`, suffix };
+}
+
+/** Raw Snappy (no framing), as local storage compresses its values. */
+export function snappyUncompress(src) {
+  let pos = 0;
+  let length = 0;
+  for (let shift = 0;; shift += 7) {
+    if (pos >= src.length || shift > 28) throw new Error("bad snappy length");
+    const b = src[pos++];
+    length |= (b & 0x7f) << shift;
+    if (!(b & 0x80)) break;
+  }
+  const out = new Uint8Array(length);
+  let o = 0;
+  while (pos < src.length) {
+    const tag = src[pos++];
+    let len;
+    let offset;
+    if ((tag & 3) === 0) {
+      len = tag >> 2;
+      if (len >= 60) {
+        const bytes = len - 59;
+        len = 0;
+        for (let i = 0; i < bytes; i++) len |= src[pos++] << (8 * i);
+      }
+      len += 1;
+      if (pos + len > src.length || o + len > length) throw new Error("bad snappy literal");
+      out.set(src.subarray(pos, pos + len), o);
+      pos += len;
+      o += len;
+      continue;
+    }
+    if ((tag & 3) === 1) {
+      len = ((tag >> 2) & 7) + 4;
+      offset = ((tag >> 5) << 8) | src[pos++];
+    } else if ((tag & 3) === 2) {
+      len = (tag >> 2) + 1;
+      offset = src[pos] | (src[pos + 1] << 8);
+      pos += 2;
+    } else {
+      len = (tag >> 2) + 1;
+      offset = (src[pos] | (src[pos + 1] << 8) | (src[pos + 2] << 16) | (src[pos + 3] << 24)) >>> 0;
+      pos += 4;
+    }
+    if (!offset || offset > o || o + len > length) throw new Error("bad snappy copy");
+    for (let i = 0; i < len; i++, o++) out[o] = out[o - offset];
+  }
+  if (o !== length) throw new Error("bad snappy size");
+  return out;
+}
+
+/**
+ * The text of a row of local storage's data table: compressed with Snappy
+ * when compression_type is 1; UTF-8 bytes (or text, in older profiles), or,
+ * when conversion_type is 0, the UTF-16 code units of a text that has no
+ * UTF-8 form. The bytes are wiped.
+ */
+export function storageValue(value, compression, conversion = 1) {
+  if (typeof value === "string") return value;
+  const packed = value instanceof Uint8Array ? value : Uint8Array.from(value ?? []);
+  const bytes = Number(compression) === 1 ? snappyUncompress(packed) : packed;
+  let text = "";
+  if (Number(conversion) === 0) {
+    // Not TextDecoder: it replaces the lone surrogates kept this way.
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    for (let i = 0; i + 1 < bytes.length; i += 2) text += String.fromCharCode(view.getUint16(i, true));
+  } else {
+    text = new TextDecoder().decode(bytes);
+  }
+  for (const b of [value, packed, bytes]) b?.fill?.(0);
+  return text;
+}
+
+/** A Chromium time (microseconds since 1601) in milliseconds since 1970; 0 for none. */
+export function chromiumTimeMs(us) {
+  const n = Number(us) || 0;
+  return n > 0 ? Math.floor(n / 1000) - 11644473600000 : 0;
+}
+
+/**
+ * How a Chromium cookie is encrypted: "v10" with the user's key (DPAPI on
+ * Windows), "v20" app-bound (Chrome 127 and later, only the browser opens
+ * it), "other" for anything else (Linux's v11, an older DPAPI blob).
+ */
+export function chromiumCipher(bytes) {
+  const head = String.fromCharCode(...(bytes ?? []).slice(0, 3));
+  return head === "v10" ? "v10" : head === "v20" ? "v20" : "other";
+}
+
+// Chromium's cookie cipher (a constant, not a word of the interface).
+const GCM = "AES-GCM";
+
+/** The key of the "v10" cookies, from its bytes, which are wiped. */
+export async function chromiumAesKey(bytes, subtle = crypto.subtle) {
+  try {
+    return await subtle.importKey("raw", bytes, GCM, false, ["decrypt"]);
+  } finally {
+    bytes.fill(0);
+  }
+}
+
+/**
+ * The value of a "v10" cookie; the opened bytes are wiped. From database
+ * version 24 on, the value follows a SHA-256 of its host.
+ */
+export async function chromiumCookieValue(bytes, key, version, subtle = crypto.subtle) {
+  const plain = new Uint8Array(
+    await subtle.decrypt({ name: GCM, iv: bytes.subarray(3, 15) }, key, bytes.subarray(15)),
+  );
+  try {
+    return new TextDecoder().decode(version >= 24 ? plain.subarray(32) : plain);
+  } finally {
+    plain.fill(0);
+  }
+}
+
+/** Chromium's SameSite (-1 unspecified, 0 none, 1 lax, 2 strict) as Gecko's (unset is 256). */
+export function chromiumSameSite(v) {
+  const n = Number(v);
+  return n === 0 || n === 1 || n === 2 ? n : 256;
+}
+
+/** Chromium's source scheme (1 http, 2 https, 0 unset) as Gecko's scheme map (bits: 1 http, 2 https). */
+export function chromiumSchemeMap(v) {
+  const n = Number(v);
+  return n === 1 ? 1 : n === 2 ? 2 : 3;
+}
+
+/**
+ * Permissions that keep a sign-in working: the user's cookie exceptions and
+ * the storage access an embedded site was granted (a sign-in button, a
+ * comment box of another site).
+ */
+export function isSigninPermission(type) {
+  return type === "cookie" || /^3rdParty(Frame)?Storage\^https?:\/\//.test(type);
+}
+
+
+/** The kinds of data an import can bring, in the order they are listed. */
+export const IMPORT_KIND_ORDER = [
+  "bookmarks",
+  "history",
+  "tabs",
+  "spaces",
+  "cookies",
+  "passwords",
+  "formdata",
+];
+
+const CHROMIUM_CANNOT = ["cookies", "tabs"];
+const CHROMIUM_NOTES = ["visits", "groups", "unnamedGroups", "lockedSignins"];
+const CHROMIUM = { cannot: CHROMIUM_CANNOT, notes: CHROMIUM_NOTES };
+const GECKO_NOTES = ["cookies", "defaultBookmarks", "unnamedGroups", "containers"];
+
+/**
+ * What each browser's import cannot bring, and what to say about it: what
+ * the code really does (Firefox-family browsers: the files of the profile;
+ * Chromium browsers: Firefox's own migrators, which read bookmarks, history,
+ * passwords and form data, and Hune's readers of their cookies and session
+ * files for the open tabs, pinned tabs and named tab groups; Arc: its
+ * sidebar as spaces, pinned tabs and one level of folders). `notes` name
+ * what is lost on the way (the note shown, pages/import.js capabilityText).
+ * Every browser the importer can list has an entry (a test keeps it so).
+ */
+export const IMPORT_CAPABILITIES = {
+  firefox: { cannot: [], notes: GECKO_NOTES },
+  librewolf: { cannot: [], notes: GECKO_NOTES },
+  waterfox: { cannot: [], notes: GECKO_NOTES },
+  zen: { cannot: [], notes: GECKO_NOTES, topFolders: true },
+  chrome: CHROMIUM,
+  "chrome-beta": CHROMIUM,
+  "chrome-dev": CHROMIUM,
+  canary: CHROMIUM,
+  chromium: CHROMIUM,
+  "chromium-edge": { ...CHROMIUM, notes: [...CHROMIUM_NOTES, "edgeWorkspaces"] },
+  "chromium-edge-beta": { ...CHROMIUM, notes: [...CHROMIUM_NOTES, "edgeWorkspaces"] },
+  "chromium-360se": CHROMIUM,
+  brave: CHROMIUM,
+  vivaldi: CHROMIUM,
+  opera: { ...CHROMIUM, notes: [...CHROMIUM_NOTES, "operaWorkspaces"] },
+  "opera-gx": { ...CHROMIUM, notes: [...CHROMIUM_NOTES, "operaWorkspaces"] },
+  safari: { cannot: CHROMIUM_CANNOT, notes: ["visits"] },
+  arc: { cannot: CHROMIUM_CANNOT, notes: ["visits", "lockedSignins"], experimental: true, topFolders: true },
+};
+
+/**
+ * The note shown when a browser is picked: `can` the kinds this profile
+ * offers (in list order), `cannot` the kinds it never brings, `csv` when
+ * the passwords come through an exported file.
+ */
+export function importCapabilities(key, kinds, csvPasswords) {
+  const entry = Object.hasOwn(IMPORT_CAPABILITIES, key)
+    ? IMPORT_CAPABILITIES[key]
+    : { cannot: [] };
+  const offered = Array.isArray(kinds) ? kinds : [];
+  return {
+    experimental: entry.experimental === true,
+    notes: entry.notes ?? [],
+    topFolders: entry.topFolders === true,
+    can: IMPORT_KIND_ORDER.filter((k) => offered.includes(k)),
+    cannot: IMPORT_KIND_ORDER.filter((k) =>
+      entry.cannot.includes(k) && !offered.includes(k)
+    ),
+    csv: Boolean(csvPasswords) && offered.includes("passwords"),
+  };
+}
+
+/**
+ * What an Arc import does after the spaces step. `brought`: the tabs brought,
+ * null when the sidebar holds no space for the profile, undefined when the
+ * step failed. With no space the bookmarks the migrator finds come in
+ * instead (`row` "skipped", the bookmarks added to `kinds`); with none
+ * either, `row` is "nothing" and the row says so, never "done" with 0.
+ */
+export function arcSpacesOutcome(brought, profileKinds, kinds) {
+  if (brought !== null) {
+    return { row: brought === undefined ? "failed" : "done", kinds };
+  }
+  if (!(profileKinds ?? []).includes("bookmarks")) {
+    return { row: "nothing", kinds };
+  }
+  const rest = kinds.filter((k) => k !== "spaces");
+  return {
+    row: "skipped",
+    kinds: rest.includes("bookmarks") ? rest : [...rest, "bookmarks"],
+  };
+}
+
+/**
+ * One level of tab folders: Hune's folders are tab groups, which do not
+ * nest, and nesting is not planned (decision on #169). A tab in a nested
+ * folder goes into its top-level folder; "" for no folder.
+ */
+export function topFolder(path) {
+  const first = Array.isArray(path) ? path[0] : path;
+  return typeof first === "string" ? first.trim().slice(0, 80) : "";
+}
+
+// --------------------------------------------------- Opera bookmarks (#171)
+
+/** The browsers that keep bookmarks in `roots.custom_root`. */
+export const OPERA_KEYS = ["opera", "opera-gx"];
+
+/**
+ * Opera keeps most of its bookmarks outside the three roots Firefox's
+ * Chromium migrator reads (bookmark_bar, other, synced): in
+ * `roots.custom_root` of the same Bookmarks file, as `userRoot` (all
+ * bookmarks), `unsorted` and `speedDial`. Returns them as
+ * insertManyBookmarksWrapper takes them, in order: the first two as they
+ * are, the speed dial as a folder of its own. `trash` is not read, nor the
+ * browser's own pages (the migrator skips them too).
+ */
+export function operaBookmarks(json, folderType) {
+  const root = json?.roots?.custom_root;
+  const convert = (nodes) => {
+    const out = [];
+    for (const node of Array.isArray(nodes) ? nodes : []) {
+      const title = String(node?.name ?? "");
+      if (node?.type === "folder") {
+        out.push({ type: folderType, title, children: convert(node.children) });
+      } else if (node?.type === "url") {
+        const url = String(node.url ?? "").trim();
+        if (/^(chrome|edge|opera):/i.test(url) || url.length > 65536) continue;
+        // One address Places cannot read fails the whole insert.
+        if (URL.canParse(url)) out.push({ url, title });
+      }
+    }
+    return out;
+  };
+  const dial = convert(root?.speedDial?.children);
+  return [
+    ...convert(root?.userRoot?.children),
+    ...convert(root?.unsorted?.children),
+    ...(dial.length
+      ? [{ type: folderType, title: String(root.speedDial.name || "Speed Dial"), children: dial }]
+      : []),
+  ];
+}
+
+// ------------------------------------------------- Chromium sessions (#171)
+
+// Chromium browsers (Chrome, Edge, Brave, Vivaldi, Opera) keep the open tabs
+// in binary files, `Sessions/Session_<time>`, a list of commands replayed at
+// start (format "SNSS"). Read from Chromium's public source
+// (components/sessions/core: command_storage_backend.cc, session_command.cc,
+// session_service_commands.cc, base_session_service_commands.cc,
+// serialized_navigation_entry.cc; base/pickle.cc, base/token.cc), never from
+// a real profile. `Tabs_` (recently closed tabs) and `Apps_` (app windows)
+// files sit in the same folder and are never read.
+
+export const SNSS_SIGNATURE = 0x53534e53;
+/**
+ * The versions Chromium reads (command_storage_backend.cc, ReadHeader): 3,
+ * commands in clear with the initial state marker, and 5, each command
+ * encrypted with the system's keys (OSCrypt), which Hune cannot read. 1 and
+ * 2 are no longer supported by Chromium, 4 was never used in production:
+ * Chromium refuses them, so does Hune ("unreadable").
+ */
+export const SNSS_VERSION = 3;
+const SNSS_ENCRYPTED = 5;
+/**
+ * Chromium rewrites its session file from the current state every few
+ * hundred commands: a few hundred kilobytes for hundreds of tabs. Past these
+ * bounds a file is not read ("unreadable"), so memory stays bounded.
+ */
+export const SNSS_MAX_BYTES = 16 * 1024 * 1024;
+export const SNSS_MAX_COMMANDS = 200000;
+/** Session files tried, newest first: Chromium keeps two or three. */
+export const SNSS_MAX_FILES = 4;
+const SNSS_MARKER = 255;
+const CMD = {
+  setTabWindow: 0,
+  setTabIndexInWindow: 2,
+  navigationPrunedFromBack: 5,
+  updateTabNavigation: 6,
+  setSelectedNavigationIndex: 7,
+  setWindowType: 9,
+  navigationPrunedFromFront: 11,
+  setPinnedState: 12,
+  tabClosed: 16,
+  windowClosed: 17,
+  navigationPruned: 24,
+  setTabGroup: 25,
+  setTabGroupMetadata2: 27,
+};
+/** Vivaldi's own data on a tab or a window, JSON; no id of Chromium's. */
+const VIVALDI_TAB = 1021;
+const VIVALDI_WINDOW = 1022;
+/** The commands read, by their id in the file; the others are skipped without being kept. */
+const CMD_USED = new Map(Object.values(CMD).map((id) => [id, id]));
+/**
+ * Vivaldi put its own data at 21 and 22 and moved Chromium's later commands
+ * up by two (its published session_service_commands.cc: "must not change or
+ * we must migrate data").
+ */
+const VIVALDI_USED = new Map([
+  ...Object.values(CMD).map((id) => [id < 21 ? id : id + 2, id]),
+  [21, VIVALDI_TAB],
+  [22, VIVALDI_WINDOW],
+]);
+/** SessionWindow::TYPE_NORMAL; pop-ups, apps and devtools are left out. */
+const WINDOW_NORMAL = 0;
+const SESSION_FILE = /^Session_(\d{1,24})$/;
+
+/**
+ * The session files of a `Sessions` folder, newest first (the name holds the
+ * time it was made, in microseconds, past 2^53: compared as BigInt). Only
+ * `Session_` files; `Tabs_` and `Apps_` are never returned. Entries are
+ * names or objects with a `name`, returned as given.
+ */
+export function newestSessionFiles(entries) {
+  const nameOf = (e) => (typeof e === "string" ? e : e?.name);
+  return (Array.isArray(entries) ? entries : [])
+    .map((e) => ({ e, m: SESSION_FILE.exec(String(nameOf(e) ?? "")) }))
+    .filter(({ m }) => m)
+    .map(({ e, m }) => ({ e, at: BigInt(m[1]) }))
+    .sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0))
+    .map(({ e }) => e);
+}
+
+/**
+ * The commands of a session file that snssTabs reads: { status, commands:
+ * [{ id, body }] }; the others are skipped. `status`: "ok" (the initial
+ * state marker was read), "incomplete" (no marker: Chromium does not restore
+ * such a file either), "encrypted", or "unreadable" (not a session file, a
+ * version not read, more than SNSS_MAX_COMMANDS commands). A file cut short
+ * keeps the commands read before the cut, as Chromium does; nothing throws.
+ * `vivaldi`: the file is Vivaldi's, whose command ids differ.
+ */
+export function readSnss(bytes, vivaldi = false) {
+  const none = (status) => ({ status, commands: [] });
+  // The bytes come from the page's IOUtils.read: another realm than this
+  // module's, where `instanceof Uint8Array` would be false.
+  const isBytes = Object.prototype.toString.call(bytes) === "[object Uint8Array]";
+  if (!isBytes || bytes.length < 8) return none("unreadable");
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  if (view.getInt32(0, true) !== SNSS_SIGNATURE) return none("unreadable");
+  const version = view.getInt32(4, true);
+  if (version === SNSS_ENCRYPTED) return none("encrypted");
+  if (version !== SNSS_VERSION) return none("unreadable");
+  const used = vivaldi ? VIVALDI_USED : CMD_USED;
+  const commands = [];
+  let marker = false;
+  let at = 8;
+  while (at + 2 <= bytes.length) {
+    const size = view.getUint16(at, true);
+    // The size counts the id byte; a command without one, or cut short,
+    // ends the read.
+    if (size < 1 || at + 2 + size > bytes.length) break;
+    const id = bytes[at + 2];
+    if (id === SNSS_MARKER) marker = true;
+    else if (used.has(id)) {
+      if (commands.length >= SNSS_MAX_COMMANDS) return none("unreadable");
+      commands.push({ id: used.get(id), body: bytes.subarray(at + 3, at + 2 + size) });
+    }
+    at += 2 + size;
+  }
+  return { status: marker ? "ok" : "incomplete", commands };
+}
+
+const align4 = (n) => (n + 3) & ~3;
+const UTF8 = new TextDecoder("utf-8");
+const UTF16 = new TextDecoder("utf-16le");
+
+/** A reader of a base::Pickle (4-byte header, fields aligned on 4 bytes). */
+function pickleReader(body) {
+  const view = new DataView(body.buffer, body.byteOffset, body.byteLength);
+  if (body.length < 4) throw new RangeError("pickle");
+  const end = Math.min(4 + view.getUint32(0, true), body.length);
+  let at = 4;
+  const need = (n) => {
+    if (n < 0 || at + n > end) throw new RangeError("pickle");
+  };
+  const r = {
+    int() {
+      need(4);
+      const v = view.getInt32(at, true);
+      at += 4;
+      return v;
+    },
+    u64() {
+      need(8);
+      const v = view.getBigUint64(at, true);
+      at += 8;
+      return v;
+    },
+    string() {
+      const n = r.int();
+      need(n);
+      const s = UTF8.decode(body.subarray(at, at + n));
+      at += align4(n);
+      return s;
+    },
+    string16() {
+      const n = r.int();
+      need(n * 2);
+      const s = UTF16.decode(body.subarray(at, at + n * 2));
+      at += align4(n * 2);
+      return s;
+    },
+  };
+  return r;
+}
+
+/** A plain struct payload: its int32 and bool fields, by byte offset. */
+function structReader(body, size) {
+  if (body.length < size) throw new RangeError("payload");
+  const view = new DataView(body.buffer, body.byteOffset, body.byteLength);
+  return {
+    int: (at) => view.getInt32(at, true),
+    u64: (at) => view.getBigUint64(at, true),
+    bool: (at) => body[at] !== 0,
+  };
+}
+
+const groupKey = (high, low) => `${high.toString(16)}:${low.toString(16)}`;
+
+/**
+ * A tab's history loses `count` entries from `index` (Chromium's
+ * ProcessTabNavigationPathPrunedCommand): the later entries move down by
+ * `count`, and the current entry follows them, or goes to the one before
+ * when it was removed.
+ */
+function pruneNavigations(t, index, count) {
+  if (t.current >= index && t.current < index + count) t.current = index - 1;
+  else if (t.current >= index + count) t.current -= count;
+  const navs = new Map();
+  for (const [i, nav] of t.navs) {
+    if (i < index) navs.set(i, nav);
+    else if (i >= index + count) navs.set(i - count, nav);
+  }
+  t.navs = navs;
+}
+
+/**
+ * The tabs a Chromium session held, in order: the normal windows still open
+ * (in Chromium's order, by window id) and, in each, its tabs still open in
+ * their visual order, at most `max`, web pages and files only (http, https,
+ * ftp, file). Each tab: { url, title, pinned, folder }. `folder` is the name
+ * of its tab group ("" for none or a group without a name); a tab in a group
+ * is not pinned (Hune's folders are tab groups, which pinned tabs cannot
+ * join). A command that cannot be read is skipped. Vivaldi's tabs also have
+ * `workspace`, the id of theirs (null for none); their folder is their tab
+ * stack, and its web panels, kept as tabs, are left out.
+ */
+export function snssTabs(commands, max) {
+  const windows = new Map();
+  const closedWindows = new Set();
+  const tabs = new Map();
+  const groups = new Map();
+  const stacks = new Map();
+  const tab = (id) => {
+    if (!tabs.has(id)) {
+      tabs.set(id, { id, order: tabs.size, window: null, index: 0, pinned: false, group: "", current: 0, navs: new Map() });
+    }
+    return tabs.get(id);
+  };
+  const win = (id) => {
+    if (!windows.has(id)) windows.set(id, { id, type: null });
+    return windows.get(id);
+  };
+  for (const { id, body } of Array.isArray(commands) ? commands : []) {
+    try {
+      switch (id) {
+        case CMD.setTabWindow: {
+          const s = structReader(body, 8);
+          tab(s.int(4)).window = s.int(0);
+          win(s.int(0));
+          break;
+        }
+        case CMD.setTabIndexInWindow: {
+          const s = structReader(body, 8);
+          tab(s.int(0)).index = s.int(4);
+          break;
+        }
+        case CMD.updateTabNavigation: {
+          const p = pickleReader(body);
+          const tabId = p.int();
+          const index = p.int();
+          const url = p.string();
+          const title = p.string16();
+          tab(tabId).navs.set(index, { url, title });
+          break;
+        }
+        // The history cut after a navigation, from the entry at `index` on
+        // (Chromium does not move the current entry here).
+        case CMD.navigationPrunedFromBack: {
+          const s = structReader(body, 8);
+          const t = tab(s.int(0));
+          const index = s.int(4);
+          for (const i of [...t.navs.keys()]) if (i >= index) t.navs.delete(i);
+          break;
+        }
+        // The oldest `index` entries dropped (a history past 50 entries).
+        case CMD.navigationPrunedFromFront: {
+          const s = structReader(body, 8);
+          if (s.int(4) > 0) pruneNavigations(tab(s.int(0)), 0, s.int(4));
+          break;
+        }
+        // { int32 tab_id; int32 index; int32 count; }
+        case CMD.navigationPruned: {
+          const s = structReader(body, 12);
+          if (s.int(4) >= 0 && s.int(8) > 0) pruneNavigations(tab(s.int(0)), s.int(4), s.int(8));
+          break;
+        }
+        case CMD.setSelectedNavigationIndex: {
+          const s = structReader(body, 8);
+          tab(s.int(0)).current = s.int(4);
+          break;
+        }
+        case CMD.setWindowType: {
+          const s = structReader(body, 8);
+          win(s.int(0)).type = s.int(4);
+          break;
+        }
+        case CMD.setPinnedState: {
+          const s = structReader(body, 5);
+          tab(s.int(0)).pinned = s.bool(4);
+          break;
+        }
+        case CMD.tabClosed:
+          tabs.delete(structReader(body, 4).int(0));
+          break;
+        case CMD.windowClosed: {
+          const w = structReader(body, 4).int(0);
+          windows.delete(w);
+          closedWindows.add(w);
+          break;
+        }
+        case CMD.setTabGroup: {
+          // { int32 tab_id; { uint64 high; uint64 low; } group; bool has_group; }
+          const s = structReader(body, 25);
+          tab(s.int(0)).group = s.bool(24) ? groupKey(s.u64(8), s.u64(16)) : "";
+          break;
+        }
+        case CMD.setTabGroupMetadata2: {
+          const p = pickleReader(body);
+          const key = groupKey(p.u64(), p.u64());
+          groups.set(key, p.string16().trim().slice(0, 80));
+          break;
+        }
+        case VIVALDI_TAB: {
+          const p = pickleReader(body);
+          tab(p.int()).vivaldi = JSON.parse(p.string() || "{}");
+          break;
+        }
+        // Where Vivaldi kept the names of its stacks before it gave them to the tabs.
+        case VIVALDI_WINDOW: {
+          const p = pickleReader(body);
+          p.int();
+          const { groupTitles } = JSON.parse(p.string() || "{}");
+          for (const [id, name] of Object.entries(groupTitles ?? {})) stacks.set(id, name);
+          break;
+        }
+      }
+    } catch (_) { /* a command that cannot be read is skipped */ }
+  }
+  const open = [...windows.values()]
+    .filter((w) => w.type === WINDOW_NORMAL && !closedWindows.has(w.id))
+    .sort((a, b) => a.id - b.id);
+  const byWindow = new Map();
+  for (const t of tabs.values()) {
+    if (!t.navs.size || t.vivaldi?.panelId) continue;
+    if (!byWindow.has(t.window)) byWindow.set(t.window, []);
+    byWindow.get(t.window).push(t);
+  }
+  const stackName = (v) => {
+    const name = v?.group ? v.fixedGroupTitle || stacks.get(v.group) : "";
+    return typeof name === "string" ? name.trim().slice(0, 80) : "";
+  };
+  const out = [];
+  for (const w of open) {
+    const list = (byWindow.get(w.id) ?? []).sort((a, b) => a.index - b.index || a.order - b.order);
+    for (const t of list) {
+      const indexes = [...t.navs.keys()].sort((a, b) => a - b);
+      const at = indexes.find((i) => i >= t.current) ?? indexes[indexes.length - 1];
+      const { url, title } = t.navs.get(at);
+      if (!/^(https?|ftp|file):/i.test(url)) continue;
+      const folder = (t.group && groups.get(t.group)) || stackName(t.vivaldi);
+      const found = { url, title: title || url, pinned: !folder && t.pinned, folder };
+      out.push(t.vivaldi ? { ...found, workspace: t.vivaldi.workspaceId ?? null } : found);
+      if (out.length >= max) return out;
+    }
+  }
+  return out;
+}
+
+/**
+ * The open tabs of a Chromium profile from its session files, newest first:
+ * each { bytes } (a Uint8Array, null when it could not be copied or was too
+ * large) or { encrypted: true } (a file of `Sessions_Encrypted`). The newest
+ * file that is complete or encrypted decides, as Chromium restores it; an
+ * older one would bring back tabs closed since, so a file that could not be
+ * read from the disk stops there ("unreadable"). Only a file Chromium would
+ * pass over too (no marker, not a session file) gives way to an older one.
+ * { status, tabs }: "ok" (tabs may be empty: no web page was open),
+ * "encrypted", "unreadable" or "none" (no file). `vivaldi`: see readSnss.
+ */
+export function chromiumSessionTabs(files, max, vivaldi = false) {
+  const list = Array.isArray(files) ? files : [];
+  for (const f of list.slice(0, SNSS_MAX_FILES)) {
+    if (f?.encrypted) return { status: "encrypted", tabs: [] };
+    if (f?.bytes == null) return { status: "unreadable", tabs: [] };
+    const { status, commands } = readSnss(f?.bytes, vivaldi);
+    if (status === "encrypted") return { status, tabs: [] };
+    if (status === "ok") return { status, tabs: snssTabs(commands, max) };
+  }
+  return { status: list.length ? "unreadable" : "none", tabs: [] };
+}
+
+/**
+ * Vivaldi's workspaces, in its order, from its Preferences file
+ * (`vivaldi.workspaces.list`: id, name): [{ id, name }], those with a name.
+ */
+export function vivaldiWorkspaces(preferences) {
+  const list = preferences?.vivaldi?.workspaces?.list;
+  return (Array.isArray(list) ? list : [])
+    .map((w) => ({ id: w?.id, name: typeof w?.name === "string" ? w.name.trim().slice(0, 40) : "" }))
+    .filter((w) => w.id != null && w.name);
+}
+
+/**
+ * Vivaldi's workspaces and its open tabs (chromiumSessionTabs), for the
+ * "Spaces and pinned tabs" row: { spaces: [{ name }], tabs: [{ url, title,
+ * space, pinned, folder }] }. A tab in no workspace has no space: it opens
+ * in the current one. Hune holds six spaces, its own counted: the tabs of a
+ * workspace with no place go into a folder named after it, in the current
+ * space (here past six, in HuneFirstRun.tabsForRoom for the rest). A page
+ * open twice at the same place comes in once (HuneFirstRun.waitingSpaceTabs).
+ */
+export function vivaldiSpaces(workspaces, tabs) {
+  const names = [...new Set(workspaces.map((w) => w.name))];
+  const kept = names.slice(0, ARC_MAX_SPACES);
+  const nameOf = new Map(workspaces.map((w) => [w.id, w.name]));
+  return {
+    spaces: kept.map((name) => ({ name })),
+    tabs: tabs.map(({ url, title, pinned, folder, workspace }) => {
+      const space = nameOf.get(workspace) ?? "";
+      return !space || kept.includes(space)
+        ? { url, title, space, pinned, folder }
+        : { url, title, space: "", pinned: false, folder: space };
+    }),
+  };
+}
+
+/**
+ * What the open tabs row says after a Chromium import: { row, count }.
+ * `row` "done" (count tabs opened), "nothing" (no web page was open),
+ * "encrypted", "unreadable", or "failed" (tabs found, none opened); never
+ * "done" with nothing brought.
+ */
+export function chromiumTabsOutcome(status, found, opened) {
+  if (status === "encrypted") return { row: "encrypted", count: 0 };
+  if (status !== "ok") return { row: "unreadable", count: 0 };
+  if (!found) return { row: "nothing", count: 0 };
+  return opened > 0 ? { row: "done", count: opened } : { row: "failed", count: 0 };
+}
+
+// ---------------------------------------------------------- which browsers first
+
+/**
+ * A browser not used for this many days is not shown at first ("Show all
+ * browsers" brings it back): an old Chrome, an Edge Windows installed and
+ * nobody opened. 90 days, the history the import brings by default.
+ */
+export const RECENT_USE_DAYS = 90;
+
+/**
+ * The importer's key of the browser behind a Windows ProgId (the https
+ * handler of HKCU\...\UrlAssociations\https\UserChoice), "" when unknown.
+ * Store apps have an "AppX..." ProgId: their AppUserModelID (read from the
+ * ProgId's Application key) names the package.
+ */
+export function browserKeyOfProgId(progId, appUserModelId = "") {
+  const id = String(progId ?? "").trim();
+  const aumid = String(appUserModelId ?? "").trim().toLowerCase();
+  if (aumid.startsWith("thebrowsercompany.arc")) return "arc";
+  if (aumid.startsWith("mozilla.firefox")) return "firefox";
+  const exact = {
+    ChromeHTML: "chrome",
+    ChromeBHTML: "chrome-beta",
+    ChromeDHTML: "chrome-dev",
+    ChromeSSHTM: "canary",
+    ChromiumHTM: "chromium",
+    MSEdgeHTM: "chromium-edge",
+    MSEdgeBHTML: "chromium-edge-beta",
+    BraveHTML: "brave",
+    OperaStable: "opera",
+    "Opera GXStable": "opera-gx",
+  };
+  if (Object.hasOwn(exact, id)) return exact[id];
+  if (/^VivaldiHTM\b/i.test(id)) return "vivaldi";
+  if (/^ChromiumHTM\b/i.test(id)) return "chromium";
+  // Firefox and its family: "FirefoxURL-<hash>", "ZenURL-<hash>"...
+  const gecko = /^(firefox|zen|librewolf|waterfox)(URL|HTML)\b/i.exec(id);
+  if (gecko) return gecko[1].toLowerCase();
+  return "";
+}
+
+/**
+ * Starts a slow task without waiting for it: the caller goes on at once, a
+ * failure (thrown or rejected) goes to `onError`. Returns the task's promise
+ * (always fulfilled) for the checks that must wait for it.
+ */
+export function inBackground(task, onError) {
+  return Promise.resolve().then(task).catch((e) => {
+    try {
+      onError?.(e);
+    } catch (_) { /* the log has no say */ }
+  });
+}
+
+/** True when a profile of the source carries a date (0 included). */
+export function usedKnown(source) {
+  return (source?.profiles ?? []).some((p) => Number.isFinite(p?.used));
+}
+
+/** When a source was last used: its most recent profile (ms, 0 unknown). */
+export function sourceUsed(source) {
+  let used = 0;
+  for (const p of source?.profiles ?? []) {
+    if (Number.isFinite(p?.used) && p.used > used) used = p.used;
+  }
+  return used;
+}
+
+/**
+ * The browsers in the order to offer them: the system's default browser
+ * first, then the most recently used. `shown` holds the default and those
+ * used within `days`, or whose date cannot be known (no data path: Safari,
+ * Chrome Beta...); `hidden` the others (a date of 0 counts as not
+ * recent). When nothing would be shown, everything is: the list is never
+ * empty while a browser was found. Profiles are sorted the same way.
+ */
+export function rankSources(
+  sources,
+  { defaultKey = "", now = Date.now(), days = RECENT_USE_DAYS } = {},
+) {
+  const since = now - days * 864e5;
+  const sorted = (sources ?? []).map((s, i) => ({
+    source: {
+      ...s,
+      profiles: [...(s.profiles ?? [])].sort((a, b) => (b.used ?? 0) - (a.used ?? 0)),
+      isDefault: Boolean(defaultKey) && s.key === defaultKey,
+    },
+    used: sourceUsed(s),
+    i,
+  })).sort((a, b) =>
+    Number(b.source.isDefault) - Number(a.source.isDefault) ||
+    b.used - a.used ||
+    a.i - b.i
+  );
+  const shown = [];
+  const hidden = [];
+  for (const { source, used } of sorted) {
+    (source.isDefault || used > since || !usedKnown(source) ? shown : hidden).push(source);
+  }
+  if (!shown.length) return { shown: hidden, hidden: [] };
+  return { shown, hidden };
+}
+
+/** Unambiguous key of a mapped Arc tab, for the seen list. */
+export function arcTabKey(tab) {
+  return JSON.stringify([tab.space, tab.folder ?? [], tab.url]);
+}
+
+/** A new random salt for the digests of one profile: 128 bits, as hex. */
+export function newArcSalt() {
+  return Array.from(crypto.getRandomValues(new Uint8Array(16)))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+}
+
+/**
+ * What is kept in the profile about a tab already brought: the first 128
+ * bits of the SHA-256 of the profile's salt and the tab's key, as hex. The
+ * addresses and names of the sites the user had open in Arc never sit in
+ * prefs.js in clear text, and the salt (a pref of its own, never logged)
+ * keeps a table of digests worked out in advance from matching. Someone who
+ * holds the whole profile can still test an address they guess.
+ */
+export async function arcKeyDigest(key, salt = "") {
+  const bytes = new TextEncoder().encode(salt ? `${salt}
+${key}` : String(key));
+  const digest = new Uint8Array(
+    await crypto.subtle.digest("SHA-256", bytes),
+  );
+  return Array.from(digest.slice(0, 16))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+}
+
+/** Swift dictionaries come as a flat [k0, v0, k1, v1, ...] list. */
+function arcPairs(list) {
+  const out = [];
+  if (!Array.isArray(list)) return out;
+  for (let i = 0; i + 1 < list.length; i += 2) out.push([list[i], list[i + 1]]);
+  return out;
+}
+
+const isObject = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
+
+/** Items or spaces as [id, value]: alternating pairs, or plain objects with an id. */
+function arcEntries(list) {
+  const out = [];
+  if (!Array.isArray(list)) return out;
+  for (let i = 0; i < list.length; i++) {
+    const v = list[i];
+    if (typeof v === "string" && isObject(list[i + 1])) {
+      out.push([v, list[i + 1]]);
+      i++;
+    } else if (isObject(v)) {
+      out.push([v.id, v]);
+    }
+  }
+  return out;
+}
+
+function arcTabOf(item) {
+  const tab = item?.data?.tab;
+  if (!isObject(tab)) return null;
+  const url = String(tab.savedURL ?? "").trim();
+  if (!/^https?:\/\//i.test(url)) return null;
+  const title = String(tab.savedTitle || item.title || "").trim().slice(0, 200);
+  return { url, title };
+}
+
+/** The first colour found in a space's customInfo, "#rrggbb", or null. */
+function arcSpaceColor(info, depth = 0) {
+  if (depth > 6 || info === null || typeof info !== "object") return null;
+  if (typeof info === "string") {
+    return /^#[0-9a-f]{6}$/i.test(info) ? info.toLowerCase() : null;
+  }
+  if (!Array.isArray(info)) {
+    const { red, green, blue } = info;
+    if ([red, green, blue].every((c) => typeof c === "number" && c >= 0 && c <= 1)) {
+      const hex = (c) => Math.round(c * 255).toString(16).padStart(2, "0");
+      return `#${hex(red)}${hex(green)}${hex(blue)}`;
+    }
+  }
+  for (const v of Array.isArray(info) ? info : Object.values(info)) {
+    const found = arcSpaceColor(v, depth + 1);
+    if (found) return found;
+  }
+  return null;
+}
+
+/**
+ * Spaces, pinned tabs, folders and Favorites out of Arc's StorableSidebar.json
+ * (already parsed). Defensive by design: an item of a kind not known, a tab
+ * without an http(s) address, a broken or cyclic link is skipped, and
+ * anything that is not the expected shape gives an empty result. Never throws.
+ *
+ * @param {unknown} json
+ * @param {string} [profile] only this Arc profile's spaces and Favorites
+ * @returns {{
+ *   spaces: { name: string, profile: string, color: string | null, items: ArcNode[] }[],
+ *   favorites: { url: string, title: string, profile: string }[],
+ * }}
+ * where ArcNode is { url, title } for a tab or { folder: string, items: ArcNode[] }.
+ */
+export function parseArcSidebar(json, profile = "") {
+  const empty = { spaces: [], favorites: [] };
+  const wanted = typeof profile === "string" ? profile : "";
+  try {
+    const containers = arcPairs(json?.sidebar?.containers);
+    // The container with the spaces and the most items (community parsers
+    // pick it the same way); the "global" marker is not relied on.
+    let global = null;
+    for (const c of [...containers.flat(), ...(json?.sidebar?.containers ?? [])]) {
+      if (isObject(c) && Array.isArray(c.spaces) && Array.isArray(c.items) &&
+        c.items.length > (global?.items.length ?? -1)) global = c;
+    }
+    if (!global) return empty;
+
+    const items = new Map();
+    for (const [id, item] of arcEntries(global.items).slice(0, ARC_MAX_ITEMS)) {
+      if (typeof id === "string" && isObject(item)) items.set(id, item);
+    }
+    const children = new Map();
+    for (const [id, item] of items) {
+      if (typeof item.parentID === "string") {
+        if (!children.has(item.parentID)) children.set(item.parentID, []);
+        children.get(item.parentID).push(id);
+      }
+    }
+
+    const walk = (rootId) => {
+      const seen = new Set();
+      const visit = (id, depth) => {
+        if (depth > ARC_MAX_DEPTH || seen.has(id)) return [];
+        seen.add(id);
+        const item = items.get(id);
+        if (!item) return [];
+        let ids = Array.isArray(item.childrenIds)
+          ? item.childrenIds.filter((c) => typeof c === "string")
+          : [];
+        if (!ids.length) ids = children.get(id) ?? [];
+        const out = [];
+        for (const childId of ids) {
+          const child = items.get(childId);
+          if (!child || seen.has(childId)) continue;
+          const tab = arcTabOf(child);
+          if (tab) {
+            seen.add(childId);
+            out.push(tab);
+          } else if (isObject(child.data?.splitView)) {
+            out.push(...visit(childId, depth + 1));
+          } else if (isObject(child.data?.list) || String(child.title ?? "").trim()) {
+            const inner = visit(childId, depth + 1);
+            if (inner.length) {
+              out.push({
+                folder: String(child.title ?? "").trim().slice(0, 80),
+                items: inner,
+              });
+            }
+          }
+        }
+        return out;
+      };
+      return visit(rootId, 0);
+    };
+
+    const favorites = [];
+    for (const [marker, id] of arcPairs(global.topAppsContainerIDs)) {
+      if (typeof id !== "string") continue;
+      const spaceProfile = arcProfileOf(marker);
+      if (wanted && spaceProfile !== wanted) continue;
+      const flat = (nodes) => nodes.flatMap((n) => n.url ? [n] : flat(n.items));
+      favorites.push(...flat(walk(id)).map((f) => ({ ...f, profile: spaceProfile })));
+    }
+
+    const spaces = [];
+    for (const [, space] of arcEntries(global.spaces)) {
+      if (!isObject(space) || spaces.length >= ARC_MAX_PARSED_SPACES) continue;
+      const spaceProfile = arcProfileOf(space.profile);
+      if (wanted && spaceProfile !== wanted) continue;
+      const name = String(space.title ?? "").trim().slice(0, 40);
+      // newContainerIDs: [{ pinned: ... }, id, { unpinned: ... }, id]; older
+      // files: ["pinned", id, "unpinned", id] in containerIDs.
+      const ids = [space.newContainerIDs, space.containerIDs].find(Array.isArray) ?? [];
+      const at = ids.findIndex((m) => m === "pinned" || (isObject(m) && "pinned" in m));
+      const pinnedId = at >= 0 && typeof ids[at + 1] === "string" ? ids[at + 1] : null;
+      if (!name && !pinnedId) continue;
+      spaces.push({
+        name,
+        profile: spaceProfile,
+        color: arcSpaceColor(space.customInfo),
+        items: pinnedId ? walk(pinnedId) : [],
+      });
+    }
+    return { spaces, favorites };
+  } catch (_) {
+    return empty;
+  }
+}
+
+/**
+ * Hune's side of the mapping: space specs (name, colour), pinned tabs with
+ * their space and folder path (Favorites go to the first space, ahead of its
+ * own), and the folders to make. Spaces without a name are dropped, and the
+ * Favorites with them when no space is left. Hune makes six spaces: the tabs
+ * of a seventh and later space go into a folder named after it in the first
+ * space (as Zen's, HuneFirstRun.spacesFromSessions), never dropped.
+ *
+ * @param {{ spaces?: any[], favorites?: any[] }} parsed
+ * @param {string} [profile] only this Arc profile's spaces and Favorites
+ * @returns {{
+ *   spaces: { name: string, color?: string }[],
+ *   tabs: { url: string, title: string, space: string, folder: string[] }[],
+ * }}
+ */
+export function mapArcSidebar(parsed, profile = "") {
+  const wanted = typeof profile === "string" ? profile : "";
+  const sameProfile = (p) =>
+    !wanted || (p ?? ARC_DEFAULT_PROFILE) === wanted;
+  const spaces = [];
+  const tabs = [];
+  const seen = new Set();
+  const tabKeys = new Set();
+  const named = (parsed?.spaces ?? []).filter((s) =>
+    s?.name && sameProfile(s.profile)
+  );
+  for (const s of named) {
+    if (spaces.length >= ARC_MAX_SPACES || seen.has(s.name)) continue;
+    seen.add(s.name);
+    spaces.push(s.color ? { name: s.name, color: s.color } : { name: s.name });
+  }
+  const push = (url, title, space, folder) => {
+    const tab = { url, title, space, folder };
+    const key = arcTabKey(tab);
+    if (tabKeys.has(key)) return;
+    tabKeys.add(key);
+    tabs.push(tab);
+  };
+  if (spaces.length) {
+    for (const f of parsed?.favorites ?? []) {
+      if (sameProfile(f?.profile)) push(f.url, f.title, spaces[0].name, []);
+    }
+  }
+  const place = (nodes, space, folder) => {
+    for (const n of nodes) {
+      if (n.url) push(n.url, n.title, space, folder);
+      else place(n.items, space, n.folder ? [...folder, n.folder] : folder);
+    }
+  };
+  for (const s of named) {
+    if (spaces.some((x) => x.name === s.name)) place(s.items, s.name, []);
+    else if (spaces.length) place(s.items, spaces[0].name, [s.name]);
+  }
+  return { spaces, tabs };
+}
+
+/** Adds seen keys to the list, newest last, deduplicated, at most ARC_SEEN_MAX. */
+export function mergeArcSeen(seen, keys) {
+  const known = new Set(
+    Array.isArray(seen) ? seen.filter((k) => typeof k === "string") : [],
+  );
+  const out = [...known];
+  for (const key of Array.isArray(keys) ? keys : []) {
+    if (typeof key !== "string" || known.has(key)) continue;
+    known.add(key);
+    out.push(key);
+  }
+  return out.slice(-ARC_SEEN_MAX);
+}
+
+/**
+ * The mapped Arc tabs an earlier import did not bring (`seen`: the digests
+ * it kept), the digests to keep now, and the digest of each fresh tab in
+ * the same order, newest last, at most ARC_SEEN_MAX. A tab given a `key`
+ * (its digest, see arcKeyDigest) is compared on it; without one the key is
+ * the plain one.
+ */
+export function unseenArcTabs(tabs, seen) {
+  const known = new Set(
+    Array.isArray(seen) ? seen.filter((k) => typeof k === "string") : [],
+  );
+  const fresh = [];
+  const freshKeys = [];
+  const keys = [...known];
+  for (const tab of tabs) {
+    const key = typeof tab.key === "string" && tab.key
+      ? tab.key
+      : arcTabKey(tab);
+    if (known.has(key)) continue;
+    known.add(key);
+    keys.push(key);
+    fresh.push(tab);
+    freshKeys.push(key);
+  }
+  return { fresh, freshKeys, keys: keys.slice(-ARC_SEEN_MAX) };
+}
+
+/**
+ * What an Arc import opens, from the sidebar file's JSON: this profile's
+ * spaces and the tabs not brought by an earlier import (`seenText`: the
+ * JSON list of digests kept so far). Each tab: { url, title, space,
+ * pinned, folder (top level), key (its digest, kept once it is opened) }.
+ * Tabs inside a folder are not pinned (a folder is a tab group).
+ */
+export async function arcImportPlan(json, profile, seenText = "[]", salt = "") {
+  const parsed = parseArcSidebar(json, profile);
+  const { spaces, tabs } = mapArcSidebar(parsed, profile);
+  if (!spaces.length) return { spaces: [], tabs: [] };
+  let seen = [];
+  try {
+    seen = JSON.parse(seenText);
+  } catch (_) { /* nothing kept yet */ }
+  const keyed = [];
+  for (const tab of tabs) keyed.push({ ...tab, key: await arcKeyDigest(arcTabKey(tab), salt) });
+  const { fresh, freshKeys } = unseenArcTabs(keyed, seen);
+  return {
+    spaces,
+    tabs: fresh.map((t, i) => ({
+      url: t.url,
+      title: t.title,
+      space: t.space,
+      pinned: !t.folder.length,
+      folder: topFolder(t.folder),
+      key: freshKeys[i],
+    })),
+  };
+}
+
+/**
+ * Links the "Spaces and pinned tabs" row to the row it replaces
+ * (skippedForSpaces) in an import list: the spaces start ticked and the
+ * other unticked, and ticking one unticks the other. `rows` maps a kind to
+ * its checkbox ({ checked, addEventListener }); `onChange` runs after a
+ * change. Returns whether the rows were linked.
+ */
+export function linkSpacesRows(sourceKey, kinds, rows, onChange) {
+  const replaced = skippedForSpaces(sourceKey, kinds);
+  const spaces = rows?.spaces;
+  const other = replaced ? rows?.[replaced] : null;
+  if (!spaces || !other) return false;
+  spaces.checked = true;
+  other.checked = false;
+  for (const [kind, box] of [["spaces", spaces], [replaced, other]]) {
+    box.addEventListener("change", () => {
+      const untick = rowToUntick(sourceKey, kinds, kind);
+      if (box.checked && untick) rows[untick].checked = false;
+      onChange?.();
+    });
+  }
+  return true;
+}
+
+
+/**
+ * Whether a Chromium-family browser's passwords come through an exported
+ * file. On Windows always: Chrome and Edge 127+ lock them with app-bound
+ * encryption, so the migrator imports none and still reports success, and the
+ * other browsers of the family are no safer. Elsewhere, as the migrator says.
+ */
+export function chromiumPasswordsViaCsv(os, migratorSaysManual) {
+  return os === "WINNT" || Boolean(migratorSaysManual);
+}
+
+function parseCsv(text, delimiter) {
+  const rows = [];
+  let row = [];
+  let field = "";
+  let quoted = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (quoted) {
+      if (c === '"') {
+        if (text[i + 1] === '"') {
+          field += '"';
+          i++;
+        } else quoted = false;
+      } else field += c;
+    } else if (c === '"') quoted = true;
+    else if (c === delimiter) {
+      row.push(field);
+      field = "";
+    } else if (c === "\n" || c === "\r") {
+      if (c === "\r" && text[i + 1] === "\n") i++;
+      row.push(field);
+      field = "";
+      rows.push(row);
+      row = [];
+    } else field += c;
+  }
+  if (field !== "" || row.length) {
+    row.push(field);
+    rows.push(row);
+  }
+  return rows;
+}
+
+const csvField = (v) =>
+  /[",\n\r]/.test(v) ? `"${v.replaceAll('"', '""')}"` : v;
+
+/**
+ * A passwords file in the form LoginCSVImport reads: no byte-order mark,
+ * commas between fields (French-locale exporters and spreadsheets write
+ * semicolons), and no row without a password (a site marked "never save" is
+ * not a password). Returns { text, rows, changed }; `rows` counts the
+ * entries kept. The file's content is never logged.
+ */
+export function normalizePasswordCsv(input) {
+  const original = String(input ?? "");
+  const text = original.replace(/^﻿/, "");
+  const firstLine = text.split(/\r?\n/, 1)[0] ?? "";
+  const outside = firstLine.replace(/"[^"]*"/g, "");
+  const semi = (outside.match(/;/g) ?? []).length;
+  const comma = (outside.match(/,/g) ?? []).length;
+  const tab = (outside.match(/\t/g) ?? []).length;
+  const delimiter = tab > comma && tab > semi ? "\t" : semi > comma ? ";" : ",";
+  const table = parseCsv(text, delimiter).filter((r) => r.some((v) => v !== ""));
+  if (!table.length) return { text: original, rows: 0, changed: false };
+  const header = table[0].map((h) => h.trim().toLowerCase());
+  const pw = header.indexOf("password");
+  const body = pw < 0
+    ? table.slice(1)
+    : table.slice(1).filter((r) => (r[pw] ?? "") !== "");
+  const out = [table[0], ...body].map((r) => r.map(csvField).join(","))
+    .join("\r\n") + "\r\n";
+  return { text: out, rows: body.length, changed: out !== original };
+}

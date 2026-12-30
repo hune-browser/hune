@@ -37,7 +37,7 @@ const PALETTES = {
 //   calendar (Arc): dusk. Day: light sand under a peach sky, the sun low; night: an orange horizon, stars.
 //   tabs: early morning. Day: a cool mist from sage to paper white, pale sage sand, a long diagonal light from the
 //   top left; night: a blue night, the light turned to moonlight, stars.
-// Panels (p1 to p3) are the three tints of .da/tokens.css by day, lifted a little at night so they read on the
+// Panels (p1 to p3) are the three tints of design/brand/tokens.css by day, lifted a little at night so they read on the
 // dark sand. Shadows and grain carry their opacity; `beam` is the diagonal light (transparent where there is none).
 const DUSK_PANELS = {
   day: { p1: '#F6E3C8', p1ink: '#7A5A36', p2: '#F5DAD3', p2ink: '#8A4E43', p3: '#E3E6D4', p3ink: '#55613F' },

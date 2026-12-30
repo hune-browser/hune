@@ -13,7 +13,7 @@
 //                    native fill before any CSS is the frame's day and night.
 //   bookmarks-layout the bookmarks bar never overlaps the page card or the
 //                    sidebar, sidebar left or right, address on top or in the
-//                    sidebar, top bar normal, reduced or hidden.
+//                    sidebar, top bar normal or reduced.
 
 /// <reference path="../libs/@types/gecko/index.d.ts" />
 
@@ -119,7 +119,6 @@ export async function checkLayoutMenu(
         "hune-layout-urlbar-sidebar",
         "hune-layout-topbar-normal",
         "hune-layout-topbar-reduced",
-        "hune-layout-topbar-hidden",
         "hune-layout-more",
       ]
     ) {
@@ -130,7 +129,7 @@ export async function checkLayoutMenu(
       }
     }
     const english =
-      /\b(Sidebar|Address|Top bar|Left|Right|On top|In the|Normal|Hidden|Reduced|Compact|Off|Hide|Icons)\b/;
+      /\b(Sidebar|Address|Top bar|Left|Right|On top|In the|Normal|Reduced|Compact|Off|Hide|Icons)\b/;
     const left = rows.filter((r) => english.test(r.label));
     if (left.length) fail("English words left in the French layout menu", left);
   } finally {
@@ -407,6 +406,7 @@ const BOOKMARKS_READ = `
   const r = (e) => { if (!e) return null; const b = e.getBoundingClientRect(); return b.width ? { l: b.left, r: b.right, t: b.top, b: b.bottom } : null; };
   const items = [...document.querySelectorAll("#PersonalToolbar .bookmark-item")].map(r).filter(Boolean);
   return { bar: r(document.getElementById("PersonalToolbar")), items, card: r(document.getElementById("tabbrowser-tabbox")),
+    field: r(document.querySelector("#nav-bar #urlbar-container .urlbar-background")),
     sidebar: r(document.getElementById("sidebar-container")), w: innerWidth };
 `;
 
@@ -447,7 +447,7 @@ export async function checkBookmarksLayout(
     const combos: [boolean, string, string][] = [];
     for (const side of [true, false]) {
       combos.push([side, "top", "normal"]);
-      for (const bar of ["normal", "reduced", "hidden"]) {
+      for (const bar of ["normal", "reduced"]) {
         combos.push([side, "sidebar", bar]);
       }
     }
@@ -465,6 +465,7 @@ export async function checkBookmarksLayout(
         bar: Box | null;
         items: Box[];
         card: Box | null;
+        field: Box | null;
         sidebar: Box | null;
         w: number;
       }>(s.m, BOOKMARKS_READ);
@@ -485,6 +486,13 @@ export async function checkBookmarksLayout(
       }
       if (g.bar.b > g.card.t + 1) {
         fail("the bookmarks bar runs into the page card");
+      }
+      // As much room under the bookmarks as over them: over them is the
+      // address field, or the window's edge when they are in its row.
+      const above = g.items[0].t - (g.field?.b ?? 0);
+      const below = g.card.t - g.items[0].b;
+      if (below < above - 0.5 || below > above + 2.5) {
+        fail(`${above} px over the bookmarks, ${below} px under them`);
       }
       for (const item of g.items) {
         if (g.sidebar && overlap(item, g.sidebar)) {

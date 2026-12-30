@@ -1,0 +1,206 @@
+/* The notices of a tab: Firefox's notification toolbar under the top bar
+   (#navigator-toolbox > #notifications-toolbar > #tab-notification-deck >
+   .notificationbox-stack > notification-message, as Firefox 162's
+   browser/base/content/browser.xhtml builds it, read in the pinned
+   runtime (daily-1237): chrome/browser/content/browser/
+   browser.xhtml as the package unpacks it, line 4132, sha256
+   9ac0b41a11e9b2fe40e125aee111fc46ad252965089479370f7471cc990da741; the
+   file is not in this tree, and the QA check notices reports the toolbar
+   missing if the id changes)
+   (pop-up blocked, DRM, saved logins, extensions...), one
+   <notification-message> per notice (#154). It used to be a bar across the
+   whole window, with Firefox's blue info glyph and a gradient stripe, that
+   pushed the sidebar and the page down; now a card over the top of the page
+   card: the panel surface, a 16 px radius, one ring and the card shadow, the
+   glyph in ink, small buttons, the close mark inside the card.
+   The toolbar keeps no height, so the page does not move; the cards sit 12 px
+   under the page card's top, centred on it (--hune-url-left and
+   --hune-url-width are the card's, measured by hune-theme/topbar.ts), and
+   several stack, 8 px apart. The element is Firefox's moz-message-bar and
+   keeps its shadow DOM: everything here is the host's own properties and the
+   --message-bar-* tokens it reads. The text stays Firefox's, in the user's
+   language. */
+
+/* The toolbox is a flex item of the window like the page area, which comes
+   after it and would paint over the cards: it goes above (nothing else of
+   it overflows its own box). */
+:root[hune-theme] #navigator-toolbox {
+  z-index: 6;
+}
+
+:root[hune-theme] #notifications-toolbar {
+  position: relative;
+  height: 0 !important;
+  min-height: 0 !important;
+  padding: 0 !important;
+  border: none !important;
+  overflow: visible !important;
+  background: transparent !important;
+  pointer-events: none;
+}
+
+:root[hune-theme] #tab-notification-deck {
+  overflow: visible !important;
+}
+
+:root[hune-theme] #tab-notification-deck > .notificationbox-stack {
+  overflow: visible !important;
+  position: absolute;
+  inset-block-start: calc(var(--hune-card-top) + 12px);
+  inset-inline-start: var(--hune-url-left, 0px);
+  inline-size: var(--hune-url-width, calc(100% - var(--hune-url-left, 0px)));
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding-inline: 12px;
+  pointer-events: none;
+}
+
+:root[hune-theme] #tab-notification-deck > .notificationbox-stack > notification-message {
+  --message-bar-text-color: var(--hune-text);
+  --message-bar-icon-color: var(--hune-text);
+  --message-bar-icon-size: 16px;
+  --message-bar-container-gap: 12px;
+  --message-bar-container-padding-block: 8px;
+  --message-bar-container-padding-inline: 10px 8px;
+  --message-bar-container-min-height: 32px;
+  --message-bar-border-radius: var(--hune-r-tile);
+  --message-bar-border-width: 0px;
+  --info-bar-background-color: var(--hune-panel);
+  --info-bar-text-color: var(--hune-text);
+  --info-bar-box-shadow: 0 18px 48px var(--hune-card-shadow), 0 0 0 1px var(--hune-card-ring);
+  --info-bar-margin: 0px;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: min(760px, 100%);
+  margin: 0 !important;
+  border: none !important;
+  border-radius: var(--hune-r-tile);
+  background-color: var(--hune-panel) !important;
+  color: var(--hune-text);
+  box-shadow: 0 18px 48px var(--hune-card-shadow), 0 0 0 1px var(--hune-card-ring) !important;
+  font: 400 13px/1.35 var(--hune-font);
+  pointer-events: auto;
+  color-scheme: inherit;
+}
+
+/* Firefox's gradient stripe along the edge. */
+:root[hune-theme] #tab-notification-deck > .notificationbox-stack > notification-message::before {
+  display: none !important;
+}
+
+:root[hune-theme] #tab-notification-deck > .notificationbox-stack > notification-message .notification-button-container {
+  margin-inline-start: 8px;
+}
+
+:root[hune-theme] #tab-notification-deck > .notificationbox-stack > notification-message :is(moz-button, .notification-button) {
+  --button-background-color: var(--hune-hover);
+  --button-background-color-hover: var(--hune-hover);
+  --button-background-color-active: var(--hune-hover);
+  --button-text-color: var(--hune-text);
+  --button-text-color-hover: var(--hune-text);
+  --button-text-color-active: var(--hune-text);
+  --button-border-color: transparent;
+  --button-border-radius: 8px;
+  --button-min-height: 30px;
+  --button-padding-inline: 12px;
+  font: 500 13px/1 var(--hune-font);
+}
+
+:root[hune-theme] #tab-notification-deck > .notificationbox-stack > notification-message :is(moz-button[type="primary"], .notification-button[type="primary"]) {
+  --button-background-color: var(--hune-accent);
+  --button-background-color-hover: var(--hune-accent);
+  --button-background-color-active: var(--hune-accent);
+  --button-text-color: var(--hune-on-accent);
+  --button-text-color-hover: var(--hune-on-accent);
+  --button-text-color-active: var(--hune-on-accent);
+}
+
+:root[hune-theme] #tab-notification-deck > .notificationbox-stack > notification-message .text-link {
+  color: var(--hune-text-2);
+  text-decoration-color: var(--hune-border);
+}
+
+/* The page card stays clear of a notice when the user reduces motion: the
+   notice just appears (Firefox slides it in with an inline margin). */
+@media (prefers-reduced-motion: reduce) {
+  :root[hune-theme] #tab-notification-deck > .notificationbox-stack > notification-message {
+    transition: none !important;
+  }
+}
+
+/* Hune browser chrome theme, notices: find in page. Firefox's find bar is
+ * a strip under the page with four checkboxes and plain controls; Hune's
+ * stays docked at the bottom of the page card (it holds its place under
+ * the page, never over it), on the panels' surface with their line on top:
+ * a 30 px field, the arrows, the options as pills that fill when they are
+ * on, the count in mono, the close button at the end. Its colours stay in
+ * misc.css ("find bar"). The full-screen and pointer-lock notice is one
+ * element of its own (frame.css), redone with the full-screen notice.
+ * Part of hune.css. Measured by the QA check `theme-notices`
+ * (hune/qa-theme-notices.ts). Nothing here changes what the bar does. */
+
+:root[hune-theme] .browserContainer > findbar {
+  min-height: 44px !important;
+  padding: 6px 8px !important;
+  align-items: center !important;
+  border-top: 1px solid var(--hune-popup-line) !important;
+}
+
+:root[hune-theme] .browserContainer > findbar > .findbar-container {
+  gap: 4px;
+  margin-inline-start: 0 !important;
+  padding: 0 !important;
+}
+
+:root[hune-theme] findbar .findbar-textbox {
+  height: 30px !important;
+  min-width: 220px;
+  padding-inline: 12px !important;
+  font-size: 13px !important;
+}
+
+:root[hune-theme] findbar :is(.findbar-find-previous, .findbar-find-next, .findbar-closebutton) {
+  width: 28px !important;
+  height: 28px !important;
+  padding: 6px !important;
+  border-radius: var(--r-sm, 8px) !important;
+}
+
+/* The options: pills instead of checkboxes; one that is on is filled with
+ * the accent (ink by day, sand by night). */
+:root[hune-theme] findbar checkbox {
+  height: 28px;
+  margin: 0 !important;
+  padding: 0 10px !important;
+  border-radius: var(--r-sm, 8px);
+}
+
+:root[hune-theme] findbar checkbox > .checkbox-check {
+  display: none !important;
+}
+
+:root[hune-theme] findbar checkbox:hover {
+  background-color: var(--hune-hover);
+}
+
+:root[hune-theme] findbar checkbox[checked] {
+  background-color: var(--hune-accent);
+}
+
+:root[hune-theme] findbar checkbox[checked] .checkbox-label {
+  color: var(--hune-on-accent) !important;
+}
+
+:root[hune-theme] findbar .findbar-label {
+  font: 400 12px var(--font-mono, monospace) !important;
+  color: var(--hune-muted) !important;
+  margin-inline: 8px !important;
+}
+
+:root[hune-theme] findbar .findbar-label[status="notfound"],
+:root[hune-theme] findbar .findbar-textbox[status="notfound"] {
+  color: var(--hune-close-hover) !important;
+}

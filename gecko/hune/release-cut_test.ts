@@ -6,6 +6,7 @@
 
 import { assert, assertEquals, assertRejects, assertThrows } from "@std/assert";
 import * as path from "@std/path";
+import { missingNoteLanguages, releaseNotesFromTag } from "./release.ts";
 import {
   bumpTester,
   changelogEntry,
@@ -17,10 +18,12 @@ import {
   parseArgs,
   realShell,
   release,
+  releaseMessage,
   type Result,
   type Shell,
   Stop,
   tagMessage,
+  tagNotes,
 } from "./release-cut.ts";
 
 Deno.test("release: next version from the last tag", () => {
@@ -55,6 +58,67 @@ Deno.test("release: only green checks let a commit ship", () => {
     "red",
   );
   assertEquals(checksVerdict([run("completed", "cancelled")]).state, "red");
+});
+
+Deno.test("release: typed notes go under headings, the developer changelog is folded (#377)", () => {
+  const s = changelogSection(
+    "1.0.3",
+    "2026-12-21",
+    "### Tabs\n\n- One",
+    [{ number: 7, title: "tabs: one" }],
+    [
+      "Intro.",
+      "",
+      "note: removed: Gone.",
+      "note: added: New. (#2)",
+      "note: fixed: A (#1)",
+      "note.fr: fixed: B (#1)",
+      "note: A plain line.",
+      "note: security: Safe.",
+      "note: fixed: C",
+    ].join("\r\n"),
+  );
+  assertEquals(
+    s,
+    `## 1.0.3 (2026-12-21)
+
+Intro.
+
+### Security
+
+- Safe.
+
+### Fixed
+
+- A (#1)
+- C
+
+### Added
+
+- New. (#2)
+
+### Changed
+
+- A plain line.
+
+### Removed
+
+- Gone.
+
+<details>
+<summary>Developer changelog</summary>
+
+### Tabs
+
+- One
+
+### Pull requests
+
+- tabs: one (#7)
+
+</details>
+`,
+  );
 });
 
 Deno.test("release: CHANGELOG.md gets the new section first, once", () => {
@@ -373,6 +437,175 @@ Deno.test("release: a red check on the release commit stops before the tag", asy
     assertEquals(git(f.remote, "tag", "--list", "v1.1.0"), "");
     // The commit was pushed; the minor's first rollout is 10 %.
     assertEquals(git(f.root, "log", "-1", "--format=%s"), "release: 1.1.0");
+  } finally {
+    cleanup(f);
+  }
+});
+
+Deno.test("release: --notes writes the build's own notes (lines and links) next to version.json", async () => {
+  const f = setup();
+  try {
+    const notes = commitNotes(
+      f,
+      "1.0.1",
+      "Intro.\n\nnote: fixed: A tab closes again (#217)\nnote: added: A new page (#186)\n",
+    );
+    assertEquals(
+      await release(opts(["patch", "--notes", notes]), f.deps),
+      0,
+    );
+    const text = Deno.readTextFileSync(
+      path.join(
+        f.root,
+        "gecko",
+        "hune",
+        "chrome",
+        "modules",
+        "HuneReleaseNotes.mjs",
+      ),
+    );
+    assert(text.includes('"version": "1.0.1"'));
+    assert(text.includes('"text": "A tab closes again"'));
+    assert(text.includes('"issue": 186'));
+    assert(text.includes("/releases/tag/v1.0.1"));
+    assert(text.includes("/compare/v1.0.0...v1.0.1"));
+    assertEquals(
+      git(f.root, "show", "--stat", "--format=", "HEAD").includes(
+        "HuneReleaseNotes.mjs",
+      ),
+      true,
+    );
+  } finally {
+    cleanup(f);
+  }
+});
+
+Deno.test("release: the tag carries every language of the notes file, the CHANGELOG stays English", () => {
+  const file = [
+    "Intro.",
+    "",
+    "note: fixed: A tab closes again (#217)",
+    "note.fr: fixed: Un onglet se ferme a nouveau (#217)",
+    "note.de: fixed: Ein Tab schliesst wieder (#217)",
+    "",
+  ].join("\n");
+  const section = changelogSection(
+    "1.0.3",
+    "2026-12-21",
+    "### Fixes",
+    [],
+    file,
+  );
+  assert(!section.includes("note.fr"));
+  const entry = changelogEntry(section, "1.0.3");
+  const message = tagMessage("1.0.3", 100, false, tagNotes(entry, file));
+  const { changes } = releaseNotesFromTag(message);
+  assertEquals(Object.keys(changes!.lines!).sort(), ["de", "en", "fr"]);
+  assertEquals(changes!.lines!.en.length, 1);
+});
+
+Deno.test("release: signing refuses a manifest with fewer languages than the build's notes", () => {
+  assertEquals(missingNoteLanguages(["en", "fr", "de"], ["en"]), ["fr", "de"]);
+  assertEquals(missingNoteLanguages(["en", "fr"], ["en", "fr", "de"]), []);
+});
+
+Deno.test("release: the rehearsal's tag message is the one the tag would carry (#448)", async () => {
+  const root = Deno.makeTempDirSync();
+  try {
+    const file =
+      "Intro.\n\nnote: fixed: A fix (#1)\nnote.fr: fixed: Un correctif (#1)\n";
+    Deno.mkdirSync(path.join(root, "gecko", "docs"), { recursive: true });
+    Deno.writeTextFileSync(
+      path.join(root, "gecko", "docs", "notes-1.0.1.md"),
+      file,
+    );
+    Deno.writeTextFileSync(
+      path.join(root, "CHANGELOG.md"),
+      `# Changelog\n\n${
+        changelogSection("1.0.1", "2026-01-01", "### Fixes", [], file)
+      }`,
+    );
+    git(root, "init", "-q");
+    const run = await new Deno.Command(Deno.execPath(), {
+      args: [
+        "run",
+        "-A",
+        path.fromFileUrl(new URL("./release-cut.ts", import.meta.url)),
+        "tag-message",
+        "1.0.1",
+      ],
+      cwd: root,
+    }).output();
+    assertEquals(run.code, 0, new TextDecoder().decode(run.stderr));
+    const message = releaseMessage(root, "1.0.1", 100, false);
+    assertEquals(
+      new TextDecoder().decode(run.stdout).replaceAll("\r\n", "\n").trimEnd(),
+      message.trimEnd(),
+    );
+    assertEquals(
+      Object.keys(releaseNotesFromTag(message).changes!.lines!).sort(),
+      ["en", "fr"],
+    );
+  } finally {
+    Deno.removeSync(root, { recursive: true });
+  }
+});
+
+/** Commits and pushes gecko/docs/notes-<v>.md, as the release flow asks. */
+function commitNotes(f: Fake, version: string, text: string): string {
+  const file = path.join(f.root, "gecko", "docs", `notes-${version}.md`);
+  Deno.mkdirSync(path.dirname(file), { recursive: true });
+  Deno.writeTextFileSync(file, text);
+  git(f.root, "add", file);
+  git(f.root, "commit", "-m", "docs: notes");
+  git(f.root, "push", "origin", "HEAD:main");
+  return file;
+}
+
+Deno.test("release: the notes file must be committed at gecko/docs/notes-<v>.md before the release commit (#249)", async () => {
+  const f = setup();
+  try {
+    const stray = path.join(path.dirname(f.root), "notes.md");
+    Deno.writeTextFileSync(stray, "Intro.\n\nnote: fixed: A fix (#1)\n");
+    await assertRejects(
+      () => release(opts(["patch", "--notes", stray]), f.deps),
+      Stop,
+      "notes-1.0.1.md is missing",
+    );
+  } finally {
+    cleanup(f);
+  }
+});
+
+Deno.test("release: the pushed tag carries the notes of every language (#249)", async () => {
+  const f = setup();
+  try {
+    const notes = commitNotes(
+      f,
+      "1.0.1",
+      "Intro.\n\nnote: fixed: A fix (#1)\nnote.fr: fixed: Un correctif (#1)\nnote.de: fixed: Eine Korrektur (#1)\n",
+    );
+    assertEquals(await release(opts(["patch", "--notes", notes]), f.deps), 0);
+    f.checks = ["green"];
+    assertEquals(
+      await release(opts(["patch", "--notes", notes, "--yes"]), f.deps),
+      0,
+    );
+    const message = git(
+      f.remote,
+      "tag",
+      "-l",
+      "--format=%(contents)",
+      "v1.0.1",
+    );
+    assert(
+      /^note: /m.test(message) && /^note\.fr: /m.test(message) &&
+        /^note\.de: /m.test(message),
+      message,
+    );
+    const changelog = Deno.readTextFileSync(path.join(f.root, "CHANGELOG.md"));
+    assert(changelog.includes("### Fixed\n\n- A fix (#1)\n"), changelog);
+    assert(!/^note/m.test(changelog), changelog);
   } finally {
     cleanup(f);
   }

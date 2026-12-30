@@ -87,6 +87,13 @@ Deno.test("a sandbox moves every folder a browser reads, and is deleted at the e
   );
 });
 
+const printsNothing = () =>
+  ({
+    status: Promise.resolve({ success: true, code: 0, signal: null }),
+    stdout: ReadableStream.from([]),
+    stderr: ReadableStream.from([]),
+  }) as unknown as Deno.ChildProcess;
+
 Deno.test("launchHune: the browser gets the sandbox, and the caller cannot undo it", () => {
   let seen: Deno.CommandOptions | undefined;
   let exe = "";
@@ -103,7 +110,7 @@ Deno.test("launchHune: the browser gets the sandbox, and the caller cannot undo 
     (e, o) => {
       exe = e;
       seen = o;
-      return {} as Deno.ChildProcess;
+      return printsNothing();
     },
   );
   try {
@@ -116,10 +123,34 @@ Deno.test("launchHune: the browser gets the sandbox, and the caller cannot undo 
       assertEquals(seen?.env?.[key], sandbox[key], key);
     }
     assert(sandbox.APPDATA !== "C:/Users/someone/AppData/Roaming");
-    assertEquals(seen?.stdout, "null");
+    assertEquals([seen?.stdout, seen?.stderr], ["piped", "piped"]);
   } finally {
     cleanupSandboxes();
   }
+});
+
+// The null device here made about 1 start in 70 on the CI a browser with no
+// content process (#398).
+Deno.test({
+  name: "launchHune: the browser's standard output and error are pipes",
+  ignore: Deno.build.os !== "windows",
+  fn: async () => {
+    // The started program's exit code: GetFileType of both, 3 for a pipe.
+    const program = `const k = Deno.dlopen("kernel32.dll", {
+      GetStdHandle: { parameters: ["i32"], result: "usize" },
+      GetFileType: { parameters: ["usize"], result: "u32" },
+    }).symbols;
+    const type = (n) => k.GetFileType(k.GetStdHandle(n));
+    Deno.exit(10 * type(-11) + type(-12));`;
+    try {
+      const { child } = launchHune(Deno.execPath(), {
+        args: ["eval", program],
+      });
+      assertEquals((await child.status).code, 33);
+    } finally {
+      cleanupSandboxes();
+    }
+  },
 });
 
 Deno.test("launchHune: an existing sandbox is reused", () => {
@@ -131,7 +162,7 @@ Deno.test("launchHune: an existing sandbox is reused", () => {
       { args: [], sandbox: env },
       (_e, o) => {
         seen = o;
-        return {} as Deno.ChildProcess;
+        return printsNothing();
       },
     );
     assertEquals(sandbox, env);
@@ -186,7 +217,7 @@ const NOT_A_BROWSER: Record<string, Record<string, string>> = {
     '"git"': "lists the paths of the commit (a sparse checkout)",
   },
   "installer.ts": { "iscc": "Inno Setup compiler" },
-  "measure.ts": { '"powershell"': "reads a file version, takes a screenshot" },
+  "measure.ts": { '"powershell"': "reads a file version and processes" },
   "migrate-profile.ts": {
     '"tasklist"': "looks for running browsers",
     '"ps"': "same",
@@ -194,6 +225,10 @@ const NOT_A_BROWSER: Record<string, Record<string, string>> = {
   "notes.ts": { '"git"': "git" },
   "omni.ts": { "cmd": "zip or tar" },
   "qa-affected.ts": { '"git"': "reads the diff and the history" },
+  "qa-import-history.ts": {
+    "Deno.execPath()":
+      "a second deno process that only holds a lock on a fixture database",
+  },
   "package.ts": { "cmd": "build tools", '"git"': "git" },
   "perfmon.ts": {
     '"powershell"':
@@ -202,6 +237,10 @@ const NOT_A_BROWSER: Record<string, Record<string, string>> = {
     '"taskkill"': "stops the bench browsers",
   },
   "prefcheck.ts": { '"deno"': "runs deno" },
+  "perf-endurance.ts": {
+    '"powershell"':
+      "reads the handle count of the bench browser's processes and the machine's load",
+  },
   "qa-packs.ts": { '"pwsh"': "lists loaded DLLs" },
   "qa-rc13.ts": {
     '"powershell"': "moves and clicks the cursor (user32), CI runner only",
@@ -226,6 +265,13 @@ const NOT_A_BROWSER: Record<string, Record<string, string>> = {
     '"powershell"':
       "reads the icons Windows holds for Hune's windows (user32), CI runner only",
   },
+  "qa-click.ts": {
+    '"powershell"':
+      "moves and clicks the cursor, turns the wheel with Ctrl, reads the double-click time (user32), CI runner only",
+  },
+  "qa-105bugs.ts": {
+    '"powershell"': "screen capture, popups included (CI runner only)",
+  },
   "qa-sandbox.ts": {
     '"tasklist"': "looks for the user's running browsers",
     '"ps"': "same",
@@ -235,11 +281,15 @@ const NOT_A_BROWSER: Record<string, Record<string, string>> = {
     "Deno.execPath()":
       "runs session-smoke.ts, which starts Hune through launchHune",
   },
+  "qa-stream-upload.ts": {
+    '"openssl"': "makes the certificate of the check's local HTTPS server",
+  },
   "qa-system.ts": { "Deno.execPath()": "runs prefcheck.ts" },
   "qa-update.ts": {
     "cmd": "robocopy and tar: copies the build, rewrites its omni.ja",
     '"powershell"': "stops the updated Hune of the scratch copy",
   },
+  "qa-upgrade.ts": { "tar": "unpacks the published release" },
   "qa-theme.ts": {
     '"powershell"':
       "reads the screen under the window, sets the CI runner's desktop colour",
@@ -255,7 +305,10 @@ const NOT_A_BROWSER: Record<string, Record<string, string>> = {
   "release-cut.ts": { "cmd": "git, gh and deno (`deno task release`)" },
   "release-upload.ts": { '"aws"': "uploads to the R2 bucket" },
   "residue.ts": { "unpacker()": "tar or unzip, opens omni.ja to count names" },
-  "update-smoke.ts": { '"taskkill"': "stops the updated Hune" },
+  "sweep.ts": { "Deno.execPath()": "runs qa-explore.ts and qa-monkey.ts" },
+  "update-smoke.ts": {
+    '"powershell"': "stops the updated Hune of the scratch folder",
+  },
   "upstream.ts": { '"git"': "git" },
   "visual.ts": { '"powershell"': "screen capture" },
 };

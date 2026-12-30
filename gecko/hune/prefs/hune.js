@@ -48,6 +48,15 @@ pref("app.update.service.enabled", false);
 pref("app.update.background.scheduling.enabled", false);
 pref("app.update.staging.enabled", false);
 pref("hune.update.enabled", true);
+// false: Hune says a new version is out and downloads it only after the
+// user says yes (a large download, metered connections; #132). true: it
+// downloads in the background as soon as it finds one.
+pref("hune.update.auto", false);
+// Set by Hune: the version the user said yes to ("Download and update"). The
+// files already staged are checked again at the next launch (and the
+// missing ones fetched) without asking a second time, even with automatic
+// updates off; another version asks and clears it.
+pref("hune.update.accepted", "");
 pref("hune.update.manifest", "https://github.com/hune-browser/hune/releases/latest/download/hune-release.json");
 // Update server (https, ends with /): when set, the manifest, the zip and
 // the per-file set (files/<sha256>.gz) are read from it instead, and only
@@ -69,6 +78,23 @@ pref("hune.update.rolloutDraw", "");
 // Set by Hune: the highest signed `seq` of a release manifest seen; one
 // signed earlier is refused (an old manifest served again). Local only.
 pref("hune.update.seq", "");
+// The signed notes of the release HuneUpdate is offering, as JSON
+// ({ "version": "1.0.2", "notes": { "en": [...] } }), kept for the local
+// What's new page shown once after the restart (#182); read and cleared by
+// that page. Empty: none.
+pref("hune.update.notes", "");
+// The version whose What's new page was last shown or skipped (#182): the
+// page opens once after Hune moves to a newer version, never on a fresh
+// profile or again at the next launch.
+pref("hune.whatsNew.seenVersion", "");
+// Whether the What's new page opens after an update (#182). On by default:
+// it is the only place a user reads what an update changed; false skips the
+// page (the version is still recorded) for people who want updates silent.
+pref("hune.whatsNew.enabled", true);
+// The version the updater restarts into (#252), set right before it quits
+// and cleared at the next start: What's new opens there even when the
+// profile is young or the build it updated from had no What's new module.
+pref("hune.update.pendingWhatsNew", "");
 // Optional packs (docs/light.md "Optional packs"): files a light package
 // (package.ts --packs) leaves out, fetched once at the first start from
 // <baseUrl><sha256>.dll and checked against the SHA-256 written into the
@@ -182,6 +208,9 @@ pref("browser.vpn_promo.enabled", false);
 pref("browser.promo.focus.enabled", false);
 pref("browser.promo.pin.enabled", false);
 pref("browser.contentblocking.report.vpn.enabled", false);
+// about:protections still drew Firefox's VPN banner and mobile app card (#412).
+pref("browser.contentblocking.report.hide_vpn_banner", true);
+pref("browser.contentblocking.report.show_mobile_app", false);
 // The local AI engine stays off. The page translator (hune://translations,
 // Translate in the site panel) runs on its own engine (Bergamot, WebAssembly,
 // not onnxruntime.dll), gated only by browser.translations.enable: on, set
@@ -230,7 +259,9 @@ pref("browser.region.network.url", "");
 pref("browser.region.update.enabled", false);
 pref("media.gmp-gmpopenh264.enabled", true);
 pref("media.gmp-manager.updateEnabled", true);
-pref("browser.translations.automaticallyPopup", false);
+// #101: on a page in another language, the translator's panel opens by
+// itself (once per site and session); Settings > General turns it off.
+pref("browser.translations.automaticallyPopup", true);
 pref("browser.contentanalysis.enabled", false);
 pref("dom.push.connection.enabled", true);
 pref("toolkit.backgroundtasks.enabled", false);
@@ -246,8 +277,8 @@ pref("privacy.fingerprintingProtection", true);
 pref("network.cookie.cookieBehavior", 5);
 // What Firefox's strict category sets beyond the prefs above, as defaults
 // so a new profile has them from its first page and not only once Hune
-// has chosen the category (hune.privacy.strictApplied, about 3 s after the
-// first start; QA-REPORT.md finding 5).
+// has chosen the category (hune.privacy.strictApplied, once the first
+// window has started, #188; QA-REPORT.md finding 5).
 pref("privacy.annotate_channels.strict_list.enabled", true);
 pref("privacy.bounceTrackingProtection.mode", 1);
 pref("privacy.trackingprotection.consentmanager.skip.pbmode.enabled", false);
@@ -275,6 +306,15 @@ pref("permissions.manager.defaultsUrl", "");
 pref("webchannel.allowObject.urlWhitelist", "");
 
 // ---------------------------------------------------------------------------
+// Mozilla's fixes that Hune's Firefox does not have yet
+// ---------------------------------------------------------------------------
+// Uploads streamed by fetch() reach the server empty when an extension reads
+// request bodies (Mozilla bug 2106544). Firefox 162.0.2 turns them off, as
+// here; sites then send the upload whole. Remove with a runtime of Firefox
+// 162.0.2 or later (hune/upstream_prefs_test.ts fails until it is).
+pref("dom.fetch.streaming_upload", false);
+
+// ---------------------------------------------------------------------------
 // DRM: off by default, switchable in settings. Hune requests no licence.
 // ---------------------------------------------------------------------------
 pref("media.eme.enabled", false);
@@ -287,36 +327,59 @@ pref("browser.eme.ui.enabled", true);
 // Light by default (G7): see gecko/docs/light.md for the source of each.
 // Fission (site isolation) stays on.
 // ---------------------------------------------------------------------------
-// One spare web process waits in the background, not Firefox's three: the
-// first page of a session (and the next site) starts in it at once. Off
-// since G7 for memory; back on for the blank first pages (#49) and the
-// slow first YouTube load (bugs-coeur B5); figures in JOURNAL.md
-// 2026-12-05 "B5" and docs/light.md.
+// Three spare web processes wait in the background, as in Firefox: the
+// first page of a session, the next site and a sleeping tab that wakes
+// start in one at once. Off since G7 for memory; back on (one spare) for
+// the blank first pages (#49) and the slow first YouTube load (bugs-coeur
+// B5, JOURNAL.md 2026-12-05); three since #203: with one, a wake took 95 ms
+// instead of 52 and a navigation to another site 74 instead of 44, for
+// about 60 MB saved (docs/light.md, "Long uptime").
 pref("dom.ipc.processPrelaunch.enabled", true);
-pref("dom.ipc.processPrelaunch.fission.number", 1);
+pref("dom.ipc.processPrelaunch.fission.number", 3);
+// Firefox keeps one "privileged about" process alive for about:newtab. Hune's
+// new tab and home pages are served in the main process, so it stayed empty:
+// about 20 MB for nothing. Private windows and about:protections still use
+// it and now start it: 25 to 50 ms more for a private window
+// (docs/light.md, "First cuts in memory").
+pref("dom.ipc.keepProcessesAlive.privilegedabout", 0);
+// The cached copy of Firefox's home page, built in that process during the
+// session and at exit: Hune never shows that page.
+pref("browser.startup.homepage.abouthome_cache.enabled", false);
 pref("browser.tabs.unloadOnLowMemory", true);
 pref("browser.low_commit_space_threshold_percent", 20);
-pref("browser.tabs.min_inactive_duration_before_unload", 600000);
+// Firefox's low-memory unloader waits this long before unloading a tab (30
+// min shipped). It reads the pref once, when it loads, so it keeps this delay
+// whatever the Settings delay says; Hune's own sleep follows the setting.
+// Hune writes nothing here: whether its module loads before Hune could write is not certain.
+pref("browser.tabs.min_inactive_duration_before_unload", 1800000);
 pref("browser.sessionstore.restore_on_demand", true);
 pref("browser.sessionstore.restore_pinned_tabs_on_demand", true);
 pref("browser.sessionstore.restore_tabs_lazily", true);
 pref("browser.sessionstore.interval", 60000);
+// What a page keeps in sessionStorage comes back with a tab that slept or was
+// restored only if the site's total is under this size, in bytes; past it
+// nothing does. Firefox's 2 KB is less than one signed token (4 KB): a site
+// that keeps its sign-in there asked to sign in again after every sleep, which
+// Firefox does only when memory is short and Hune after 30 minutes (#174).
+// 20 such sites of 80 KB asleep: 10 ms more per session save (docs/light.md).
+pref("browser.sessionstore.dom_storage_limit", 262144);
 pref("media.autoplay.default", 1);
 // Full screen (a video, a game): no black fade in and out (Firefox's
 // "200 200" ms). The "is now full screen" notice guards against a page
-// drawing a fake browser bar, so it stays, but as a small pill shown for
-// 1.5 s (Firefox: 3 s), styled in hune.css; Thomas, 2026-12-05.
+// drawing a fake browser bar, so it stays, but as a small card shown for
+// 2.5 s (Firefox: 3 s; it was 1.5 s, short once the 140 ms fades have run),
+// styled in fullscreen.css (#136).
 pref("full-screen-api.transition-duration.enter", "0 0");
 pref("full-screen-api.transition-duration.leave", "0 0");
-pref("full-screen-api.warning.timeout", 1500);
+pref("full-screen-api.warning.timeout", 2500);
 // Same notice when a site takes the keyboard in full screen (Esc held).
-pref("full-screen-api.keyboardlock-warning.timeout", 1500);
+pref("full-screen-api.keyboardlock-warning.timeout", 2500);
 pref("media.autoplay.blocking_policy", 0);
 pref("browser.newtab.preload", false);
-// Floorp's inactivity unloading: tabs unused for 30 min go to sleep when the
-// browser holds more than 1.5 GB (Firefox's discard keeps history, scroll
-// and form data through session restore).
-pref("hune.tabs.autoUnload", '{"enabled":true,"memoryThresholdMB":1536,"minInactiveMinutes":30,"excludePatterns":[]}');
+// Floorp's inactivity unloading: tabs unused for 30 min go to sleep, and only
+// then (no memory rule, #259). Firefox's discard keeps history, scroll and
+// form data through session restore.
+pref("hune.tabs.autoUnload", '{"enabled":true,"minInactiveMinutes":30,"excludePatterns":[]}');
 pref("hune.memory.idleReclaim", '{"enabled":true,"idleThresholdSec":300,"pollIntervalSec":60,"minIntervalSec":600,"minResidentMB":600,"reclaimOnGhostWindows":true}');
 // RC6 G2 (docs/light.md, "Page speed pass of RC6"): search results sorted
 // by topic, off. Firefox keeps a domain-to-category map, synced through
@@ -419,11 +482,26 @@ pref("browser.migrate.content-modal.about-welcome-behavior", "default");
 // remember them); passwords stay on, local only.
 pref("extensions.formautofill.addresses.enabled", false);
 pref("extensions.formautofill.creditCards.enabled", false);
+// With a primary password: lock the saved passwords again after this many
+// minutes without a key or the mouse (HunePasswordLock); 0: never while
+// Hune runs. Firefox only locks when it closes.
+pref("hune.passwords.lockAfterMinutes", 15);
+// hune://passwords offers a primary password until "Not now".
+pref("hune.passwords.lockOfferClosed", false);
+// Firefox's own password sidebar (View > Sidebar > Passwords) asks for the
+// Windows sign-in before it shows, copies, edits or exports a password, as
+// Hune's page does; Firefox leaves it off.
+pref("signon.management.page.os-auth.locked.enabled", true);
+// Set once per profile by HunePasswordGuard, which takes back the "off"
+// Firefox writes into a new profile.
+pref("hune.passwords.osAuthDefaultKept", false);
 // PDF viewer: no "PDFs just got easier" promo bar.
 pref("pdfjs.featuresNotificationDismissed", true);
 // Firefox 161 decides with an impression budget, not the pref above
 // (chrome/pdfjs/content/PdfJsFeaturesNotification.sys.mjs): 0 means never.
 pref("pdfjs.featuresNotificationImpressionLimit", 0);
+// about:pdf: no "Make Hune your go-to PDF editor" card at its foot (#420).
+pref("browser.aboutpdf.promo.dismissed", true);
 
 // Ctrl+T opens the launcher (blurred window, floating address field) over the
 // current page and opens no tab until a destination is validated there
@@ -472,9 +550,23 @@ pref("hune.wallpaper.packUrl", "");
 pref("hune.newtab.tasks.open", false);
 pref("hune.newtab.weather", false);
 pref("hune.newtab.weather.city", "");
-// New spaces get their own container (own cookies and sign-ins); the space
-// dialog can pick another one or none (Thomas, 2026-12-03).
-pref("hune.spaces.ownContainer", true);
+// New spaces share the cookies and sign-ins: the space card's "Its own
+// cookies and sign-ins" box starts unticked, ticked when this is on
+// (Thomas, 2026-12-22, UX page 14; it was on since 2026-12-03). Spaces
+// already made keep their cookies.
+pref("hune.spaces.ownContainer", false);
+// "Signed in from Work · Open there" (UX page 14, Thomas, 2026-12-22): Hune
+// notes "this site, this space" when a sign-in form is sent and offers that
+// space in the list under a sign-in field of a space with other cookies.
+// Settings > Tabs and spaces.
+pref("hune.spaces.signinOffer", true);
+// Its notes, JSON: site, space id and time only, on this device, cleared with
+// history or site data (also when Hune closes, HuneSigninNotes.sys.mjs), a
+// deleted space or the switch turned off.
+pref("hune.spaces.signinNotes", "[]");
+// The sites the user chose "Don't offer for this site" for, JSON; cleared
+// with history.
+pref("hune.spaces.signinIgnored", "[]");
 // Videos and spaces (Thomas, 2026-12-05, bugs-coeur B7), both switches in
 // Settings > Tabs. Switching space pauses the videos playing in the space
 // left; music and picture-in-picture keep playing (hune-media).
@@ -499,6 +591,10 @@ pref("hune.tabs.kept", "{}");
 // "New tab" at the head of the sidebar, hidden by a setting ("New folder"
 // is in the panel's right-click menu since RC6).
 pref("hune.sidebar.showNewTab", true);
+// Ctrl+H, the View menu and the sidebar picker open hune://history and
+// hune://bookmarks, never Firefox's History and Bookmarks side panels
+// (#281); on, the side panels come back (hune-pages/index.ts).
+pref("hune.sidebar.upstreamPanels", false);
 // RC6 (B6): a tab dragged onto the page shows the split's two drop zones,
 // left and right, and splits there (split-view-tab-drop.ts).
 pref("hune.splitView.dragToSplitCreate.enabled", true);
@@ -522,12 +618,38 @@ pref("hune.glance.modifier", "alt");
 // ids, comma separated. By default the ones most people never use: e-mail
 // a file, desktop background, send to device, the AI "smart" entries and
 // the mini window; and the ones Hune does another way: containers (a space
-// keeps its own), select all tabs, bookmark tab (the star).
-pref("hune.menus.hidden", "context_reopenInContainer,context-openlinkinusercontext-menu,context_selectAllTabs,context_bookmarkTab,context-sendimage,context-sendvideo,context-sendaudio,context-setDesktopBackground,context-sendlinktodevice,context-sendpagetodevice,context-openlinksmartwindow,context-create-aitab,context_createAITab,context-use-mini-window,context-inspect-a11y,use-relay-mask,context_askChat,context_askChatSummarize");
+// keeps its own), select all tabs, bookmark tab (the star). The tab menu keeps
+// four groups (hune-theme/controller.ts TAB_MENU_GROUPS) and hides the rest
+// (#104): new tab, bookmark selected, notes, move, send, share, close
+// duplicates, private container, external browser.
+pref("hune.menus.hidden", "context_reopenInContainer,context-openlinkinusercontext-menu,context_selectAllTabs,context_bookmarkTab,context-sendimage,context-sendvideo,context-sendaudio,context-setDesktopBackground,context-sendlinktodevice,context-sendpagetodevice,context-openlinksmartwindow,context-create-aitab,context_createAITab,context-use-mini-window,context-inspect-a11y,use-relay-mask,context_askChat,context_askChatSummarize,context_openANewTab,context_bookmarkSelectedTabs,context_addNote,context_editNote,context_moveTabOptions,context_sendTabToDevice,context_shareSelectedTabs,context_closeDuplicateTabs,context_toggleToPrivateContainer,context_openInExternalBrowser");
+
+// Spaces on. Off, the sidebar shows no space, and an import makes no space
+// for a container with a second account of a site (#332): nobody would see it.
+pref("hune.workspaces.enabled", true);
 
 // Space snapshots (right click the space's name): addresses and titles of a
 // space's tabs, at most five per space, kept in the profile. JSON.
 pref("hune.spaces.snapshots", "");
+
+// Arc import (hune/chrome/pages/import.js): the Arc tabs already brought, as
+// a JSON list of digests (the first 128 bits of the SHA-256 of the salt below
+// and the tab's space, folder and address, hex), so a second import does not
+// open them again. No address is kept in clear text; someone holding the whole
+// profile (salt included) can still test an address they guess.
+pref("hune.import.arcTabs", "[]");
+// The salt of those digests: random, made at the first Arc import, never
+// logged. It stops a table of digests worked out in advance from matching.
+pref("hune.import.arcSalt", "");
+// The containers an import made for spaces with their own cookies (#332), as
+// JSON: "<browser>/<profile folder>/<its container>" to Hune's container, so
+// that importing the same profile again finds the same ones. No site, no
+// account.
+pref("hune.import.containers", "{}");
+// A browser key (firefox, zen, chrome...) shown as the default browser in the
+// import step instead of the one Windows reports. Empty: read Windows. Only
+// QA sets it: the runner's own default browser is not one of the planted ones.
+pref("hune.import.defaultBrowser", "");
 
 // Default browser reminder (hune/chrome/modules/HuneDefaultReminder.sys.mjs):
 // one card on the 3rd launch when Hune is not the default. "enabled" false
@@ -535,3 +657,32 @@ pref("hune.spaces.snapshots", "");
 pref("hune.defaultReminder.enabled", true);
 pref("hune.defaultReminder.launches", 0);
 pref("hune.defaultReminder.done", false);
+
+// Find in page (lot 13, notices): the matches in Hune's dusk instead of
+// Firefox's magenta (#ef0fff, every match) and green (#38d878, the current
+// one), the current one filled. Pages are drawn by their own
+// colours, so one pair serves day and night.
+pref("ui.textHighlightBackground", "#F3D2BC");
+pref("ui.textHighlightForeground", "#2B2118");
+pref("ui.textSelectAttentionBackground", "#E0763A");
+pref("ui.textSelectAttentionForeground", "#FFFFFF");
+
+// ---------------------------------------------------------------------------
+// Hune's blocker (#407, docs/blocker.md)
+// ---------------------------------------------------------------------------
+// Ads and trackers blocked by Hune itself, without an extension
+// (HuneBlocker.sys.mjs); Settings > Privacy & security turns it off.
+pref("hune.blocker.enabled", true);
+// The compiled lists in use (0: none yet).
+pref("hune.blocker.build", 0);
+// Another ad blocker that was on when last seen (its id), and where Hune's
+// goes on beside it: "all" windows, "private" ones only, or "none".
+pref("hune.blocker.other", "");
+pref("hune.blocker.windows", "all");
+// "|" separated list addresses instead of the built-in ones (tests).
+pref("hune.blocker.sources", "");
+// Gecko's request classifier, used by the blocker, must stay its own: no
+// copy of the tracking protection prefs over it, and Firefox's tracking
+// protection goes on beside it (both are on in Nightly only).
+pref("privacy.trackingprotection.content.mirror.mode", 0);
+pref("privacy.trackingprotection.urlclassifier.disable_for_channel_classifier", false);

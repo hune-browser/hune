@@ -59,8 +59,10 @@
   --hune-glow: color-mix(in oklab, var(--glow) 24%, transparent);
 }
 
-/* Switching space: one cross-fade of the look, in the user's duration. */
-:root[hune-theme][hune-space-theme]:not([privatebrowsingmode]) {
+/* Switching space: one cross-fade of the look, in the user's duration. Not
+   as the window starts (hune-fades, hune-theme/index.ts): the current
+   space's colours are there at once, not eased in from the frame's (#372). */
+:root[hune-theme][hune-space-theme][hune-fades]:not([privatebrowsingmode]) {
   --hst-ease: var(--hune-anim) var(--hune-ease-soft);
   transition: --hune-space var(--hst-ease), --g1 var(--hst-ease),
     --gm var(--hst-ease), --g2 var(--hst-ease), --angle var(--hst-ease),

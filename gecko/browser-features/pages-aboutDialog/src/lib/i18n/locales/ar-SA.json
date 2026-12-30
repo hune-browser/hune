@@ -1,45 +1,45 @@
 {
   "aboutDialog": {
-    "ariaLabel": "About Hune",
-    "version": "Version",
+    "ariaLabel": "عن Hune",
+    "version": "الإصدار",
     "channel": {
       "nightly": "Nightly",
       "esr": "ESR"
     },
     "update": {
-      "idle": "Check for updates",
-      "checking": "Checking for updates…",
-      "checkFailed": "Couldn't check for updates. Try again later.",
-      "upToDate": "You're up to date.",
-      "downloading": "Downloading update… {{progress}}",
-      "applying": "Installing update…",
-      "readyToRestart": "Update ready — restart to apply.",
-      "restarting": "Restarting…",
-      "policyDisabled": "Updates are managed by your organisation.",
-      "downloadFailed": "Download failed. Please try again.",
-      "noUpdater": "Updates are managed externally.",
-      "available": "Download update {{version}}",
-      "tryAgain": "Try again",
-      "restartToApply": "Restart to apply update"
+      "idle": "التحقق من التحديثات",
+      "checking": "جارٍ التحقق من التحديثات…",
+      "checkFailed": "تعذر التحقق من التحديثات. أعد المحاولة لاحقًا.",
+      "upToDate": "لديك أحدث إصدار.",
+      "downloading": "جارٍ تنزيل التحديث… {{progress}}",
+      "applying": "جارٍ تثبيت التحديث…",
+      "readyToRestart": "التحديث جاهز — أعد التشغيل لتطبيقه.",
+      "restarting": "جارٍ إعادة التشغيل…",
+      "policyDisabled": "تدير مؤسستك التحديثات.",
+      "downloadFailed": "فشل التنزيل. أعد المحاولة.",
+      "noUpdater": "تُدار التحديثات خارجيًا.",
+      "available": "تنزيل التحديث {{version}}",
+      "tryAgain": "أعد المحاولة",
+      "restartToApply": "أعد التشغيل لتطبيق التحديث"
     },
     "community": {
-      "title": "Join the Community"
+      "title": "انضم إلى المجتمع"
     },
     "help": {
-      "title": "Help & Support",
-      "support": "Support"
+      "title": "المساعدة والدعم",
+      "support": "الدعم"
     },
     "sponsor": {
-      "title": "Support the Project",
-      "button": "Become a Sponsor"
+      "title": "ادعم المشروع",
+      "button": "كن راعيًا"
     },
     "links": {
-      "releaseNotes": "Release Notes",
-      "help": "Hune Help",
-      "feedback": "Submit Feedback",
-      "licensing": "License",
-      "terms": "Terms of Service",
-      "privacy": "Privacy Policy"
+      "releaseNotes": "ملاحظات الإصدار",
+      "help": "مساعدة Hune",
+      "feedback": "إرسال ملاحظات",
+      "licensing": "الترخيص",
+      "terms": "شروط الخدمة",
+      "privacy": "سياسة الخصوصية"
     },
     "trademark": "Hune من Flukx Studio. مبني على Floorp وMozilla Firefox، دون أي انتماء إليهما أو تأييد منهما."
   }

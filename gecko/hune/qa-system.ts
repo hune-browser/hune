@@ -245,17 +245,13 @@ export async function checkPrefs(
   Deno.mkdirSync(path.dirname(portFile), { recursive: true });
   Deno.writeTextFileSync(portFile, String(port));
   const { m } = s;
-  // Hune applies the strict category a few seconds after startup
-  // (hune.privacy.strictApplied); before that Firefox reports "standard".
-  const tp = await poll(
-    () =>
-      m.executeScript(`
-        return { category: Services.prefs.getStringPref("browser.contentblocking.category", ""),
-          cookieBehavior: Services.prefs.getIntPref("network.cookie.cookieBehavior", -1) };
-      `),
-    (v: { category: string }) => v?.category === "strict",
-    20,
-  );
+  // #188: strict from the window's start, no late switch: read once, as
+  // soon as the first window has started, never polled.
+  const tp = await m.executeScript(`
+    return delayedStartupPromise.then(() => ({
+      category: Services.prefs.getStringPref("browser.contentblocking.category", ""),
+      cookieBehavior: Services.prefs.getIntPref("network.cookie.cookieBehavior", -1) }));
+  `) as { category: string; cookieBehavior: number };
   d.trackingProtection = tp;
   if (tp.category !== "strict") {
     f.push(finding(

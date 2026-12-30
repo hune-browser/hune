@@ -17,7 +17,7 @@ import Workspaces from "../workspaces/index.ts";
 import { workspacesDataStore } from "../workspaces/data/data.ts";
 import { enabled as spacesEnabled } from "../workspaces/data/config.ts";
 import {
-  applyDefaultToolbar,
+  clearTopBar,
   earlierFoldToggle,
   extensionsEmptyState,
   extensionsInUrlbar,
@@ -26,25 +26,36 @@ import {
   labelTabGroups,
   layoutMenu,
   plainPlaceholder,
-  removeSpacesTopBarButton,
   sidebarHeadLayout,
 } from "./layout.ts";
 import { tr } from "./locale.ts";
 import { syncChromeScheme, syncNativeFill } from "./early.ts";
 import { isUntouched } from "../hune-launcher/keys.ts";
 import { sleepingTitles } from "./sleeping-titles.ts";
+import { releaseClosingTabs } from "./closing-tabs.ts";
+import { isEnabled as paletteEnabled } from "../command-palette/config.ts";
 import { takeKeyCommands } from "./keys.ts";
 import { applyShortcuts } from "./shortcuts.ts";
 import { alignTopBar } from "./topbar.ts";
 import { ICONS_MOTION_ATTR, iconsOnlyMotion } from "./icons-motion.ts";
 import { reloadButton } from "./reload.ts";
 import { darkBookmarkIcons } from "./bookmark-icons.ts";
+import { urlbarIcons } from "./urlbar-icons.ts";
+import {
+  type FullScreenWindow,
+  inFullScreen,
+  inPageFullScreen,
+  leaveFullScreen,
+  paletteKey,
+} from "./fullscreen.ts";
+import { faviconBox } from "./favicon.ts";
 import { iconsOnlyAfterResize } from "./narrow.ts";
 import { sidebarEdgeDrag } from "./sidebar-drag.ts";
 import { responsiveModeCleanup } from "./devtools.ts";
 import { popupOpenMark } from "./popups.ts";
 import { huneAppMenu } from "./appmenu.ts";
 import { compactPeek, SIDEBAR_PEEK, TOPBAR_PEEK } from "./peek.ts";
+import { contentMenuByContext } from "./content-menu.ts";
 import { tabMenuByContext } from "./tab-menu.ts";
 import { reduceTransparency } from "./transparency.ts";
 import {
@@ -155,13 +166,18 @@ export default class HuneTheme extends NoraComponentBase {
       // Day and night cross-fade when one turns into the other; the first
       // paint is not animated.
       const doc = document as Document & {
-        startViewTransition?: (update: () => void) => unknown;
+        startViewTransition?: (
+          update: () => void,
+        ) => { ready?: Promise<unknown> } | undefined;
       };
       const reduce = !!win.matchMedia("(prefers-reduced-motion: reduce)")
         ?.matches;
       if (prev && prev !== next && doc.startViewTransition && !reduce) {
         try {
-          doc.startViewTransition(() => root.setAttribute(THEME_ATTR, next));
+          // A change right after another skips the first cross-fade: the
+          // theme is set all the same, and nothing is wrong (#426).
+          doc.startViewTransition(() => root.setAttribute(THEME_ATTR, next))
+            ?.ready?.catch(() => {});
         } catch {
           root.setAttribute(THEME_ATTR, next);
         }
@@ -179,6 +195,20 @@ export default class HuneTheme extends NoraComponentBase {
         Services.prefs.setIntPref(CONTENT_SCHEME_PREF, content);
       }
     };
+    // Tabbrowser rasterizes a tab's icon at floor(16 x dpr) device px; a box
+    // of exactly that size is drawn 1:1, never stretched (blurry at 90 %).
+    const applyFaviconSize = () => {
+      const dpr = win.devicePixelRatio;
+      root.style.setProperty("--hune-favicon", faviconBox(dpr));
+      // One listener at a time: it fires once, then the next call re-arms it
+      // on the query for the new ratio.
+      win.matchMedia(`(resolution: ${dpr}dppx)`)!.addEventListener(
+        "change",
+        applyFaviconSize,
+        { once: true },
+      );
+    };
+    applyFaviconSize();
     let animMs = ANIMATION_DEFAULT_MS;
     const applyAnimation = () => {
       let raw: number | undefined;
@@ -238,8 +268,21 @@ export default class HuneTheme extends NoraComponentBase {
       const first = compactNow === null;
       compactNow = key;
       if (!after) root.removeAttribute(SIDEBAR_PEEK);
-      if (!hiddenBars(enabled === "true", mode).topbar) {
+      const hides = hiddenBars(enabled === "true", mode);
+      if (!hides.topbar) {
         root.removeAttribute(TOPBAR_PEEK);
+      }
+      // #139: the focus left in a bar that goes (the address field in the
+      // sidebar, then Ctrl+B) held it out with no pointer near it
+      // (compact.css :focus-within): it goes back to the page.
+      const active = document.activeElement;
+      const holders = [
+        hides.sidebar ? document.getElementById("sidebar-container") : null,
+        hides.topbar ? document.getElementById("navigator-toolbox") : null,
+      ];
+      if (!first && active && holders.some((el) => el?.contains(active))) {
+        (win as unknown as { gBrowser?: { selectedBrowser?: HTMLElement } })
+          .gBrowser?.selectedBrowser?.focus();
       }
       if (first || before === after || animMs === 0 || reduce) {
         settle(change);
@@ -390,14 +433,29 @@ export default class HuneTheme extends NoraComponentBase {
       document,
       () => spacesEnabled() ? workspacesDataStore.order.length : 0,
     );
+    // The page and link menus: ordered, with shortcuts, the rare actions under "More".
+    const contentMenuBack = contentMenuByContext(document);
 
     // Ctrl+K: Floorp's command palette (also on F2), in place of
-    // Firefox's "web search" (the address bar, which the palette covers).
+    // Firefox's "web search" (the address bar, which the palette covers);
+    // with the palette off the key stays Firefox's.
     // Ctrl+B: compact mode, in place of the bookmarks sidebar. Pages have
     // the key first (keys.ts).
     // Both can be changed or turned off in Settings (shortcuts.ts).
-    const togglePalette = () =>
-      win.dispatchEvent(new Event(PALETTE_TOGGLE_EVENT));
+    // In full screen the window comes back first, then the palette opens
+    // (#137): Firefox's key handling gives a page its key first.
+    const fsWin = win as unknown as FullScreenWindow;
+    const togglePalette = () => {
+      const open = () => win.dispatchEvent(new Event(PALETTE_TOGGLE_EVENT));
+      // Palette off: nothing to open, the key is Firefox's.
+      const what = paletteKey(
+        paletteEnabled(),
+        inFullScreen(fsWin, document),
+      );
+      if (what === "firefox") return false;
+      if (what === "open") return open();
+      void leaveFullScreen(fsWin, document).then(open);
+    };
     // Ctrl+B: shown -> sidebar hidden -> sidebar and top bar hidden ->
     // shown (RC6, B14). The mode changes while compact mode is off, or
     // compact mode goes off before the mode is read: one layout change.
@@ -425,7 +483,18 @@ export default class HuneTheme extends NoraComponentBase {
       ctx.changeWorkspace(order[i]);
       return true;
     };
+    const focusFromPageFullScreen = () => {
+      if (!inPageFullScreen(fsWin, document)) return false;
+      void leaveFullScreen(fsWin, document).then(() =>
+        (win as unknown as { openLocation(): void }).openLocation()
+      );
+    };
     const keysBack = takeKeyCommands(win, {
+      // Ctrl+L and Alt+D: a page in full screen hides the toolbars; the
+      // window's own full screen is Firefox's (it shows them when the field
+      // takes focus).
+      focusURLBar: focusFromPageFullScreen,
+      focusURLBar2: focusFromPageFullScreen,
       key_search: togglePalette,
       "hune-key-palette": togglePalette,
       viewBookmarksSidebarKb: toggleCompact,
@@ -448,9 +517,9 @@ export default class HuneTheme extends NoraComponentBase {
     // tab list.
     const wait = (ms: number) =>
       new Promise<void>((resolve) => win.setTimeout(resolve, ms));
-    applyDefaultToolbar(wait)
-      .then(() => removeSpacesTopBarButton(wait))
-      .catch((e) => console.error("[HuneTheme] layout", e));
+    clearTopBar(root, wait).catch((e) =>
+      console.error("[HuneTheme] layout", e)
+    );
     hideSidebarTools(document, wait).catch((e) =>
       console.error("[HuneTheme] sidebar tools", e)
     );
@@ -468,6 +537,7 @@ export default class HuneTheme extends NoraComponentBase {
     const topBarBack = alignTopBar(document);
     const reloadBack = reloadButton(document);
     const bookmarkIconsBack = darkBookmarkIcons(document);
+    const urlbarIconsBack = urlbarIcons(document);
     const narrowBack = iconsOnlyAfterResize(win);
     const edgeBack = sidebarEdgeDrag(
       win,
@@ -515,6 +585,8 @@ export default class HuneTheme extends NoraComponentBase {
     const titlesBack = gb
       ? sleepingTitles(gb as Parameters<typeof sleepingTitles>[0])
       : () => {};
+    // A closed tab must not stay alive behind a transition (#203).
+    const closingBack = gb ? releaseClosingTabs(gb.tabContainer) : () => {};
     // The same fold from the tab menu, for the keyboard (menu key).
     const tabMenu = document.getElementById("tabContextMenu");
     const foldItem = document.createXULElement("menuitem");
@@ -636,6 +708,7 @@ export default class HuneTheme extends NoraComponentBase {
       iconsMotionBack();
       expandObserver.disconnect();
       tabMenuBack();
+      contentMenuBack();
       win.clearTimeout(motionTimer);
       win.cancelAnimationFrame(motionFrame);
       root.removeAttribute(MOTION);
@@ -645,6 +718,7 @@ export default class HuneTheme extends NoraComponentBase {
       topBarBack();
       reloadBack();
       bookmarkIconsBack();
+      urlbarIconsBack();
       narrowBack();
       edgeBack();
       responsiveBack();
@@ -658,6 +732,7 @@ export default class HuneTheme extends NoraComponentBase {
       for (const p of foldPrefs) Services.prefs.removeObserver(p, relabel);
       Services.obs.removeObserver(localeObserver, "intl:app-locales-changed");
       titlesBack();
+      closingBack();
       win.clearInterval(dayTimer);
       win.clearTimeout(iconTimer);
       Services.prefs.removeObserver(THEME_MODE_PREF, themeObserver);

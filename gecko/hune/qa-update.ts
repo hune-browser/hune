@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 //
-// QA module of hune/qa.ts: check `update-popup` (docs/auto-update.md).
+// QA module of hune/qa.ts: checks `update-popup` and `update-check-button`
+// (docs/auto-update.md).
 //
 // The real update path, end to end, on a scratch copy of the Hune under
 // test, against a local update server (never dl.hunebrowser.app) with a
@@ -15,15 +16,19 @@
 // - a manifest whose notes were changed after signing is refused at the
 //   start: no card, nothing fetched past the manifest;
 // - a changed file served with other bytes: the card shows, then turns into
-//   "Update stopped", nothing staged; its Close button hides it;
+//   "Update stopped" with its calm line, "Close" and "Try again", nothing
+//   staged; screenshots day and night; Close hides it;
 // - the good release: the card shows the progress (the server is throttled
-//   so the download lasts a few seconds), then "ready" with the notes,
-//   "Later" and "Restart to update"; only the changed files are fetched
+//   so the download lasts a few seconds; no "Later" then, screenshots day
+//   and night), then "ready" with "Later" and "Restart to update", small, at
+//   the bottom right, no release notes in it; only the changed files are fetched
 //   (requests and bytes counted, never the zip); screenshots day and night,
 //   English and French; the settings row says the same;
 // - "Restart to update" clicked in the card: Hune quits, the install script
 //   swaps the changed files, the new Hune starts, reports version qa.2 and
-//   "update installed", and leaves nothing behind.
+//   "update installed", and leaves nothing behind;
+// - that new Hune opens about:whatsnew once with the signed notes (#182),
+//   as a list of typed rows with three links and no button, and keeps them.
 //
 // Windows only (the install script is a cmd script).
 
@@ -35,6 +40,7 @@ import {
   describe,
   gzip,
   type ReleaseBody,
+  releaseLinks,
   sign,
   writeFileSet,
 } from "./release.ts";
@@ -61,6 +67,38 @@ const NOTES = {
     "Démarrage plus rapide sur les gros profils",
   ],
 };
+// What the release page shows (typed lines and the three signed links).
+const CHANGES = {
+  links: releaseLinks("hune-browser/hune", NEW, "v1.0.0", "1234567890"),
+  lines: {
+    en: [
+      {
+        type: "added",
+        text:
+          "Folders keep their colour. Before, every folder took the colour of its space.",
+        issue: 12,
+      },
+      {
+        type: "fixed",
+        text:
+          "Faster start on large profiles. Before, a profile with thousands of bookmarks waited several seconds.",
+      },
+    ],
+    fr: [
+      {
+        type: "added",
+        text:
+          "Les dossiers gardent leur couleur. Avant, chaque dossier prenait la couleur de son espace.",
+        issue: 12,
+      },
+      {
+        type: "fixed",
+        text:
+          "Démarrage plus rapide sur les gros profils. Avant, un profil avec des milliers de signets attendait plusieurs secondes.",
+      },
+    ],
+  },
+};
 const UPDATE =
   'ChromeUtils.importESModule("resource://hune-modules/HuneUpdate.sys.mjs").HuneUpdate';
 const BUILD =
@@ -71,7 +109,8 @@ interface Card {
   kind: string;
   title: string;
   text: string;
-  notes: string[];
+  hasNotes: boolean;
+  closeMark: boolean;
   amount: string;
   value: string;
   buttons: string[];
@@ -92,7 +131,8 @@ const CARD = `
     kind: c.getAttribute("kind"),
     title: q(".hune-update-title").textContent,
     text: shown(q(".hune-update-text")) ? q(".hune-update-text").textContent : "",
-    notes: shown(q(".hune-update-notes")) ? [...c.querySelectorAll(".hune-update-notes li")].map(l => l.textContent) : [],
+    hasNotes: !!c.querySelector(".hune-update-notes, .hune-update-mark"),
+    closeMark: shown(q(".hune-update-x")),
     amount: shown(q(".hune-update-progress")) ? q(".hune-update-amount").textContent : "",
     value: shown(q(".hune-update-progress")) ? q(".hune-update-bar").getAttribute("aria-valuenow") : "",
     buttons: [...c.querySelectorAll(".hune-update-actions button")].map(b => b.className + ":" + b.textContent),
@@ -219,6 +259,92 @@ function killUnder(dir: string): void {
   }).outputSync();
 }
 
+/**
+ * `update-check-button`: Settings > General > "Check" says it is checking,
+ * then what it found. With no server to reach, nothing changed on screen and
+ * the button looked dead; with automatic updates off it asked nothing.
+ */
+export async function checkUpdateCheckButton(
+  bin: string,
+  d: Record<string, unknown>,
+  f: Finding[],
+): Promise<string | void> {
+  if (!IS_WINDOWS) return "Windows only (the updater checks on Windows only)";
+  for (const automatic of [true, false]) {
+    await clickCheck(bin, automatic, d, f);
+  }
+}
+
+async function clickCheck(
+  bin: string,
+  automatic: boolean,
+  d: Record<string, unknown>,
+  f: Finding[],
+): Promise<void> {
+  const s = await start(bin, {
+    prefs: {
+      "intl.locale.requested": "en-US",
+      // No welcome tab opening by itself next to the settings page.
+      "browser.aboutwelcome.enabled": false,
+      "hune.onboarding.done": true,
+      // Nothing listens there: unreachable at once, never the real server.
+      "hune.update.baseUrl": "https://127.0.0.1:1/",
+      "hune.update.enabled": automatic,
+    },
+  });
+  try {
+    await openTab(s.m, "about:settings#general");
+    const found = await poll(
+      () =>
+        s.m.executeScript(`
+          const b = [...document.querySelectorAll("button")]
+            .find((e) => e.textContent.trim() === "Check");
+          if (!b) return false;
+          const row = b.closest(".row");
+          window.__said = [];
+          new MutationObserver(() => window.__said.push(row.textContent))
+            .observe(row, { subtree: true, childList: true, characterData: true });
+          b.click();
+          return true;`),
+      Boolean,
+      20,
+    );
+    const said = await poll(
+      () => s.m.executeScript("return window.__said ?? [];"),
+      (v: string[]) =>
+        v.some((t) => t.includes("Checking")) &&
+        v.at(-1)!.includes("did not work"),
+      10,
+    ) as string[];
+    const key = automatic ? "automaticOn" : "automaticOff";
+    d[key] = said;
+    if (!found) {
+      d[`${key} page`] = await s.m.executeScript(`
+        return [location.href, document.readyState, document.documentElement.lang,
+          [...document.querySelectorAll("button")].map((b) => b.textContent.trim())];`)
+        .catch((e: Error) => String(e));
+    }
+    if (
+      !found || !said.some((t) => t.includes("Checking")) ||
+      !said.at(-1)?.includes("did not work")
+    ) {
+      f.push(
+        finding(
+          "update-check-button",
+          `Settings > Check for updates gives no answer (automatic updates ${
+            automatic ? "on" : "off"
+          })`,
+          JSON.stringify(said),
+          "visible bug",
+          "hune/chrome/pages/settings.js",
+        ),
+      );
+    }
+  } finally {
+    await quit(s);
+  }
+}
+
 export async function checkUpdatePopup(
   bin: string,
   d: Record<string, unknown>,
@@ -304,6 +430,7 @@ export async function checkUpdatePopup(
     seq: Date.now(),
     files: [zip, await describe(index)],
     notes: NOTES,
+    changes: CHANGES,
   };
   const good = JSON.stringify(await sign(releaseBody, pkcs8));
   const tampered = JSON.stringify({
@@ -386,6 +513,9 @@ export async function checkUpdatePopup(
         "hune.onboarding.done": true,
         "hune.onboarding.shown": true,
         "hune.update.baseUrl": base,
+        // The failed-download steps below expect the download at once; the
+        // ask-first step turns this off (the default).
+        "hune.update.auto": true,
         "hune.theme.mode": "day",
         "intl.locale.requested": "en-US",
       },
@@ -471,8 +601,34 @@ export async function checkUpdatePopup(
       );
     }
     if (staged.length) bad("a refused update left files staged", staged);
-    if (c2) await shoot("update-failed-day-en");
-    // Its Close button ("Later"): gone.
+    if (c2) {
+      await shoot("update-failed-day-en");
+      await exec(
+        `Services.prefs.setStringPref("hune.theme.mode", "night"); return true;`,
+      );
+      await sleep(600);
+      await shoot("update-failed-night-en");
+      await exec(
+        `Services.prefs.setStringPref("hune.theme.mode", "day"); return true;`,
+      );
+      await sleep(300);
+      if (
+        c2.text !== "Hune will try again the next time it starts." ||
+        c2.buttons.length !== 2 || !c2.buttons[0].includes("later:Close") ||
+        !c2.buttons[1].includes("retry:Try again")
+      ) {
+        bad(
+          'the failed card is not "Close" and "Try again" with its calm line',
+          JSON.stringify([c2.text, c2.buttons]),
+          "visible bug",
+        );
+      }
+      const r2 = c2.rect;
+      if (r2.x + r2.w < c2.view.w - 40 || r2.y + r2.h < c2.view.h - 40) {
+        bad("the failed card is not at the bottom right", JSON.stringify(r2));
+      }
+    }
+    // Its Close button: gone.
     await exec(
       `document.querySelector("#hune-update-card .hune-update-later")?.click(); return true;`,
     );
@@ -481,10 +637,45 @@ export async function checkUpdatePopup(
       bad("Close did not hide the card", "still shown", "visible bug");
     }
 
-    // 3. The good release: progress, then ready.
+    // 3. The good release. First it asks: nothing but the manifest is
+    // fetched until the user says yes (#132); then progress, then ready.
     mode = "good";
     log = [];
-    await exec(`${UPDATE}.check(); return true;`);
+    await exec(
+      `Services.prefs.setBoolPref("hune.update.auto", false); ${UPDATE}.check(); return true;`,
+    );
+    const sOffer = await poll(
+      state,
+      (v) => v?.status === "offered" || v?.status === "failed",
+      60,
+    );
+    await sleep(3000);
+    const cOffer = await card();
+    d.offered = { status: sOffer?.status, card: cOffer, requests: log.length };
+    if (sOffer?.status !== "offered") {
+      bad("a newer release was not offered before downloading", sOffer?.status);
+      return;
+    }
+    if (log.some((x) => x.path !== "hune-release.json")) {
+      bad(
+        "something was downloaded before the user said yes",
+        log.map((x) => x.path),
+      );
+    }
+    if (
+      cOffer?.kind !== "offered" ||
+      !cOffer.buttons.some((b) => b.includes("hune-update-accept"))
+    ) {
+      bad(
+        'the card does not offer "Download and update"',
+        JSON.stringify(cOffer),
+        "visible bug",
+      );
+    }
+    if (cOffer) await shoot("update-offered-day-en");
+    await exec(
+      `document.querySelector("#hune-update-card .hune-update-accept")?.click(); return true;`,
+    );
     const progress: Array<{ value: string; amount: string }> = [];
     let shotDownloading = false;
     const end = Date.now() + 240_000;
@@ -497,6 +688,28 @@ export async function checkUpdatePopup(
         if (!shotDownloading && c.amount && v > 5 && v < 90) {
           shotDownloading = true;
           await shoot("update-downloading-day-en");
+          if (c.buttons.length) {
+            bad(
+              "the downloading card still has buttons (no Later: accepted)",
+              c.buttons.join(" | "),
+              "visible bug",
+            );
+          }
+          if (!c.closeMark || c.hasNotes) {
+            bad(
+              "the downloading card has no close mark, or shows notes",
+              JSON.stringify([c.closeMark, c.hasNotes]),
+              "visible bug",
+            );
+          }
+          await exec(
+            `Services.prefs.setStringPref("hune.theme.mode", "night"); return true;`,
+          );
+          await sleep(500);
+          await shoot("update-downloading-night-en");
+          await exec(
+            `Services.prefs.setStringPref("hune.theme.mode", "day"); return true;`,
+          );
         }
       }
       s3 = await state().catch(() => undefined);
@@ -625,11 +838,10 @@ export async function checkUpdatePopup(
         );
         continue;
       }
-      const notes = lang === "fr" ? NOTES.fr : NOTES.en;
-      if (JSON.stringify(c.notes) !== JSON.stringify(notes)) {
+      if (c.hasNotes) {
         bad(
-          `${tag}: the signed notes are not shown`,
-          JSON.stringify(c.notes),
+          `${tag}: the card shows a notes list or a logo tile`,
+          "present",
           "visible bug",
         );
       }
@@ -645,8 +857,9 @@ export async function checkUpdatePopup(
       }
       const r = c.rect;
       if (
-        r.x + r.w > c.view.w - 8 || r.y + r.h > c.view.h - 8 || r.w > 400 ||
-        r.w < 260
+        r.x + r.w > c.view.w - 8 || r.y + r.h > c.view.h - 8 || r.w > 320 ||
+        r.w < 240 || r.h > 130 || r.x + r.w < c.view.w - 40 ||
+        r.y + r.h < c.view.h - 40
       ) {
         bad(
           `${tag}: the card is not a small card at the bottom right`,
@@ -777,6 +990,98 @@ export async function checkUpdatePopup(
       );
       d.restartedConsole = done;
       d.restartedCard = await n.executeScript(CARD);
+      // What's new (#182): the page opens once after the update, shows the
+      // signed notes (typed rows, three links) and keeps them.
+      const tabs = () =>
+        n.executeScript(
+          "return gBrowser.tabs.map((t) => t.linkedBrowser.currentURI.spec);",
+        ) as Promise<string[]>;
+      const wn = await poll(tabs, (l) => l.includes("about:whatsnew"), 60);
+      d.whatsNewTabs = wn;
+      if (!wn) {
+        bad("about:whatsnew did not open after the update", "no tab");
+      } else {
+        const stored = await n.executeScript(
+          'return Services.prefs.getStringPref("hune.update.notes", "");',
+        ) as string;
+        const seen = await n.executeScript(
+          'return Services.prefs.getStringPref("hune.whatsNew.seenVersion", "");',
+        );
+        if (seen !== NEW) {
+          bad("the What's new version is not recorded", String(seen));
+        }
+        if (wn.filter((u) => u === "about:whatsnew").length !== 1) {
+          bad("about:whatsnew opened more than once", wn.join(" "));
+        }
+        const id = String(
+          await n.executeScript(
+            "return gBrowser.selectedBrowser.browsingContext?.id ?? '';",
+          ),
+        );
+        const handles: string[] = await n.send("WebDriver:GetWindowHandles");
+        await n.send("WebDriver:SwitchToWindow", {
+          handle: handles.includes(id) ? id : handles[handles.length - 1],
+        });
+        await n.setContext("content");
+        const page = await poll(
+          () =>
+            n.executeScript(
+              'return { url: location.href, notes: [...document.querySelectorAll(".wn-lines li")].map((l) => l.textContent), types: [...document.querySelectorAll(".wn-type")].map((l) => l.textContent), links: [...document.querySelectorAll("#wn-links a")].map((a) => a.href), title: document.getElementById("wn-title")?.textContent ?? "" };',
+            ) as Promise<
+              {
+                url: string;
+                notes: string[];
+                types: string[];
+                links: string[];
+                title: string;
+              }
+            >,
+          (v) => !!v?.title,
+          20,
+        );
+        d.whatsNewPage = page;
+        if (
+          JSON.stringify(page?.notes) !==
+            JSON.stringify([
+              "Faster start on large profiles. Before, a profile with thousands of bookmarks waited several seconds.",
+              "Folders keep their colour. Before, every folder took the colour of its space. (#12)",
+            ]) ||
+          JSON.stringify(page?.types) !== JSON.stringify(["Fixed", "Added"]) ||
+          JSON.stringify(page?.links) !==
+            JSON.stringify([
+              CHANGES.links.release,
+              CHANGES.links.run,
+              CHANGES.links.compare,
+            ]) ||
+          page?.title !== `v${NEW}`
+        ) {
+          bad(
+            "the What's new page does not show the signed notes",
+            JSON.stringify(page),
+            "visible bug",
+          );
+        }
+        if (!stored.includes(NEW)) {
+          bad(
+            "the saved notes were cleared by showing the page",
+            stored,
+            "visible bug",
+          );
+        }
+        for (const theme of ["day", "night"]) {
+          await n.setContext("chrome");
+          await n.executeScript(
+            'Services.prefs.setStringPref("hune.theme.mode", arguments[0]); return true;',
+            [theme],
+          );
+          await n.setContext("content");
+          await sleep(600);
+          await Deno.writeFile(
+            path.join(shots, `whatsnew-${theme}-en.png`),
+            await n.takeScreenshot({ full: false }),
+          ).catch(() => {});
+        }
+      }
       try {
         await n.send("Marionette:Quit", { flags: ["eAttemptQuit"] });
       } catch { /* closes as it quits */ }

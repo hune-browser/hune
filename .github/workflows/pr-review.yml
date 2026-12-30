@@ -57,9 +57,10 @@
 #     with the Anthropic secrets) has contents: read and nothing else; `publish` writes the comment, labels and
 #     status. The App key is read only by the token steps. Review comments are recognised by their author
 #     (github-actions[bot] or the App) and a marker at the very start of the body. No job has contents: write.
-#   - Cost and abuse: first-time contributors need GitHub's approval of the trigger run; a fork whose author has
-#     no write access (anything but OWNER, MEMBER, COLLABORATOR) needs the label `review:ok` from a maintainer
-#     for each review, the label being removed by the review it allows, or a manual run. Drafts are skipped;
+#   - Cost and abuse: every run of a fork pull request needs a maintainer's approval in GitHub (repository
+#     setting "all outside collaborators", 2026-12-14); once started, every pull request, fork or not, is
+#     reviewed on each new commit with no label (the spend is capped below and the reviewer has no shell and
+#     no secret). Drafts are skipped;
 #     per-PR and per-day caps with the budget reserved before the call; a hard budget per run. Residual: two
 #     PRs checked at the same second can both fit under the daily cap before either reservation is written.
 #   - Residual risk: prompt injection can still bias the verdict or the report text. The verdict is advisory
@@ -67,7 +68,7 @@
 #
 # TRIGGERS
 #   - Every successful `PR review trigger` run of a pull request (opened, new push, ready for review,
-#     reopened, label review:ok or review:opus added), from the same repository or a fork. Drafts are skipped.
+#     reopened, label review:opus added), from the same repository or a fork. Drafts are skipped.
 #   - A head commit already reviewed is not reviewed again (a label event, for instance), unless the label
 #     `review:opus` asks for the heavy model and the last review used another one.
 #   - Manual, any PR (drafts and first-time contributors included), lifts the per-PR cap; heavy model unless
@@ -229,33 +230,18 @@ jobs:
           head=$(jq -r .head.sha "$RUNNER_TEMP/pr.json")
           head_repo=$(jq -r '.head.repo.full_name // "deleted"' "$RUNNER_TEMP/pr.json")
           draft=$(jq -r .draft "$RUNNER_TEMP/pr.json")
-          association=$(jq -r .author_association "$RUNNER_TEMP/pr.json")
           labels=$(jq -r '[.labels[].name] | join(",")' "$RUNNER_TEMP/pr.json")
           has_label() { [[ ",$labels," == *",$1,"* ]]; }
           fork=false
           if [ "$head_repo" != "$REPO" ]; then fork=true; fi
-          wait=""
-          # A fork whose author has no write access to the repository needs a maintainer's go for EACH commit:
-          # the label review:ok, consumed (removed) by the review it allows, or a manual run.
-          consume_ok=false
-          trusted=false
-          if [[ "$association" =~ ^(OWNER|MEMBER|COLLABORATOR)$ ]]; then trusted=true; fi
           if [ "$state" != open ]; then
             echo "::notice::PR #$number is $state: no review."
           elif [ "$EVENT" != workflow_dispatch ] && [ "$head" != "$RUN_SHA" ]; then
             echo "::notice::PR #$number moved on to $head: the run for that commit reviews it."
           elif [ "$EVENT" != workflow_dispatch ] && [ "$draft" = true ]; then
             echo "::notice::PR #$number is a draft: no review until it is ready."
-          elif [ "$EVENT" != workflow_dispatch ] && [ "$fork" = true ] && [ "$trusted" = false ] && ! has_label review:ok; then
-            wait="Waiting for a maintainer: label review:ok (one review per label) or a manual run"
-            echo "::notice::PR #$number: $wait."
           else
             go=true
-            if [ "$EVENT" != workflow_dispatch ] && [ "$fork" = true ] && [ "$trusted" = false ]; then consume_ok=true; fi
-          fi
-          if [ -n "$wait" ]; then
-            gh api "repos/$REPO/statuses/$head" -f state=pending -f context=pr-review \
-              -f description="${wait:0:139}" -f target_url="$RUN_URL" > /dev/null
           fi
           opus=false
           if { [ "$EVENT" = workflow_dispatch ] && [ "$DISPATCH_HEAVY" != false ]; } || has_label review:opus; then opus=true; fi
@@ -270,7 +256,6 @@ jobs:
             echo "head=$head"
             echo "base=$(jq -r .base.ref "$RUNNER_TEMP/pr.json")"
             echo "fork=$fork"
-            echo "consume_ok=$consume_ok"
             echo "opus=$opus"
             echo "reco=$reco"
           } >> "$GITHUB_OUTPUT"
@@ -597,17 +582,12 @@ jobs:
           HEAD: ${{ steps.pr.outputs.head }}
           LEVEL: ${{ steps.risk.outputs.level }}
           RUN_LLM: ${{ steps.cap.outputs.run_llm }}
-          CONSUME_OK: ${{ steps.pr.outputs.consume_ok }}
           MODEL: ${{ steps.reuse.outputs.model || steps.risk.outputs.model }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           set -euo pipefail
-          # review:ok allows ONE review of the commit it was given for: removed now, a new push needs it again.
-          if [ "$CONSUME_OK" = true ]; then
-            gh api -X DELETE "repos/$REPO/issues/$NUMBER/labels/review%3Aok" > /dev/null 2>&1 || true
-          fi
           existing=$(gh label list -R "$REPO" --limit 500 --json name --jq '.[].name')
-          for spec in "risk:low|0e8a16" "risk:medium|fbca04" "risk:high|d93f0b" "human-review|b60205" "merge-ok|0e8a16" "review:opus|5319e7" "review:ok|c5def5"; do
+          for spec in "risk:low|0e8a16" "risk:medium|fbca04" "risk:high|d93f0b" "human-review|b60205" "merge-ok|0e8a16" "review:opus|5319e7"; do
             name=${spec%%|*}
             grep -qxF "$name" <<< "$existing" || gh label create "$name" -R "$REPO" --color "${spec##*|}" > /dev/null
           done
@@ -618,6 +598,30 @@ jobs:
           if [ "$RUN_LLM" = true ]; then
             gh api "repos/$REPO/statuses/$HEAD" -f state=pending -f context=pr-review \
               -f description="Review in progress ($MODEL)" -f target_url="$RUN_URL" > /dev/null
+          fi
+
+      - name: Labels and milestone from the linked issue
+        if: steps.secret.outputs.ready == 'true' && steps.pr.outputs.go == 'true'
+        # Best effort: a wrong issue number in a description must never cost the review.
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          NUMBER: ${{ steps.pr.outputs.number }}
+        run: |
+          set -euo pipefail
+          # Outside contributors rarely set labels or a milestone: copy them from the issue the pull request names
+          # ("Part of #n", "Fixes #n"). Labels that start a run or a review are never copied; an existing milestone stays.
+          issue=$(jq -r '.body // ""' "$RUNNER_TEMP/pr.json" | tr -d '\r' | grep -oiE '\b(part of|fixes|closes|refs?) #[0-9]+' | grep -oE '[0-9]+' | head -n1 || true)
+          if [ -z "$issue" ]; then echo "No linked issue."; exit 0; fi
+          if ! gh api "repos/$REPO/issues/$issue" > "$RUNNER_TEMP/issue.json"; then echo "::warning::Issue #$issue not found: no labels copied."; exit 0; fi
+          jq -r '.labels[].name | select(test("^(review:|risk:|qa:|human-review$|merge-ok$|ready to ship$)") | not)' "$RUNNER_TEMP/issue.json" |
+            while IFS= read -r label; do
+              gh api "repos/$REPO/issues/$NUMBER/labels" -f "labels[]=$label" > /dev/null
+            done
+          milestone=$(jq -r '.milestone.number // empty' "$RUNNER_TEMP/issue.json")
+          if [ -n "$milestone" ] && [ "$(jq -r '.milestone.number // empty' "$RUNNER_TEMP/pr.json")" = "" ]; then
+            gh api -X PATCH "repos/$REPO/issues/$NUMBER" -F "milestone=$milestone" > /dev/null
           fi
 
       # No model review (documentation or low risk): the status is set here, without the publish job.
@@ -949,7 +953,7 @@ jobs:
         id: fallback
         if: always() && steps.check.outputs.retry == 'true'
         continue-on-error: true
-        uses: anthropics/claude-code-action@1d6de8cb0c237e7c15e9e1bdf973826ebae490cc # v1
+        uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1
         with:
           claude_code_oauth_token: ${{ secrets.PR_REVIEW_OAUTH_TOKEN }}
           github_token: ${{ github.token }}

@@ -120,7 +120,11 @@ export const NETERROR_LOOK = `
   const art = deep(".img-container");
   if (art && getComputedStyle(art).display !== "none") return "the illustration is still shown; " + shape();
   const mark = getComputedStyle(box, "::before");
-  if (mark.content === "none" || mark.maskImage === "none") return "Hune's mark is missing; " + shape();
+  // The gust line (a mask), or one of Hune's error icons (a background:
+  // offline, security, crashed; theme-errors reads which one).
+  const drawn = mark.maskImage !== "none" ||
+    mark.backgroundImage.includes("chrome://hune/content/errors/");
+  if (mark.content === "none" || !drawn) return "Hune's mark is missing; " + shape();
   const retry = deep(BUTTON);
   if (!retry) return "no retry button; buttons " + [...(card?.shadowRoot ?? document).querySelectorAll("button, moz-button, a")].map((b) => b.localName + "#" + b.id + "." + b.className + "[" + (b.getAttribute("type") ?? "") + "]").join(" ") + "; " + shape();
   const r = retry.getBoundingClientRect();

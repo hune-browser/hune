@@ -818,6 +818,31 @@ function applyPolicies(binDir: string, options: ApplyOptions): void {
   log("[hune] policies: distribution/policies.json written");
 }
 
+/** The engine's sheets that Hune's own colours are appended to. */
+export const ENGINE_SHEETS = {
+  // The sheet of a video's controls, inside their shadow tree.
+  "contentaccessible/media/videocontrols.css": "videocontrols.css",
+  // The built-in PDF viewer's; web pages cannot load it.
+  "chrome/pdfjs/content/web/viewer.css": "pdfviewer.css",
+};
+
+/**
+ * Appends Hune's colours to the engine's own sheets, so that no web page can
+ * receive them (chrome/theme/videocontrols.css, pdfviewer.css). Fails if the
+ * runtime moved one.
+ */
+export function applyEngineSheets(binDir: string): void {
+  const mark = "/* Hune */";
+  for (const [sheet, own] of Object.entries(ENGINE_SHEETS)) {
+    const file = path.join(binDir, sheet);
+    const engine = Deno.readTextFileSync(file).split(mark)[0];
+    const hune = Deno.readTextFileSync(
+      path.join(HUNE_DIR, "chrome/theme", own),
+    );
+    Deno.writeTextFileSync(file, `${engine.trimEnd()}\n\n${mark}\n${hune}`);
+  }
+}
+
 export function applyChrome(binDir: string, options: ApplyOptions): void {
   const log = options.log ?? console.log;
   const src = path.join(HUNE_DIR, "chrome");
@@ -905,6 +930,22 @@ export const RUNTIME_FIXES = [
     to,
   })),
   {
+    // The worker that guesses a page's language (translation offer) was only
+    // stopped after a text of 1.5 MB: once a page had been read it held about
+    // 20 MB of the main process for the whole session. It now always stops
+    // after its own 10 s without work; the next page starts it again in about
+    // 25 ms, off the main thread (issue #374).
+    file: path.join(
+      "moz-src",
+      "toolkit",
+      "components",
+      "translations",
+      "LanguageDetector.sys.mjs",
+    ),
+    from: "LARGE_STRING = 1.5 * 1024 * 1024;",
+    to: "LARGE_STRING = 0;",
+  },
+  {
     // The About dialog's backdrop, renamed in the package (BRANDING_DROPPED).
     file: path.join(
       "browser",
@@ -932,9 +973,81 @@ export const RUNTIME_FIXES = [
     from: `"${page}": "chrome://branding/content/icon32.png"`,
     to: `"${page}": "chrome://hune-pages/content/favicon.svg"`,
   })),
+  {
+    // Called with the first window, it waits for the region before it does
+    // anything. Hune never asks for it (browser.region.network.url is empty):
+    // the wait had no end, and kept that window in memory once closed (#425).
+    // The caller no longer waits; what runs once a region is known is the same.
+    file: path.join(
+      "moz-src",
+      "toolkit",
+      "components",
+      "doh",
+      "DoHController.sys.mjs",
+    ),
+    from:
+      "  async init() {\n    await lazy.DoHConfigController.initComplete;\n",
+    to:
+      "  init() {\n    this._start();\n  },\n\n  async _start() {\n    await lazy.DoHConfigController.initComplete;\n",
+    required: true,
+  },
+  {
+    // reset() stops and starts again, and init() above no longer says when
+    // the start is done: two resets close together would overlap.
+    file: path.join(
+      "moz-src",
+      "toolkit",
+      "components",
+      "doh",
+      "DoHController.sys.mjs",
+    ),
+    from: "      await this._uninit();\n      await this.init();\n",
+    to: "      await this._uninit();\n      await this._start();\n",
+    required: true,
+  },
+  {
+    // A window closes: the extensions' tab tracker forgets its tabs, but a tab
+    // no extension ever asked about has no number, and giving it one throws in
+    // a closed window. The loop stopped there and kept every tab after it, and
+    // the window with them (#425).
+    file: path.join(
+      "browser",
+      "chrome",
+      "browser",
+      "content",
+      "browser",
+      "parent",
+      "ext-browser.js",
+    ),
+    from:
+      "      if (!this.adoptedTabs.has(nativeTab)) {\n        this.emitRemoved(nativeTab, true);\n",
+    to:
+      "      if (!this.adoptedTabs.has(nativeTab) && this._tabs.has(nativeTab)) {\n        this.emitRemoved(nativeTab, true);\n",
+    required: true,
+  },
+  {
+    // Every window reads the list of data breaches for its site panel, and
+    // listens to its updates for good: each closed window left its copy, about
+    // 200 KB (#426). One copy for all of them; the closed-windows check
+    // counts the listeners. If its first load fails, the list stays empty for
+    // every window until the next sync or restart.
+    file: path.join(
+      "browser",
+      "chrome",
+      "browser",
+      "content",
+      "browser",
+      "browser-trustPanel.js",
+    ),
+    from: "  #breachAlertsData = new BreachAlertsData();\n",
+    to:
+      "  #breachAlertsData = (BreachAlertsData.shared ??= new BreachAlertsData());\n",
+    required: true,
+  },
 ];
 
-function applyRuntimeFixes(binDir: string, options: ApplyOptions): void {
+/** A required fix that no longer applies stops the package: its fault would come back unseen. */
+export function applyRuntimeFixes(binDir: string, options: ApplyOptions): void {
   const log = options.log ?? console.log;
   for (const fix of RUNTIME_FIXES) {
     const file = path.join(binDir, fix.file);
@@ -943,6 +1056,9 @@ function applyRuntimeFixes(binDir: string, options: ApplyOptions): void {
       Deno.writeTextFileSync(file, text.replace(fix.from, fix.to));
       log(`[hune] runtime fix: ${fix.file}`);
     } else if (!text.includes(fix.to)) {
+      if ("required" in fix) {
+        throw new Error(`runtime fix: text not found in ${fix.file}`);
+      }
       log(`[hune] runtime fix skipped, text not found: ${fix.file}`);
     }
   }
@@ -1129,6 +1245,7 @@ export function applyHune(binDir: string, options: ApplyOptions): void {
   applyPrefs(binDir, options);
   applyPolicies(binDir, options);
   applyChrome(binDir, options);
+  applyEngineSheets(binDir);
   applyBuildModule(binDir, options);
   applyRuntimeFixes(binDir, options);
   cleanInstallFolder(binDir, options);

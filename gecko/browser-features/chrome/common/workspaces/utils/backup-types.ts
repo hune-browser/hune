@@ -111,7 +111,7 @@ export interface WorkspaceBackupConfig {
 export const DEFAULT_WORKSPACE_BACKUP_CONFIG: WorkspaceBackupConfig = {
   enabled: true,
   intervalMinutes: 15,
-  retentionDays: 7,
+  retentionDays: 14,
   maxPreRestoreBackups: 10,
 };
 

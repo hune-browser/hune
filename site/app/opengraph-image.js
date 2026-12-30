@@ -24,7 +24,7 @@ export default async function Image() {
     sharp(path.join(root, 'public/hero/day.webp')).resize(W, Math.round(boxH)).extend({ top: 200, extendWith: 'copy' }).png().toBuffer()
       .then((b) => sharp(b).extract({ left: 0, top: 200 - (H - Math.round(boxH) + SHIFT), width: W, height: H }).png().toBuffer()),
     font(400), font(500),
-    fs.readFile(path.join(root, '../.da/logo.svg'), 'utf8'), // the two mirrored strokes of the mark
+    fs.readFile(path.join(root, '../design/brand/logo.svg'), 'utf8'), // the two mirrored strokes of the mark
   ]);
   const fonts = [{ name: 'Red Hat Display', data: regular, weight: 400 }, { name: 'Red Hat Display', data: medium, weight: 500 }];
 

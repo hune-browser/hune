@@ -1,7 +1,7 @@
-/* Hune new tab page. Colours and radii from .da/tokens.css.
+/* Hune new tab page. Colours and radii from design/brand/tokens.css.
  *
  * Hune's own desert fills the page (the day dune, the starry night with the
- * orange horizon: .da/hero-*.jpg); the time and the greeting sit in its sky,
+ * orange horizon: design/brand/hero-*.jpg); the time and the greeting sit in its sky,
  * then one search field and, under it, a few recent links. A small round
  * button at the bottom left opens the tasks, the page's settings sit at the
  * bottom right.
@@ -80,6 +80,9 @@ body {
 }
 
 [hidden] { display: none !important; }
+
+/* Nothing eases to its colour as the page opens (newtab.js, #372). */
+:root:not([hune-settled]) :is(.search, .sites a, .chip, .tune) { transition: none; }
 
 /* ------------------------------------------------------------ the picture */
 
@@ -312,16 +315,20 @@ main {
   animation: rise .9s .62s var(--ease-soft) both;
 }
 
+/* A grid: short names are whole and only the long ones give up room, where
+   flex shrank them all alike, "Docs" to "D..." (#426). */
 .sites {
   list-style: none;
   margin: 0;
   padding: 0;
-  display: flex;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, max-content);
   justify-content: center;
   gap: 8px;
 }
 
-.sites li { flex: 0 1 auto; min-width: 0; max-width: 144px; display: flex; }
+.sites li { min-width: 0; max-width: 144px; display: flex; }
 
 .sites a {
   display: flex;

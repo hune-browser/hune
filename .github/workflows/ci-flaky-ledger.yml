@@ -33,7 +33,7 @@ jobs:
       run:
         working-directory: gecko
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           sparse-checkout: gecko
           persist-credentials: false
@@ -50,7 +50,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: deno run -A hune/flaky-ledger.ts --runs 20 --threshold 3 --out _dist/flaky-ledger --issues
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: ${{ always() }}
         with:
           name: flaky-ledger

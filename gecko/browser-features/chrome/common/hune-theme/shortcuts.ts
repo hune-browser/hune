@@ -28,12 +28,12 @@ export type ShortcutChoice = Combo | "off";
  * Settings. Ctrl+1 to Ctrl+9 go to a space too, through Firefox's own keys
  * (SPACE_NUMBER_KEYS in controller.ts).
  */
-export const SPACE_KEYS: { id: string; keycode: string; modifiers: string }[] =
-  [
-    { id: "hune-key-space-next", keycode: "VK_RIGHT", modifiers: "accel,alt" },
-    { id: "hune-key-space-prev", keycode: "VK_LEFT", modifiers: "accel,alt" },
-    { id: "hune-key-space-new", keycode: "VK_SPACE", modifiers: "accel,shift" },
-  ];
+export const SPACE_KEYS: ({ id: string } & Combo)[] = [
+  { id: "hune-key-space-next", keycode: "VK_RIGHT", modifiers: "accel,alt" },
+  { id: "hune-key-space-prev", keycode: "VK_LEFT", modifiers: "accel,alt" },
+  // Space types a character: a keycode="VK_SPACE" key never matches it.
+  { id: "hune-key-space-new", key: " ", modifiers: "accel,shift" },
+];
 
 /** Hune's changeable shortcuts: Firefox's <key> they start on, Hune's own id. */
 export const HUNE_SHORTCUTS: Record<string, { firefox: string; own: string }> =
@@ -97,7 +97,8 @@ export function applyShortcuts(doc: Document): () => void {
     for (const k of SPACE_KEYS) {
       const key = doc.createXULElement("key");
       key.id = k.id;
-      key.setAttribute("keycode", k.keycode);
+      if (k.key) key.setAttribute("key", k.key);
+      else key.setAttribute("keycode", k.keycode ?? "");
       key.setAttribute("modifiers", k.modifiers);
       next.append(key);
     }

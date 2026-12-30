@@ -7,6 +7,18 @@ export const MIN_SCALE = 1;
 export const MAX_SCALE = 8;
 
 /**
+ * Whether the page took the gesture for itself: it handled the wheel, key
+ * or press before Hune's listener (bubble phase, system group) and called
+ * preventDefault (a design tool, a map, a canvas with its own zoom). Hune
+ * then leaves the gesture alone (#172).
+ * @param {{ defaultPrevented?: boolean } | null | undefined} event
+ * @returns {boolean}
+ */
+export function pageOwnsGesture(event) {
+  return event?.defaultPrevented === true;
+}
+
+/**
  * Keeps a scale within the zoom's range (1 = not zoomed).
  * @param {number} scale
  * @returns {number}

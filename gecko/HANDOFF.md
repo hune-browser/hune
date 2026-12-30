@@ -5,6 +5,32 @@ State of the `gecko` branch for whoever picks it up next. Plan:
 milestone: `PROGRESS.md`. Windows checks for Thomas: `TESTER.md`.
 
 
+## Where it stands (2026-12-25, 1.0.5 released)
+
+- **1.0.5** is published, offered to 25 % of installs at first (`release-rollout.yml` widens it); the installer on the site is 1.0.5 for everyone. Next patch: milestone `v1.0.6`.
+- New: Hune's own ad and tracker blocker (`docs/blocker.md`). It lets the ads in YouTube videos through: #439 handles them, for 1.0.6; uBlock Origin stays ticked in the welcome tour meanwhile.
+- Known after release: #426 (small faults of the interface), #448 (a release rehearsal cannot sign).
+
+## Where it stands (2026-12-23, 1.0.4 released)
+
+- **1.0.4** is published (rollout 100 %) and `main` holds all of it. Next patch: milestone `v1.0.5`; the memory and speed work is #374 (1.1).
+- Known after release: #367 (the release's `verify` job is skipped on a patch release: run `hune/release-verify.ts` by hand), #153 (an update from inside Hune does not write the file icons).
+
+## Where it stands (2026-12-22, Floorp v12.21.6 for 1.0.4, #173)
+
+- **Floorp v12.21.6** on branch `upstream/floorp-12.21.6-104` (pull request, not merged): runtime daily-1240, Firefox 162.0.1 with PGO, the lock byte for byte Floorp's. Same Firefox as 1.0.3: not a security release. Details: `JOURNAL.md`, 2026-12-22.
+- **Firefox 162.0.2** (2026-12-21) has no Mozilla advisory: stability fixes only. **No Floorp runtime carries 162.0.2** (newest Floorp-Runtime build daily-1246, not locked by any Floorp release), so Hune stays on 162.0.1 and the 1.0.4 notes announce no security fix. #173 stays open until a Floorp release locks a 162.0.2 runtime.
+
+## Where it stands (2026-12-16 night, Firefox 162.0.1, #173)
+
+- **Security signal**: Firefox 162.0.1 (MFSA 2026-142, 2026-12-15) fixes one bug rated high, CVE-2026-151049, an invalid pointer in layout (generated content, lists, counters), reachable from any web page. Hune 1.0.1 runs Firefox 162.0: affected.
+- **Floorp**: no release carries it yet (latest tag v12.21.5). Its `main` pins Floorp-Runtime daily-1237 (Firefox 162.0.1) since 2026-12-16 (pull request 3326, "Prepare Floorp 12.21.6", merged, "no browser publication requested"). daily-1237 was built without PGO (Windows runner disconnects), so it may be slower than daily-1220, and it holds 68 Floorp-Runtime commits beyond the 162.0.1 sync (Floorp's native updater, which Hune turns off, Linux web apps, CI).
+- **Branch `upstream/firefox-162.0.1`, draft pull request**: Hune's runtime lock moved to daily-1237 ahead of the Floorp release, the documented path being to wait for it (`docs/upstream.md`, "Check", step 3). Only the lock, Floorp's lock test (both byte for byte Floorp's `main`), the 162.0.1 language packs (with `langpacks.ts` reading a dot release's packs) and the residue baseline (+1 file name, +40 text names, all in the updater Hune turns off) change; Floorp's tree stays v12.21.5. Local Windows package green; no CI run yet. Details: `JOURNAL.md`, 2026-12-16.
+- **Thomas decides**: ship 1.0.2 on this runtime now (after a full Windows QA run, the compare memory numbers against 1.0.1 since PGO is off, and his hand test), or wait for Floorp 12.21.6; the upstream watch then opens `upstream: Floorp v12.21.6` and this pull request is closed.
+- **Release notes of 1.0.2**, either way (the "Built on Firefox" line is written by `notes.ts` when the runtime changes):
+  - with this pull request merged: "Hune 1.0.2 moves Hune to Firefox 162.0.1, which fixes a high-rated security bug in page layout (CVE-2026-151049): https://www.mozilla.org/security/advisories/mfsa2026-142/"
+  - without it: "Firefox 162.0.1 not yet in the Floorp runtime: Hune 1.0.2 still runs on Firefox 162.0 and does not carry the fix of MFSA 2026-142 (CVE-2026-151049, rated high). It comes with the next update, once Floorp ships it."
+
 ## Linux base and Flatpak (2026-12-14, branch `dev/linux-flatpak` on Erwan's fork, part of #36)
 
 - **What is there**: `hune/linux.ts` makes `Hune-<version>-linux-x86_64.tar.xz` (executable bits, a `hune` link to `hune-bin`) and the Flatpak sources from `hune/linux/` (manifest `app.hunebrowser.Hune.yml` on the freedesktop 25.08 runtime and Firefox's BaseApp, desktop entry, AppStream data, command). Workflow `hune-gecko-linux.yml` (tarball with both smoke tests, then `flatpak-builder`). Everything, with what is proven: `docs/linux.md`.
@@ -183,7 +209,7 @@ the README with GIFs (postponed).
   zh, ja, ko, ar is a machine draft.
 - **Windows test pass never run.** `.github/workflows/hune-gecko-test.yml` is
   written and its parts run on Linux, but it has not run on Windows:
-  `gh workflow run hune-gecko-windows.yml --ref gecko -f test=true`. Expect a
+  `gh workflow run hune-gecko-test.yml --ref gecko`. Expect a
   first-run fix or two (paths, PowerShell quoting).
 - **Installer LZMA settings** (256 MB dictionary, files sorted by extension):
   installer 106.2 MB in CI run 47280807395 (green, silent install smoke passed);
@@ -407,7 +433,8 @@ Thomas: "not a stable v1". The interface is too busy and inconsistent, and
 Firefox's own pages are still visible. The core bugs he hit are fixed and merged
 into `gecko`: Ctrl+T and the new-tab button on a fresh profile, "Make default"
 opening Explorer, two tabs at first launch, the full-screen transition (now a
-1.5 s notice), videos pausing on space switch, floating player off by default.
+1.5 s notice; 2.5 s since #300, 2026-12-22), videos pausing on space switch,
+floating player off by default.
 Also merged today: the v1 verification (#49 worked around on the QA side), Q1 to
 Q5, the 4-shard visual CI (40 to 19 min), the visual finishing, and the redesign
 mock-ups with their plan.
@@ -505,7 +532,7 @@ Thomas's decisions, 2026-12-04 (laptop session):
 - Servo: remove the code; keep the story that Hune started on it. Done on
   2026-12-05.
 - Merge `gecko` into `main` once Thomas's evening test passes.
-- New tab photos (#6): look for CC0 photos that fit `.da/`, Thomas picks from a
+- New tab photos (#6): look for CC0 photos that fit `design/brand/`, Thomas picks from a
   contact sheet.
 - Release key: not yet. Domain hunebrowser.app: not bought yet; updates stay on
   the GitHub release (full zip).

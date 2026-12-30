@@ -101,6 +101,8 @@ const CREDITS: Record<string, string> = {
     "Hune（Flukx Studio）。Floorp と Mozilla Firefox をもとに作られていますが、両者とは提携しておらず、承認も受けていません。",
   "ko-KR":
     "Hune, Flukx Studio 제작. Floorp와 Mozilla Firefox를 기반으로 하지만 이들과 제휴하거나 보증을 받지 않았습니다.",
+  "hi-IN":
+    "Hune, Flukx Studio की ओर से। Floorp और Mozilla Firefox पर आधारित; उनसे न संबद्ध, न उनके द्वारा समर्थित।",
   "ar-SA":
     "Hune من Flukx Studio. مبني على Floorp وMozilla Firefox، دون أي انتماء إليهما أو تأييد منهما.",
 };

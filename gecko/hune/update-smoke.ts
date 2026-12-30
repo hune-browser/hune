@@ -14,9 +14,10 @@
 // release key): N-1 refuses anything else. The profile's rollout draw is
 // set to 1, so a release starting at any share from 1 % is taken. Steps: serve the tree on
 // 127.0.0.1, start N-1 headless with hune.update.baseUrl pointing at it,
-// wait until its updater says "ready" (manifest, signature, download or
-// staged files checked), press "restart to update" through Marionette, wait
-// for N-1 to quit and the install script to swap the folder, then check
+// wait until its updater says "ready" (it is told yes when it asks before
+// downloading; manifest, signature, download or staged files checked),
+// press "restart to update" through Marionette, wait for N-1 to quit and
+// the install script to swap the folder, then check
 // that the folder is N (HUNE-BUILD.txt), that no Hune.old or Hune.update is
 // left, and, when the restarted Hune answers on Marionette, that it reports
 // version N, says "update installed" (a console API line: read from
@@ -208,6 +209,29 @@ const DIAG = `return (async () => {
     consoleApi, appVersion: Services.appinfo.version };
 })();`;
 
+type State = { status: string; mode: string; version: string };
+
+/**
+ * The updater's state once it is ready or has failed. A release that asks
+ * first ("offered", #132) gets the user's yes, once, as its card's
+ * "Download and update" gives it.
+ */
+async function settled(m: MarionetteClient): Promise<State> {
+  let asked = false;
+  return await until(
+    async () => {
+      const s = await m.executeScript(`return ${UPDATE}.state;`) as State;
+      if (s.status === "offered" && !asked) {
+        asked = true;
+        await m.executeScript(`${UPDATE}.accept(); return true;`);
+      }
+      return s;
+    },
+    (s) => s.status === "ready" || s.status === "failed",
+    300,
+  );
+}
+
 const steps: Record<string, unknown> = {};
 let failure = "";
 const guard = await startGuard();
@@ -239,12 +263,7 @@ try {
   await m.setContext("chrome");
   steps.from = await m.executeScript(`return ${BUILD}.VERSION;`);
   // The check runs once the browser is idle after startup.
-  type State = { status: string; mode: string; version: string };
-  const state = await until(
-    () => m.executeScript(`return ${UPDATE}.state;`) as Promise<State>,
-    (s) => s.status === "ready" || s.status === "failed",
-    300,
-  );
+  const state = await settled(m);
   steps.state = { status: state.status, mode: state.mode, to: state.version };
   if (state.status !== "ready" || state.version !== version) {
     steps.console = await m.executeScript(UPDATE_LINES);
@@ -314,11 +333,7 @@ try {
       manifestFile = next;
       const want = JSON.parse(Deno.readTextFileSync(next)).version;
       await n.executeScript(`${UPDATE}.check(); return true;`);
-      const s = await until(
-        () => n.executeScript(`return ${UPDATE}.state;`) as Promise<State>,
-        (x) => x.status === "ready" || x.status === "failed",
-        300,
-      );
+      const s = await settled(n);
       steps.next = {
         want,
         status: s.status,
@@ -368,9 +383,16 @@ if (!oldExited) {
 }
 await Promise.race([exited, sleep(30_000)]);
 await sleep(5000);
-// The restarted Hune is not this script's child: stop any Hune left.
-await new Deno.Command("taskkill", {
-  args: ["/F", "/T", "/IM", "hune.exe"],
+// The restarted Hune is not this script's child: stop the ones of the scratch
+// folder, never another Hune of the PC (the user's own, another check's).
+await new Deno.Command("powershell", {
+  args: [
+    "-NoProfile",
+    "-Command",
+    `Get-Process hune -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith('${
+      path.join(install, path.SEPARATOR).replaceAll("'", "''")
+    }', 'OrdinalIgnoreCase') } | Stop-Process -Force`,
+  ],
   stdout: "null",
   stderr: "null",
 }).output();

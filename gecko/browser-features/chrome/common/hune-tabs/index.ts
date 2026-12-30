@@ -17,8 +17,10 @@
 //   Firefox's session brings it back, tabs and history, when Hune starts
 //   again. No pin and no kept copy: folders kept by RC5 ("Keep this
 //   folder", hune.tabs.kept) are opened once as plain folders (kept.ts).
-// - A tab in a folder stays too (RC10, D3): the user closing it puts it to
-//   sleep in its place; "Delete tab" in the tab menu closes it for good.
+// - A tab in a folder is kept on purpose (#217): its hover x puts it to sleep
+//   in its place; "Close Tab", Ctrl+W and "Delete tab" close it, and
+//   Ctrl+Shift+T brings it back into its folder (Firefox's session
+//   remembers the folder). The folder stays, with a new tab if it was the last.
 // - A folder shows only in the space its tabs are in (hune-folder-away).
 // - Folding a folder puts its tabs to sleep after a delay (pref
 //   hune.tabs.folderSleepDelay, seconds, 10 minutes by default; 0 at once);
@@ -36,11 +38,26 @@
 
 import { noraComponent, NoraComponentBase } from "#features-chrome/utils/base";
 import { onCleanup } from "solid-js";
-import { tr } from "../hune-theme/locale.ts";
+import { huneLang, tr } from "../hune-theme/locale.ts";
+import { localKeys } from "../hune-theme/key-names.ts";
 import { iconSvg } from "../hune-spaces/dialog.ts";
 import { tabsToSleep } from "./sleep.ts";
+import { hasDraft } from "../tab-auto-unload/drafts.ts";
+import { closeClickTooEarly, cssMs } from "./closeguard.ts";
+import { installShiftTab } from "./ctrltab.ts";
+import {
+  AWAKE_FOLDERS_PREF,
+  awakeEntry,
+  parseAwake,
+  withAwake,
+} from "./awake.ts";
+import {
+  NEVER_SLEEP_ATTR,
+  NEVER_SLEEP_EVENT,
+} from "../tab-auto-unload/types.ts";
 import { closedKept, parseKept } from "./kept.ts";
-import { closedByUser, folderAway } from "./folders.ts";
+import { closedByButton, folderAway } from "./folders.ts";
+import { onHunePage } from "../hune-theme/sleeping-titles.ts";
 import { folderDropTarget } from "./drop.ts";
 import {
   closeFolderEditor,
@@ -49,6 +66,8 @@ import {
   openFolderEditor,
 } from "./editor.ts";
 import {
+  awakeTabMenu,
+  copyLinkTabMenu,
   type FolderEntry,
   folderMenu,
   folderTabMenu,
@@ -58,6 +77,7 @@ import {
 } from "./menus.ts";
 import { savedPage, undoCloseToast } from "./undo.ts";
 import { darkIcons } from "./icons.ts";
+import { unreadCounts } from "./unread.ts";
 import {
   type FolderLook,
   folderLookOf,
@@ -98,13 +118,11 @@ type Folder = XULElement & {
   select(): void;
 };
 
-/** What Firefox's close calls carry that tells a user's close (D3). */
+/** What Firefox's close calls carry: the event that asked for the close. */
 type CloseOptions = {
   animate?: boolean;
   triggeringEvent?: Event;
   inMultiselection?: boolean;
-  skipGroupCheck?: boolean;
-  metricsContext?: { isUserTriggered?: boolean };
 };
 
 interface Browser {
@@ -117,7 +135,6 @@ interface Browser {
   getAllTabGroups(): Folder[];
   removeTabGroup(group: Folder): Promise<void>;
   removeTab(tab: StripTab, options?: CloseOptions): void;
-  removeTabs(tabs: StripTab[], options?: CloseOptions): void;
   ungroupTab(tab: StripTab): void;
   explicitUnloadTabs?(tabs: TabLike[]): void | Promise<void>;
   discardBrowser?(tab: TabLike): void;
@@ -140,6 +157,9 @@ interface BrowserWindow {
   TabContextMenu?: { contextTab: StripTab | null; contextTabs?: StripTab[] };
   closing?: boolean;
   SessionStore?: {
+    setCustomTabValue?(tab: object, key: string, value: string): void;
+    getCustomTabValue?(tab: object, key: string): string;
+    deleteCustomTabValue?(tab: object, key: string): void;
     getTabState(tab: object): string;
     setTabState(tab: object, state: string): void;
   };
@@ -148,7 +168,7 @@ interface BrowserWindow {
 /** Marks a group drawn as a Hune folder (folders.css). */
 const FOLDER_ATTR = "hune-folder";
 const AWAY_ATTR = "hune-folder-away";
-/** A folder's tab closed by the user that Firefox could not unload (D4). */
+/** A folder's tab put to sleep by its x that Firefox could not unload. */
 const CLOSED_ATTR = "hune-closed";
 
 @noraComponent(import.meta.hot)
@@ -159,6 +179,9 @@ export default class HuneTabs extends NoraComponentBase {
     if (!gb) return;
     const doc = document;
     const strip = gb.tabContainer;
+    onCleanup(
+      installShiftTab(win as unknown as Parameters<typeof installShiftTab>[0]),
+    );
 
     const readLooks = () =>
       parseFolderLooks(Services.prefs.getStringPref(FOLDERS_PREF, "{}"));
@@ -173,6 +196,51 @@ export default class HuneTabs extends NoraComponentBase {
         JSON.stringify(withoutLook(readLooks(), id)),
       );
     const folders = () => gb.getAllTabGroups();
+
+    // ---- "Never sleep" (#223): a tab's mark is an attribute, kept by the
+    // session as a custom tab value and put back when the tab is restored; a
+    // folder's is a pref (its id), drawn back on the folder as an attribute
+
+    let awakeIds = new Set(
+      parseAwake(Services.prefs.getStringPref(AWAKE_FOLDERS_PREF, "[]")),
+    );
+    const sendAwake = () => win.dispatchEvent(new Event(NEVER_SLEEP_EVENT));
+    const setFolderAwake = (group: Folder, on: boolean) => {
+      Services.prefs.setStringPref(
+        AWAKE_FOLDERS_PREF,
+        JSON.stringify(
+          withAwake(
+            parseAwake(Services.prefs.getStringPref(AWAKE_FOLDERS_PREF, "[]")),
+            group.id,
+            on,
+          ),
+        ),
+      );
+    };
+    const setTabsAwake = (tabs: StripTab[], on: boolean) => {
+      for (const tab of tabs) {
+        if (on) {
+          tab.setAttribute(NEVER_SLEEP_ATTR, "true");
+          win.SessionStore?.setCustomTabValue?.(tab, NEVER_SLEEP_ATTR, "true");
+        } else {
+          tab.removeAttribute(NEVER_SLEEP_ATTR);
+          win.SessionStore?.deleteCustomTabValue?.(tab, NEVER_SLEEP_ATTR);
+        }
+      }
+      sendAwake();
+    };
+    const restoreMark = (tab: StripTab) => {
+      if (tab.hasAttribute(NEVER_SLEEP_ATTR)) return;
+      if (
+        win.SessionStore?.getCustomTabValue?.(tab, NEVER_SLEEP_ATTR) === "true"
+      ) tab.setAttribute(NEVER_SLEEP_ATTR, "true");
+    };
+    for (const tab of gb.tabs) restoreMark(tab);
+    const onRestoring = (e: Event) => {
+      restoreMark(e.target as StripTab);
+      sendAwake();
+    };
+    strip.addEventListener("SSTabRestoring", onRestoring);
     const withIcon = () => Services.prefs.getBoolPref(FOLDER_ICON_PREF, true);
     const newTabUrl = () => win.BROWSER_NEW_TAB_URL ?? "about:newtab";
 
@@ -180,6 +248,8 @@ export default class HuneTabs extends NoraComponentBase {
 
     const draw = (group: Folder, look: FolderLook) => {
       group.setAttribute(FOLDER_ATTR, look.icon);
+      if (awakeIds.has(group.id)) group.setAttribute(NEVER_SLEEP_ATTR, "true");
+      else group.removeAttribute(NEVER_SLEEP_ATTR);
       group.style.setProperty("--hune-folder", look.color);
       const box = group.querySelector(".tab-group-label-container");
       if (!box) return;
@@ -211,6 +281,9 @@ export default class HuneTabs extends NoraComponentBase {
     };
     const drawAll = () => {
       const looks = readLooks();
+      awakeIds = new Set(
+        parseAwake(Services.prefs.getStringPref(AWAKE_FOLDERS_PREF, "[]")),
+      );
       for (const group of folders()) draw(group, folderLookOf(looks, group.id));
     };
 
@@ -257,6 +330,14 @@ export default class HuneTabs extends NoraComponentBase {
     drawAll();
     const prefObserver = { observe: drawAll };
     Services.prefs.addObserver(FOLDERS_PREF, prefObserver);
+    const awakeObserver = {
+      observe: () => {
+        drawAll();
+        sendAwake();
+      },
+    };
+    Services.prefs.addObserver(AWAKE_FOLDERS_PREF, awakeObserver);
+    sendAwake();
 
     // A folder Hune or Firefox makes, or one the session restores.
     const onCreate = (e: Event) => {
@@ -326,29 +407,23 @@ export default class HuneTabs extends NoraComponentBase {
     };
     strip.addEventListener("TabClose", onLastTabClose, true);
 
-    // ---- RC10 (D3, D4, Thomas): a tab put in a folder stays in it when the
-    // user closes it, new tab or not: its entry stays, asleep, and leaves
-    // only through "Delete tab" in its menu, by being moved out, or with its
-    // folder. Firefox's own close calls are wrapped: a close the user asked
-    // for puts the folder's tabs to sleep (Firefox picks the next tab first
-    // when one is in front) and closes the others; a close made in code
-    // (spaces, a deleted folder, a test) closes as before.
+    // ---- #217 (Thomas): the hover x of a tab in a folder puts it to sleep
+    // in its place (Firefox picks the next tab first when it is in front);
+    // every other close (menu, Ctrl+W, middle click, code) closes it, and
+    // the session restores it into its folder.
 
     const staysInFolder = (tab: StripTab) =>
       !!tab.group && !tab.pinned && !win.closing && !deleting.has(tab.group.id);
-    // A page Firefox cannot unload (the new tab page and Hune's own pages
-    // live in the main process: D4) is drawn asleep all the same, until it
-    // is opened again.
-    const closeAsleep = (tabs: StripTab[]) => {
-      const awake = tabs.filter((t) => !t.hasAttribute("pending"));
-      if (!awake.length) return;
-      void Promise.resolve(gb.explicitUnloadTabs?.(awake)).catch((err) => {
+    // A page Firefox cannot unload (it lives in the main process) is drawn
+    // asleep all the same, until opened. Not Hune's own pages, the new tab
+    // page among them: they never sleep nor look so, and their x closes them.
+    const closeAsleep = (tab: StripTab) => {
+      if (tab.hasAttribute("pending")) return;
+      void Promise.resolve(gb.explicitUnloadTabs?.([tab])).catch((err) => {
         console.error("[HuneTabs] close in a folder", err);
       }).then(() => {
-        for (const t of awake) {
-          if (t.isConnected && !t.selected && !t.hasAttribute("pending")) {
-            t.setAttribute(CLOSED_ATTR, "true");
-          }
+        if (tab.isConnected && !tab.selected && !tab.hasAttribute("pending")) {
+          tab.setAttribute(CLOSED_ATTR, "true");
         }
       });
     };
@@ -356,29 +431,16 @@ export default class HuneTabs extends NoraComponentBase {
       (e.target as Element).removeAttribute(CLOSED_ATTR);
     strip.addEventListener("TabSelect", onSelectClosed);
     const firefoxRemoveTab = gb.removeTab;
-    const firefoxRemoveTabs = gb.removeTabs;
     const removeTab: Browser["removeTab"] = function (this: Browser, tab, o) {
-      if (closedByUser(o) && !o?.inMultiselection && staysInFolder(tab)) {
-        return closeAsleep([tab]);
+      if (
+        closedByButton(o) && !o?.inMultiselection && staysInFolder(tab) &&
+        !onHunePage(tab as Parameters<typeof onHunePage>[0])
+      ) {
+        return closeAsleep(tab);
       }
       return firefoxRemoveTab.call(this, tab, o);
     };
-    // skipGroupCheck: Firefox deleting a whole folder, which goes on.
-    const removeTabs: Browser["removeTabs"] = function (
-      this: Browser,
-      tabs,
-      o,
-    ) {
-      if (!closedByUser(o) || o?.skipGroupCheck) {
-        return firefoxRemoveTabs.call(this, tabs, o);
-      }
-      const kept = tabs.filter(staysInFolder);
-      closeAsleep(kept);
-      const rest = tabs.filter((t) => !kept.includes(t));
-      if (rest.length) firefoxRemoveTabs.call(this, rest, o);
-    };
     gb.removeTab = removeTab;
-    gb.removeTabs = removeTabs;
 
     // ---- folding puts the folder's tabs to sleep, after a delay
 
@@ -403,8 +465,21 @@ export default class HuneTabs extends NoraComponentBase {
     };
 
     const sleepTimers = new Map<Folder, number>();
-    const sleepTabs = (group: Folder) => {
-      const tabs = tabsToSleep(group.tabs ?? []);
+    const sleepTabs = async (group: Folder) => {
+      // No one asked for this sleep: a message being written stays (#461).
+      const drafts = new Set<StripTab>();
+      await Promise.all(
+        tabsToSleep(group.tabs ?? []).map(async (tab) => {
+          if (
+            await hasDraft(tab.linkedBrowser as Parameters<typeof hasDraft>[0])
+          ) {
+            drafts.add(tab);
+          }
+        }),
+      );
+      // Unfolded while its pages answered: its tabs are in use again.
+      if (!group.collapsed) return;
+      const tabs = tabsToSleep(group.tabs ?? []).filter((t) => !drafts.has(t));
       const probe =
         ((doc.defaultView as unknown as { __huneFolderSleep?: unknown[] })
           .__huneFolderSleep ??= []);
@@ -424,13 +499,13 @@ export default class HuneTabs extends NoraComponentBase {
         Services.prefs.getIntPref(FOLDER_SLEEP_DELAY_PREF, 600),
       );
       clearTimeout(sleepTimers.get(group));
-      if (!seconds) return sleepTabs(group);
+      if (!seconds) return void sleepTabs(group);
       sleepTimers.set(
         group,
         setTimeout(() => {
           sleepTimers.delete(group);
           // Opened again, or gone, while it waited: nothing to do.
-          if (group.isConnected && group.collapsed) sleepTabs(group);
+          if (group.isConnected && group.collapsed) void sleepTabs(group);
         }, seconds * 1000),
       );
     };
@@ -455,6 +530,57 @@ export default class HuneTabs extends NoraComponentBase {
       group.collapsed = !group.collapsed;
     };
     strip.addEventListener("click", onRowClick);
+
+    // Icons only: every tab has a close chip in the corner of its tile. A
+    // click within --hune-close-delay of the pointer reaching the chip was
+    // aimed at the tab: it selects it (#138); on the tab in front that is a
+    // no-op (#250).
+    const chipEnteredAt = new WeakMap<Element, number>();
+    const onChipEnter = (e: Event) => {
+      const chip = (e.target as Element).closest?.(".tab-close-button");
+      const from = (e as MouseEvent).relatedTarget as Node | null;
+      if (chip && !(from && chip.contains(from))) {
+        chipEnteredAt.set(chip, performance.now());
+      }
+    };
+    const onChipClick = (e: Event) => {
+      const chip = (e.target as Element).closest?.(".tab-close-button");
+      // Only the icons-only column has the chip (not the full list, nor a
+      // horizontal strip if the layout switches).
+      if (
+        !chip || strip.hasAttribute("expanded") ||
+        strip.getAttribute("orient") !== "vertical"
+      ) return;
+      const tab = chip.closest("tab");
+      if (!tab) return;
+      const guard = cssMs(
+        getComputedStyle(doc.documentElement).getPropertyValue(
+          "--hune-close-delay",
+        ),
+      );
+      if (
+        !closeClickTooEarly(chipEnteredAt.get(chip), performance.now(), guard)
+      ) {
+        return;
+      }
+      e.preventDefault();
+      e.stopPropagation();
+      gb.selectedTab = tab;
+    };
+    strip.addEventListener("mouseover", onChipEnter, true);
+    strip.addEventListener("click", onChipClick, true);
+
+    // The tab's tooltip does not open over its close button: it would cover
+    // the x it sits on and repeat the title of the row (#231).
+    const tabTip = doc.getElementById("tabbrowser-tab-tooltip");
+    const onTabTip = (e: Event) => {
+      const node = (e.target as { triggerNode?: Element | null }).triggerNode;
+      if (node?.closest?.(".tab-close-button")) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+      }
+    };
+    tabTip?.addEventListener("popupshowing", onTabTip, true);
 
     // An open folder takes a tab dropped anywhere on its plate (RC14, U5).
     const stopFolderDrop = folderDropTarget(strip);
@@ -567,6 +693,7 @@ export default class HuneTabs extends NoraComponentBase {
       const name = group.label;
       const look = folderLookOf(readLooks(), group.id);
       const collapsed = group.collapsed;
+      const awake = awakeIds.has(group.id);
       const states = group.tabs.map((t) => {
         try {
           return win.SessionStore?.getTabState(t) ?? null;
@@ -624,6 +751,7 @@ export default class HuneTabs extends NoraComponentBase {
         });
         if (!back) return;
         saveLook(back.id, look);
+        if (awake) setFolderAwake(back, true);
         draw(back, look);
         back.collapsed = collapsed;
       };
@@ -635,6 +763,8 @@ export default class HuneTabs extends NoraComponentBase {
     const menu = folderMenu(doc, () => {
       const group = menuGroup!;
       return {
+        neverSleep: () => awakeIds.has(group.id),
+        setNeverSleep: (on) => setFolderAwake(group, on),
         edit: () => void edit(group),
         newTab: () => {
           const tab = newTab();
@@ -645,13 +775,17 @@ export default class HuneTabs extends NoraComponentBase {
         ungroup: () => {
           group.ungroupTabs();
           forgetLook(group.id);
+          setFolderAwake(group, false);
         },
         remove: () => {
           const id = group.id;
           deleting.add(id);
           const done = undo.folderClosed(group.label, folderRestorer(group));
           void gb.removeTabGroup(group).then(() => {
-            if (!group.isConnected) forgetLook(id);
+            if (!group.isConnected) {
+              forgetLook(id);
+              setFolderAwake(group, false);
+            }
           }).finally(() => {
             deleting.delete(id);
             done();
@@ -709,8 +843,7 @@ export default class HuneTabs extends NoraComponentBase {
       takeOut: () => {
         for (const tab of contextTabs()) if (tab.group) gb.ungroupTab(tab);
       },
-      // D3: closed for good, as a close made in code is (its folder, left
-      // empty, keeps a new tab: the rule above).
+      // Its folder, left empty, keeps a new tab: the rule above.
       remove: () => {
         for (const tab of contextTabs()) {
           if (tab.group) firefoxRemoveTab.call(gb, tab, { animate: true });
@@ -721,7 +854,11 @@ export default class HuneTabs extends NoraComponentBase {
     // ---- the tab menu's "Put to sleep" (B5)
 
     const removeSleepItem = sleepTabMenu(doc, {
-      tabs: contextTabs,
+      // Hune's own pages cannot sleep: not offered on them.
+      tabs: () =>
+        contextTabs().filter((t) =>
+          !onHunePage(t as Parameters<typeof onHunePage>[0])
+        ),
       sleep: (tabs) => {
         // The tab in front cannot sleep: another one comes forward first,
         // and the unload waits for the switch to end (the runtime does not
@@ -746,6 +883,35 @@ export default class HuneTabs extends NoraComponentBase {
       },
     });
 
+    const removeAwakeItem = awakeTabMenu(doc, {
+      state: () =>
+        awakeEntry(
+          contextTabs().map((t) => ({
+            pinned: t.pinned,
+            marked: t.hasAttribute(NEVER_SLEEP_ATTR),
+          })),
+        ),
+      set: (on) => setTabsAwake(contextTabs().filter((t) => !t.pinned), on),
+    });
+
+    const removeCopyItem = copyLinkTabMenu(doc, {
+      urls: () =>
+        contextTabs().map((t) => {
+          const uri = (t as { linkedBrowser?: { currentURI?: nsIURI } })
+            .linkedBrowser?.currentURI;
+          // Without a user name and password written in the address, as the
+          // address bar's own copy button does (hune-copy/index.ts).
+          const shown = uri
+            ? Services.io.createExposableURI(uri).displaySpec
+            : "";
+          return shown;
+        }),
+      copy: (text) =>
+        Cc["@mozilla.org/widget/clipboardhelper;1"].getService(
+          Ci.nsIClipboardHelper,
+        ).copyString(text),
+    });
+
     // ---- the panel's right-click menu: New tab and New folder first (B2)
 
     const removePanelEntries = panelMenuEntries(doc, {
@@ -759,6 +925,13 @@ export default class HuneTabs extends NoraComponentBase {
 
     // Dark favicons get a light plate at night (folders.css).
     const stopDarkIcons = darkIcons(doc, strip);
+
+    // Icons only: a title's "(3)" becomes a badge on the favicon (UX 08-3).
+    const stopUnread = unreadCounts(doc, strip);
+
+    // "New tab" says its shortcut on hover, in the window's language (UX 03-6).
+    const newTabRow = doc.getElementById("vertical-tabs-newtab-button");
+    newTabRow?.setAttribute("hune-keys", localKeys("Ctrl+T", huneLang()));
 
     // "New tab" hidden by its setting (CSS reads this).
     const root = doc.documentElement;
@@ -777,8 +950,14 @@ export default class HuneTabs extends NoraComponentBase {
       doc.getElementById(EDITOR_ID)?.remove();
       removePanelEntries();
       removeSleepItem();
+      removeAwakeItem();
+      removeCopyItem();
+      strip.removeEventListener("SSTabRestoring", onRestoring);
+      Services.prefs.removeObserver(AWAKE_FOLDERS_PREF, awakeObserver);
       undo.stop();
       stopDarkIcons();
+      stopUnread();
+      newTabRow?.removeAttribute("hune-keys");
       removeTabMenu();
       menu.remove();
       shapeObserver.disconnect();
@@ -786,13 +965,15 @@ export default class HuneTabs extends NoraComponentBase {
       strip.removeEventListener("TabSelect", onSelectClosed);
       for (const t of gb.tabs) t.removeAttribute(CLOSED_ATTR);
       if (gb.removeTab === removeTab) gb.removeTab = firefoxRemoveTab;
-      if (gb.removeTabs === removeTabs) gb.removeTabs = firefoxRemoveTabs;
       strip.removeEventListener("contextmenu", onLabelMenu, true);
       doc.removeEventListener("popupshowing", onFirefoxPanel, true);
       strip.removeEventListener("TabGroupCreateByUser", onCreateByUser);
       strip.removeEventListener("TabGroupCollapse", onCollapse);
       strip.removeEventListener("TabGroupExpand", onExpand);
       strip.removeEventListener("click", onRowClick);
+      strip.removeEventListener("mouseover", onChipEnter, true);
+      strip.removeEventListener("click", onChipClick, true);
+      tabTip?.removeEventListener("popupshowing", onTabTip, true);
       stopFolderDrop();
       for (const t of sleepTimers.values()) clearTimeout(t);
       Services.prefs.removeObserver(SHOW_TAB_PREF, buttonsObserver);
