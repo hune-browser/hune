@@ -5,6 +5,136 @@ What changed in each Hune release, newest first. Written by
 the merged pull requests, then reworded by hand where it helps people. The
 GitHub release and the site's release notes are made from the same text.
 
+## 1.0.6 (2026-12-30)
+
+Hune 1.0.6 removes the ads in YouTube videos with its own blocker, mends cookie banners, keeps more sign-ins and drafts when tabs sleep, and opens sooner.
+
+### Fixed
+
+- Hidden cookie banners no longer freeze the page or make the site's header scroll away. (#477)
+- Turning the shield off for a site now shows its cookie banner. (#451)
+- Some sites no longer sign you out when their tab sleeps: up to 256 KB of their tab data is saved on your device. (#174)
+- A tab where you are writing a message in a chat or comment box no longer goes to sleep on its own. (#461)
+- Closing Hune just after it starts no longer leaves the next launch without ad blocking. (#426)
+- On a busy computer, a starting window no longer shows extra buttons for a moment. (#372)
+- Import from Vivaldi now reads tab groups, and no longer opens its side panels as tabs. (#171)
+- Menu lines that showed in English are now translated into Hindi. (#441)
+- In right-to-left languages with icons only, the tab column no longer stays shifted by a few pixels. (#468)
+- Adding a new container, from the bookmark menu for one, works again. (#426)
+- Addresses in the suggestion list are easier to read in day colors. (#426)
+- Bookmarks, History and Memory pages no longer scroll sideways in a small window. (#426)
+- In split view, minimizing the window while tabs load no longer changes the selected tab. (#456)
+- Closed windows keep a little less memory behind. (#426)
+- Closing a window with a single tab now closes that tab, instead of moving it to the other window. (#483)
+
+### Added
+
+- Hune's blocker now removes the ads in YouTube videos, though a video can take a few seconds to start. (#407)
+- If Hune or your web pages are in French, the blocker adds AdGuard's French list, downloaded from filters.adtidy.org. (#478)
+- Cookie banners from more consent tools are now hidden. (#477)
+- Import from Vivaldi now brings workspaces in as spaces, and named tab stacks as folders. (#171)
+- The Memory page now splits Hune's share into parts, and can measure what each extension takes. (#375)
+
+### Changed
+
+- Later launches and new windows open sooner; the first launch, also after an update, is a little slower. (#357)
+- The blocker now lets Google Tag Manager load, as many sites get their cookie banner from it, so Google sees that request. (#451)
+
+### Removed
+
+- Web pages are no longer offered a plugin store that did not work. (#473)
+- Ctrl+Shift+N is gone from the list of shortcuts; private windows open with Ctrl+Shift+P. (#426)
+
+<details>
+<summary>Developer changelog</summary>
+
+### Feat
+
+- Blocker: the filter list of French sites, for who reads French (#478) (#480)
+- The ads of YouTube's videos, with Hune's own blocker (#407) (#472)
+- Memory: split Hune's share and show what each extension takes (#394)
+
+### Fix
+
+- Spaces: a window closed with a single tab keeps it (#483) (#486)
+- Qa: the real cursor reaches Hune's window, and a late click is not a lost one (#487)
+- The last small 1.0.6 faults (#467, #468, #469, #466, #372) (#481)
+- Ui: the small faults of the deep sweep (#426) (#465)
+- Sticky headers under hidden cookie banners, and more consent tools hidden (#477) (#479)
+- I18n: the tab menu messages Mozilla's Arabic pack lacks, in Arabic (#475)
+- Floorp's broken plugin store is not offered to pages any more (#473)
+- A sign-in kept in sessionStorage comes back with a tab that slept (#174) (#460)
+- Floorp OS modules find an element's window again on Firefox 162 (#458)
+- A split view tab cycle stopped by a hidden window gives the selected tab back (#456)
+- A message being written keeps its tab awake (#461) (#463)
+- I18n: the menu lines Mozilla's Hindi pack lacks, in Hindi (#441) (#453)
+- A start held up by a busy computer no longer flashes Firefox's bars (#372) (#464)
+- Memory: closed windows no longer keep a list each; random use measured against Firefox (#426) (#471)
+- Blocker: Hune closed while it reads its rules keeps them (#454)
+- Cookie banners come back, and no page stays locked under a hidden one (#451) (#452)
+
+### Import
+
+- Vivaldi's workspaces come in as spaces, its stacks as folders (#171) (#457)
+
+### Keys
+
+- One helper for the accelerator, Ctrl or Cmd on macOS (#212) (#459)
+
+### Perf
+
+- A window's features load from Gecko's startup cache (#357) (#358)
+
+### Translations
+
+- Ar: translate the new-tab page (#12) (#485)
+- Ru: native review of Hune's Russian pages (#20) (#476)
+
+### Behind the scenes
+
+- ci: No false error on a green Windows pass, no mode warning at packaging (#462)
+- ci: The release rehearsal signs with the tag message a release would write (#448) (#455)
+- docs: The 1.0.6 release notes, in 12 languages (#488)
+- docs: The origin of the desert pictures (#62) (#474)
+- docs: README and project status for 1.0.5 (#450)
+- test: The update tests wait for Windows to let go of their folder (#470)
+
+### Pull requests
+
+- perf: a window's features load from Gecko's startup cache (#357) (#358)
+- feat(memory): split Hune's share and show what each extension takes (#394)
+- release: 1.0.5 (#447)
+- docs: README and project status for 1.0.5 (#450)
+- fix: cookie banners come back, and no page stays locked under a hidden one (#451) (#452)
+- fix(i18n): the menu lines Mozilla's Hindi pack lacks, in Hindi (#441) (#453)
+- fix(blocker): Hune closed while it reads its rules keeps them (#454)
+- ci: the release rehearsal signs with the tag message a release would write (#455)
+- fix: a split view tab cycle stopped by a hidden window gives the selected tab back (#456)
+- import: Vivaldi's workspaces come in as spaces, its stacks as folders (#171) (#457)
+- fix: Floorp OS modules find an element's window again on Firefox 162 (#458)
+- keys: one helper for the accelerator, Ctrl or Cmd on macOS (#212) (#459)
+- fix: a sign-in kept in sessionStorage comes back with a tab that slept (#174) (#460)
+- ci: no false error on a green Windows pass, no mode warning at packaging (#462)
+- fix: a message being written keeps its tab awake (#461) (#463)
+- fix: a start held up by a busy computer no longer flashes Firefox's bars (#372) (#464)
+- fix(ui): the small faults of the deep sweep (#426) (#465)
+- test: the update tests wait for Windows to let go of their folder (#470)
+- fix(memory): closed windows no longer keep a list each; random use measured against Firefox (#426) (#471)
+- feat: the ads of YouTube's videos, with Hune's own blocker (#407) (#472)
+- fix: Floorp's broken plugin store is not offered to pages any more (#473)
+- docs: the origin of the desert pictures (#62) (#474)
+- fix(i18n): the tab menu messages Mozilla's Arabic pack lacks, in Arabic (#475)
+- i18n(ru): native review of Hune's Russian pages (#20) (#476)
+- fix: sticky headers under hidden cookie banners, and more consent tools hidden (#477) (#479)
+- feat(blocker): the filter list of French sites, for who reads French (#478) (#480)
+- fix: the last small 1.0.6 faults (#467, #468, #469, #466, #372) (#481)
+- i18n(ar): translate the new-tab page (#12) (#485)
+- fix(spaces): a window closed with a single tab keeps it (#483) (#486)
+- fix(qa): the real cursor reaches Hune's window, and a late click is not a lost one (#487)
+- docs: the 1.0.6 release notes, in 12 languages (#488)
+
+</details>
+
 ## 1.0.5 (2026-12-25)
 
 Hune 1.0.5 blocks ads and trackers by itself, offers to translate pages in another language, keeps more sign-ins after an import, and fixes many small faults.

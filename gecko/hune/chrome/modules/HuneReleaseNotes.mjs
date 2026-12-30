@@ -6,1790 +6,1550 @@
 // no signed notes were saved by the updater.
 
 export const RELEASE_NOTES = {
-  "version": "1.0.5",
-  "date": "2026-12-25",
+  "version": "1.0.6",
+  "date": "2026-12-30",
   "notes": {
     "en": [
-      "Hune blocks ads and trackers by itself, on by default",
-      "The translation panel now opens at the top right, with switches to always or never translate",
-      "Sign-ins brought over by an import, from Firefox, Zen, a close relative or a Chromium-based browser, are no longer lost later to tracking…",
-      "Pages in another language now offer a translation, with a button beside the domain in site tools"
+      "Hune's blocker now removes the ads in YouTube videos, though a video can take a few seconds to start",
+      "Later launches and new windows open sooner; the first launch, also after an update, is a little slower",
+      "Hidden cookie banners no longer freeze the page or make the site's header scroll away",
+      "Web pages are no longer offered a plugin store that did not work"
     ],
     "fr": [
-      "Hune bloque lui-même les pubs et les traqueurs, par défaut",
-      "Le panneau de traduction s’ouvre maintenant en haut à droite, avec des interrupteurs pour toujours ou ne jamais traduire",
-      "Les connexions reprises par un import, depuis Firefox, Zen, un proche parent ou un navigateur basé sur Chromium, ne sont plus perdues plus…",
-      "Les pages dans une autre langue proposent maintenant une traduction, avec un bouton à côté du domaine dans les outils du site"
+      "Le bloqueur de Hune retire maintenant les pubs des vidéos YouTube, mais la vidéo peut mettre quelques secondes à démarrer",
+      "Les lancements suivants et les nouvelles fenêtres s’ouvrent plus vite ; le premier, même après une mise à jour, est un peu plus lent",
+      "Les bannières de cookies cachées ne figent plus la page et ne font plus disparaître l’en-tête du site au défilement",
+      "Les pages web ne se voient plus proposer une boutique de plugins qui ne fonctionnait pas"
     ],
     "de": [
-      "Hune blockiert Werbung und Tracker jetzt selbst, standardmäßig",
-      "Das Übersetzungsfeld öffnet sich jetzt oben rechts, mit Schaltern für immer oder nie übersetzen",
-      "Per Import übernommene Anmeldungen, aus Firefox, Zen, verwandten oder Chromium-basierten Browsern, gehen nicht mehr später durch den…",
-      "Seiten in einer anderen Sprache bieten jetzt eine Übersetzung an, mit einem Knopf neben der Domain in den Website-Werkzeugen"
+      "Hunes Blocker entfernt jetzt die Werbung in YouTube-Videos, der Videostart kann aber einige Sekunden dauern",
+      "Spätere Starts und neue Fenster öffnen schneller; der erste Start, auch nach einem Update, ist etwas langsamer",
+      "Ausgeblendete Cookie-Banner blockieren die Seite nicht mehr und lassen die Kopfzeile nicht mehr wegscrollen",
+      "Webseiten wird kein Plugin-Store mehr angeboten, der nicht funktionierte"
     ],
     "es": [
-      "Hune bloquea por sí mismo los anuncios y rastreadores, de forma predeterminada",
-      "El panel de traducción se abre ahora arriba a la derecha, con interruptores para traducir siempre o nunca",
-      "Las sesiones que trae una importación, desde Firefox, Zen, navegadores afines o basados en Chromium, ya no se pierden más tarde por la…",
-      "Las páginas en otro idioma ofrecen ahora traducirse, con un botón junto al dominio en las herramientas del sitio"
+      "El bloqueador de Hune quita ahora los anuncios de los vídeos de YouTube, aunque el vídeo puede tardar unos segundos en empezar",
+      "Los arranques siguientes y las ventanas nuevas abren antes; el primero, también tras actualizar, es algo más lento",
+      "Los avisos de cookies ocultos ya no bloquean la página ni hacen que la cabecera del sitio se vaya al desplazarse",
+      "Las páginas web ya no reciben una tienda de complementos que no funcionaba"
     ],
     "it": [
-      "Hune blocca da solo pubblicità e traccianti, in modo predefinito",
-      "Il pannello di traduzione ora si apre in alto a destra, con interruttori per tradurre sempre o mai",
-      "Gli accessi portati da un’importazione, da Firefox, Zen, browser affini o basati su Chromium, non si perdono più in seguito per la…",
-      "Le pagine in un’altra lingua ora propongono la traduzione, con un pulsante accanto al dominio negli strumenti del sito"
+      "Il blocco di Hune ora toglie gli annunci dai video di YouTube, ma il video può metterci qualche secondo a partire",
+      "Gli avvii successivi e le nuove finestre si aprono prima; il primo, anche dopo un aggiornamento, è un po’ più lento",
+      "I banner dei cookie nascosti non bloccano più la pagina e non fanno più scorrere via l’intestazione del sito",
+      "Alle pagine web non viene più offerto un negozio di plugin che non funzionava"
     ],
     "pt": [
-      "O Hune bloqueia sozinho anúncios e rastreadores, por padrão",
-      "O painel de tradução agora abre no canto superior direito, com chaves para traduzir sempre ou nunca",
-      "Os logins trazidos por uma importação, do Firefox, do Zen, de navegadores parecidos ou baseados em Chromium, não se perdem mais depois por…",
-      "Páginas em outro idioma agora oferecem tradução, com um botão ao lado do domínio nas ferramentas do site"
+      "O bloqueador do Hune agora remove os anúncios dos vídeos do YouTube, mas o vídeo pode levar alguns segundos para começar",
+      "Aberturas seguintes e novas janelas ficam mais rápidas; a primeira, também após atualizar, é um pouco mais lenta",
+      "Avisos de cookies ocultos não travam mais a página nem fazem o cabeçalho do site sumir na rolagem",
+      "As páginas web não recebem mais uma loja de plugins que não funcionava"
     ],
     "ru": [
-      "Hune сам блокирует рекламу и трекеры, это включено по умолчанию",
-      "Панель перевода теперь открывается справа вверху, с переключателями «всегда переводить» и «никогда»",
-      "Входы, перенесённые при импорте из Firefox, Zen, родственных им или основанных на Chromium браузеров, больше не теряются позже из-за…",
-      "Страницы на другом языке теперь предлагают перевод; кнопка есть рядом с доменом в инструментах сайта"
+      "Блокировщик Hune теперь убирает рекламу из видео YouTube, но запуск видео может занять несколько секунд",
+      "Повторные запуски и новые окна открываются быстрее; первый запуск, в том числе после обновления, чуть медленнее",
+      "Скрытые баннеры cookie больше не блокируют страницу, а шапка сайта не уезжает при прокрутке",
+      "Веб-страницам больше не предлагается неработающий магазин плагинов"
     ],
     "ja": [
-      "Hune 自体が広告とトラッカーをブロックします（既定でオン）。YouTube 動画の広告は表示されることがあります。uBlock Origin がある場合はそちらが働きます。設定で、またはサイトごとに盾のアイコンからオフにできます。",
-      "翻訳パネルは右上に開き、「常に翻訳」「翻訳しない」を切り替えられます。",
-      "Firefox、Zen、同系統や Chromium ベースのブラウザーからのインポートで引き継いだログインは、以前のブラウザーでクリックしたサービスについて、後でトラッキング防止により失われなくなりました。Chrome は Cookie をロックするため、その Cookie…",
-      "別の言語のページでは翻訳を提案します。サイトツールのドメイン横にもボタンがあります。翻訳は端末内で行います。"
-    ],
-    "ko": [
-      "Hune이 광고와 추적기를 직접 차단하며, 기본으로 켜져 있습니다",
-      "번역 패널이 이제 오른쪽 위에 열리며, 항상 번역 또는 번역 안 함 스위치가 있습니다",
-      "Firefox, Zen, 같은 계열 또는 Chromium 기반 브라우저에서 가져온 로그인은, 이전 브라우저에서 클릭했던 서비스라면 나중에 추적 방지 때문에 사라지지 않습니다",
-      "다른 언어의 페이지는 이제 번역을 제안하며, 사이트 도구의 도메인 옆에도 버튼이 있습니다"
+      "Hune のブロッカーが YouTube 動画の広告を取り除くようになりましたが、再生開始まで数秒かかることがあります。",
+      "2 回目以降の起動と新しいウィンドウが速くなりましたが、初回と更新直後の起動は少し遅くなります。",
+      "Cookie バナーを隠しても、ページが固まったり、サイトのヘッダーがスクロールで消えたりしなくなりました。",
+      "動作していなかったプラグインストアは、ウェブページに提供されなくなりました。"
     ],
     "zh": [
-      "Hune 现在自带广告和跟踪器拦截，默认开启。YouTube 视频中的广告仍可能出现。如果您装有 uBlock Origin，则由它接管。可在设置中关闭，或通过盾牌对单个网站关闭。",
-      "翻译面板现在在右上角打开，带有“总是翻译”和“从不翻译”开关。",
-      "通过导入带来的登录状态（来自 Firefox、Zen、同类或基于 Chromium 的浏览器），对于你在旧浏览器中点击过的服务，不会再在之后因跟踪保护而丢失。Chrome 会锁定其 Cookie，因此这些不会被导入。",
-      "其他语言的页面现在会提示翻译，网站工具中域名旁也有按钮。翻译在你的设备上完成。"
+      "Hune 的拦截器现在可去除 YouTube 视频广告，不过视频可能需要几秒钟才能开始播放。",
+      "之后的启动和新窗口打开更快；首次启动（更新后也一样）会稍慢一些。",
+      "隐藏 Cookie 横幅后，页面不再卡住，网站的顶部栏也不再随滚动消失。",
+      "不再向网页提供无法使用的插件商店。"
     ],
-    "ar": [
-      "يحظر Hune الإعلانات وأدوات التتبع بنفسه افتراضيًا",
-      "تُفتح لوحة الترجمة الآن أعلى اليمين، مع مفتاحين للترجمة دائمًا أو عدم الترجمة أبدًا",
-      "تسجيلات الدخول التي ينقلها الاستيراد من Firefox أو Zen أو متصفح مشابه أو مبني على Chromium لم تعد تضيع لاحقًا بسبب الحماية من التعقب، في…",
-      "الصفحات بلغة أخرى تعرض الآن ترجمتها، مع زر بجوار النطاق في أدوات الموقع"
+    "ko": [
+      "Hune 차단기가 이제 YouTube 동영상 광고를 제거하지만, 재생 시작까지 몇 초 걸릴 수 있습니다",
+      "이후 실행과 새 창은 더 빨리 열리고, 처음 실행(업데이트 직후 포함)은 조금 느려집니다",
+      "쿠키 배너를 숨겨도 더 이상 페이지가 멈추거나 사이트 상단 바가 스크롤에 밀려 사라지지 않습니다",
+      "작동하지 않던 플러그인 스토어는 더 이상 웹 페이지에 제공되지 않습니다"
     ],
     "hi": [
-      "Hune अब खुद विज्ञापन और ट्रैकर रोकता है, डिफ़ॉल्ट रूप से। YouTube वीडियो के विज्ञापन अब भी दिख सकते हैं। अगर आपके पास uBlock Origin है, तो…",
-      "अनुवाद पैनल अब ऊपर दाईं ओर खुलता है, हमेशा अनुवाद करने या कभी न करने के स्विच के साथ।",
-      "Firefox, Zen, उनसे मिलते-जुलते या Chromium पर बने ब्राउज़र से इंपोर्ट में आए साइन-इन, पुराने ब्राउज़र में क्लिक की गई सेवाओं के लिए, अब…",
-      "दूसरी भाषा के पेज अब अनुवाद का सुझाव देते हैं; साइट टूल में डोमेन के पास बटन भी है। अनुवाद आपके डिवाइस पर ही रहता है।"
+      "Hune का ब्लॉकर अब YouTube वीडियो के विज्ञापन हटाता है, पर वीडियो शुरू होने में कुछ सेकंड लग सकते हैं।",
+      "बाद के लॉन्च और नई विंडो जल्दी खुलती हैं; पहला लॉन्च, अपडेट के बाद भी, थोड़ा धीमा है।",
+      "छिपाए गए कुकी बैनर अब पेज को नहीं रोकते और साइट का हेडर स्क्रॉल में गायब नहीं होता।",
+      "वेब पेजों को अब वह प्लगइन स्टोर नहीं दिया जाता जो काम नहीं करता था।"
+    ],
+    "ar": [
+      "أصبح حاجب Hune يزيل إعلانات فيديوهات YouTube، لكن قد يستغرق بدء الفيديو بضع ثوانٍ",
+      "أصبحت مرات التشغيل التالية والنوافذ الجديدة أسرع، أما التشغيل الأول، وبعد التحديث أيضًا، فأبطأ قليلًا",
+      "لم تعد لافتات ملفات تعريف الارتباط المخفية تجمّد الصفحة أو تجعل رأس الموقع يختفي عند التمرير",
+      "لم يعد يُعرض على صفحات الويب متجر إضافات لم يكن يعمل"
     ]
   },
   "changes": {
     "links": {
-      "release": "https://github.com/hune-browser/hune/releases/tag/v1.0.5",
-      "compare": "https://github.com/hune-browser/hune/compare/v1.0.4...v1.0.5"
+      "release": "https://github.com/hune-browser/hune/releases/tag/v1.0.6",
+      "compare": "https://github.com/hune-browser/hune/compare/v1.0.5...v1.0.6"
     },
     "lines": {
       "en": [
         {
-          "type": "added",
-          "text": "Hune blocks ads and trackers by itself, on by default. Ads in YouTube videos can still show. uBlock Origin, if you have it, takes over. Turn it off in Settings, or for one site from the shield.",
-          "issue": 407
-        },
-        {
-          "type": "added",
-          "text": "Pages in another language now offer a translation, with a button beside the domain in site tools. It stays on your device.",
-          "issue": 101
-        },
-        {
-          "type": "added",
-          "text": "Settings has a Translation section: turn the offer off, or remove languages translated automatically.",
-          "issue": 101
-        },
-        {
-          "type": "changed",
-          "text": "The translation panel now opens at the top right, with switches to always or never translate.",
-          "issue": 101
-        },
-        {
-          "type": "changed",
-          "text": "Sleeping tabs take a little less memory.",
-          "issue": 374
-        },
-        {
-          "type": "changed",
-          "text": "The window's text and icons are there as soon as it shows, and it shows sooner when the bookmarks bar is always on.",
-          "issue": 357
-        },
-        {
-          "type": "changed",
-          "text": "Hune is translated more completely in its other languages. Tell us about a translation that sounds wrong.",
-          "issue": 434
-        },
-        {
-          "type": "changed",
-          "text": "Backups of tabs and spaces are listed by day, and old automatic ones are thinned out.",
-          "issue": 411
-        },
-        {
-          "type": "changed",
-          "text": "More built-in pages, such as the PDF tools and translation pages, follow Hune's colors.",
-          "issue": 412
+          "type": "fixed",
+          "text": "Hidden cookie banners no longer freeze the page or make the site's header scroll away.",
+          "issue": 477
         },
         {
           "type": "fixed",
-          "text": "Sign-ins brought over by an import, from Firefox, Zen, a close relative or a Chromium-based browser, are no longer lost later to tracking protection for services you had clicked in your old browser. Chrome locks its cookies, so those do not come over.",
+          "text": "Turning the shield off for a site now shows its cookie banner.",
+          "issue": 451
+        },
+        {
+          "type": "fixed",
+          "text": "Some sites no longer sign you out when their tab sleeps: up to 256 KB of their tab data is saved on your device.",
           "issue": 174
         },
         {
           "type": "fixed",
-          "text": "Import from Opera now brings the bookmarks kept outside its bookmarks bar.",
+          "text": "A tab where you are writing a message in a chat or comment box no longer goes to sleep on its own.",
+          "issue": 461
+        },
+        {
+          "type": "fixed",
+          "text": "Closing Hune just after it starts no longer leaves the next launch without ad blocking.",
+          "issue": 426
+        },
+        {
+          "type": "fixed",
+          "text": "On a busy computer, a starting window no longer shows extra buttons for a moment.",
+          "issue": 372
+        },
+        {
+          "type": "fixed",
+          "text": "Import from Vivaldi now reads tab groups, and no longer opens its side panels as tabs.",
           "issue": 171
         },
         {
           "type": "fixed",
-          "text": "A closed tab leaves the list at once.",
-          "issue": 184
+          "text": "Menu lines that showed in English are now translated into Hindi.",
+          "issue": 441
         },
         {
           "type": "fixed",
-          "text": "Opening Ctrl+T no longer shifts the interface up.",
-          "issue": 391
+          "text": "In right-to-left languages with icons only, the tab column no longer stays shifted by a few pixels.",
+          "issue": 468
         },
         {
           "type": "fixed",
-          "text": "The site tools button no longer opens the address suggestions too.",
-          "issue": 370
+          "text": "Adding a new container, from the bookmark menu for one, works again.",
+          "issue": 426
         },
         {
           "type": "fixed",
-          "text": "The site tools icon is drawn correctly on bookmarked pages.",
-          "issue": 368
+          "text": "Addresses in the suggestion list are easier to read in day colors.",
+          "issue": 426
         },
         {
           "type": "fixed",
-          "text": "At start, things that are turned off no longer flash, and the new tab page's buttons no longer look pressed.",
-          "issue": 372
+          "text": "Bookmarks, History and Memory pages no longer scroll sideways in a small window.",
+          "issue": 426
         },
         {
           "type": "fixed",
-          "text": "With icons only, the space menu shows the names, and tooltips no longer cover it.",
-          "issue": 371
+          "text": "In split view, minimizing the window while tabs load no longer changes the selected tab.",
+          "issue": 456
         },
         {
           "type": "fixed",
-          "text": "The memory page translates its counts, with the right plurals.",
-          "issue": 376
+          "text": "Closed windows keep a little less memory behind.",
+          "issue": 426
         },
         {
           "type": "fixed",
-          "text": "After an update from inside Hune, PDF and web page files get their own icons.",
-          "issue": 153
+          "text": "Closing a window with a single tab now closes that tab, instead of moving it to the other window.",
+          "issue": 483
         },
         {
-          "type": "fixed",
-          "text": "With automatic updates off, a failed download no longer blocks the update check, and an accepted update is not forgotten.",
-          "issue": 366
+          "type": "added",
+          "text": "Hune's blocker now removes the ads in YouTube videos, though a video can take a few seconds to start.",
+          "issue": 407
         },
         {
-          "type": "fixed",
-          "text": "The New tab button answers over its whole height when the bookmarks bar is shown.",
-          "issue": 423
+          "type": "added",
+          "text": "If Hune or your web pages are in French, the blocker adds AdGuard's French list, downloaded from filters.adtidy.org.",
+          "issue": 478
         },
         {
-          "type": "fixed",
-          "text": "Opening a link while Hune is closed no longer opens a new tab page as well.",
-          "issue": 405
+          "type": "added",
+          "text": "Cookie banners from more consent tools are now hidden.",
+          "issue": 477
         },
         {
-          "type": "fixed",
-          "text": "Settings lists your spaces again.",
-          "issue": 403
+          "type": "added",
+          "text": "Import from Vivaldi now brings workspaces in as spaces, and named tab stacks as folders.",
+          "issue": 171
         },
         {
-          "type": "fixed",
-          "text": "The address list shows your usual sites with their icons from the first click, and the Ctrl+T field stays empty while a page loads.",
-          "issue": 408
+          "type": "added",
+          "text": "The Memory page now splits Hune's share into parts, and can measure what each extension takes.",
+          "issue": 375
         },
         {
-          "type": "fixed",
-          "text": "Ctrl+Shift+Tab opens the tab switcher, and the command palette is translated.",
-          "issue": 424
+          "type": "changed",
+          "text": "Later launches and new windows open sooner; the first launch, also after an update, is a little slower.",
+          "issue": 357
         },
         {
-          "type": "fixed",
-          "text": "When a site and Hune share no secure way to connect, the page now says so, and Go back also works in a tab opened by a link.",
-          "issue": 432
+          "type": "changed",
+          "text": "The blocker now lets Google Tag Manager load, as many sites get their cookie banner from it, so Google sees that request.",
+          "issue": 451
         },
         {
-          "type": "fixed",
-          "text": "As a window opens, the page area no longer flashes white or grey, and private windows no longer start in day colors.",
-          "issue": 372
+          "type": "removed",
+          "text": "Web pages are no longer offered a plugin store that did not work.",
+          "issue": 473
         },
         {
-          "type": "fixed",
-          "text": "A closed window gives its memory back.",
-          "issue": 425
+          "type": "removed",
+          "text": "Ctrl+Shift+N is gone from the list of shortcuts; private windows open with Ctrl+Shift+P.",
+          "issue": 426
         }
       ],
       "fr": [
         {
-          "type": "added",
-          "text": "Hune bloque lui-même les pubs et les traqueurs, par défaut. Les pubs des vidéos YouTube peuvent encore passer. Si vous avez uBlock Origin, c’est lui qui prend la main. Désactivable dans les Réglages, ou pour un site depuis le bouclier.",
-          "issue": 407
-        },
-        {
-          "type": "added",
-          "text": "Les pages dans une autre langue proposent maintenant une traduction, avec un bouton à côté du domaine dans les outils du site. Elle reste sur votre appareil.",
-          "issue": 101
-        },
-        {
-          "type": "added",
-          "text": "Les Réglages ont une section Traduction : désactivez la proposition, ou retirez des langues traduites automatiquement.",
-          "issue": 101
-        },
-        {
-          "type": "changed",
-          "text": "Le panneau de traduction s’ouvre maintenant en haut à droite, avec des interrupteurs pour toujours ou ne jamais traduire.",
-          "issue": 101
-        },
-        {
-          "type": "changed",
-          "text": "Les onglets en veille prennent un peu moins de mémoire.",
-          "issue": 374
-        },
-        {
-          "type": "changed",
-          "text": "La fenêtre apparaît avec ses textes et ses icônes, et plus tôt quand la barre des marque-pages est toujours affichée.",
-          "issue": 357
-        },
-        {
-          "type": "changed",
-          "text": "Hune est traduit plus complètement dans ses autres langues. Signalez-nous une traduction qui sonne faux.",
-          "issue": 434
-        },
-        {
-          "type": "changed",
-          "text": "Les sauvegardes des onglets et des espaces sont classées par jour, et les anciennes copies automatiques sont éclaircies.",
-          "issue": 411
-        },
-        {
-          "type": "changed",
-          "text": "D’autres pages intégrées, comme les outils PDF et la traduction, suivent les couleurs de Hune.",
-          "issue": 412
+          "type": "fixed",
+          "text": "Les bannières de cookies cachées ne figent plus la page et ne font plus disparaître l’en-tête du site au défilement.",
+          "issue": 477
         },
         {
           "type": "fixed",
-          "text": "Les connexions reprises par un import, depuis Firefox, Zen, un proche parent ou un navigateur basé sur Chromium, ne sont plus perdues plus tard à cause de la protection contre le pistage, pour les services où vous aviez cliqué dans l’ancien navigateur. Chrome verrouille ses cookies, qui ne sont donc pas repris.",
+          "text": "Désactiver le bouclier pour un site fait maintenant réapparaître sa bannière de cookies.",
+          "issue": 451
+        },
+        {
+          "type": "fixed",
+          "text": "Des sites ne vous déconnectent plus quand leur onglet dort : jusqu’à 256 Ko de données de l’onglet sont gardés sur votre appareil.",
           "issue": 174
         },
         {
           "type": "fixed",
-          "text": "L’import depuis Opera reprend maintenant les marque-pages rangés hors de sa barre des marque-pages.",
+          "text": "Un onglet où vous écrivez un message, dans un chat ou un commentaire, ne se met plus en veille tout seul.",
+          "issue": 461
+        },
+        {
+          "type": "fixed",
+          "text": "Fermer Hune juste après son démarrage ne laisse plus le lancement suivant sans blocage des pubs.",
+          "issue": 426
+        },
+        {
+          "type": "fixed",
+          "text": "Sur un ordinateur occupé, une fenêtre qui démarre n’affiche plus des boutons en trop pendant un instant.",
+          "issue": 372
+        },
+        {
+          "type": "fixed",
+          "text": "L’import depuis Vivaldi lit maintenant les groupes d’onglets, et n’ouvre plus ses panneaux latéraux comme des onglets.",
           "issue": 171
         },
         {
           "type": "fixed",
-          "text": "Un onglet fermé quitte la liste aussitôt.",
-          "issue": 184
+          "text": "Des lignes de menu affichées en anglais sont maintenant traduites en hindi.",
+          "issue": 441
         },
         {
           "type": "fixed",
-          "text": "Ouvrir Ctrl+T ne fait plus remonter l’interface.",
-          "issue": 391
+          "text": "Dans les langues de droite à gauche, en icônes seules, la colonne des onglets ne reste plus décalée de quelques pixels.",
+          "issue": 468
         },
         {
           "type": "fixed",
-          "text": "Le bouton des outils du site n’ouvre plus aussi les suggestions d’adresse.",
-          "issue": 370
+          "text": "Ajouter un conteneur, depuis le menu d’un marque-page par exemple, fonctionne de nouveau.",
+          "issue": 426
         },
         {
           "type": "fixed",
-          "text": "L’icône des outils du site s’affiche correctement sur les pages en marque-page.",
-          "issue": 368
+          "text": "Les adresses de la liste de suggestions sont plus lisibles aux couleurs de jour.",
+          "issue": 426
         },
         {
           "type": "fixed",
-          "text": "Au démarrage, les éléments désactivés n’apparaissent plus un instant, et les boutons de la page de nouvel onglet ne semblent plus enfoncés.",
-          "issue": 372
+          "text": "Les pages Marque-pages, Historique et Mémoire ne défilent plus sur le côté dans une petite fenêtre.",
+          "issue": 426
         },
         {
           "type": "fixed",
-          "text": "En icônes seules, le menu des espaces affiche les noms, et les infobulles ne le couvrent plus.",
-          "issue": 371
+          "text": "En vue partagée, réduire la fenêtre pendant le chargement des onglets ne change plus l’onglet sélectionné.",
+          "issue": 456
         },
         {
           "type": "fixed",
-          "text": "La page mémoire traduit ses décomptes, avec les bons pluriels.",
-          "issue": 376
+          "text": "Les fenêtres fermées gardent un peu moins de mémoire.",
+          "issue": 426
         },
         {
           "type": "fixed",
-          "text": "Après une mise à jour faite depuis Hune, les fichiers PDF et les pages web ont leurs propres icônes.",
-          "issue": 153
+          "text": "Fermer une fenêtre qui n’a qu’un onglet ferme bien cet onglet, au lieu de le déplacer dans l’autre fenêtre.",
+          "issue": 483
         },
         {
-          "type": "fixed",
-          "text": "Avec les mises à jour automatiques désactivées, un téléchargement raté ne bloque plus la recherche, et une mise à jour acceptée n’est plus oubliée.",
-          "issue": 366
+          "type": "added",
+          "text": "Le bloqueur de Hune retire maintenant les pubs des vidéos YouTube, mais la vidéo peut mettre quelques secondes à démarrer.",
+          "issue": 407
         },
         {
-          "type": "fixed",
-          "text": "Le bouton Nouvel onglet répond sur toute sa hauteur quand la barre des marque-pages est affichée.",
-          "issue": 423
+          "type": "added",
+          "text": "Si vous lisez en français (Hune ou les sites), le bloqueur ajoute la liste française d’AdGuard, téléchargée sur filters.adtidy.org.",
+          "issue": 478
         },
         {
-          "type": "fixed",
-          "text": "Ouvrir un lien quand Hune est fermé n’ouvre plus aussi une page Nouvel onglet.",
-          "issue": 405
+          "type": "added",
+          "text": "Les bannières de cookies de davantage d’outils de consentement sont maintenant cachées.",
+          "issue": 477
         },
         {
-          "type": "fixed",
-          "text": "Les Réglages affichent de nouveau la liste de vos espaces.",
-          "issue": 403
+          "type": "added",
+          "text": "L’import depuis Vivaldi reprend maintenant les espaces de travail en espaces, et les piles d’onglets nommées en dossiers.",
+          "issue": 171
         },
         {
-          "type": "fixed",
-          "text": "La liste d’adresses montre vos sites habituels avec leurs icônes dès le premier clic, et le champ de Ctrl+T reste vide pendant qu’une page se charge.",
-          "issue": 408
+          "type": "added",
+          "text": "La page Mémoire détaille maintenant la part de Hune, et peut mesurer ce que prend chaque extension.",
+          "issue": 375
         },
         {
-          "type": "fixed",
-          "text": "Ctrl+Maj+Tab ouvre le sélecteur d’onglets, et la palette de commandes est traduite.",
-          "issue": 424
+          "type": "changed",
+          "text": "Les lancements suivants et les nouvelles fenêtres s’ouvrent plus vite ; le premier, même après une mise à jour, est un peu plus lent.",
+          "issue": 357
         },
         {
-          "type": "fixed",
-          "text": "Quand un site et Hune n’ont aucun moyen sûr de se connecter, la page le dit, et « Retour » fonctionne aussi dans un onglet ouvert par un lien.",
-          "issue": 432
+          "type": "changed",
+          "text": "Le bloqueur laisse passer Google Tag Manager, car beaucoup de sites y chargent leur bannière de cookies ; Google reçoit cette requête.",
+          "issue": 451
         },
         {
-          "type": "fixed",
-          "text": "À l’ouverture d’une fenêtre, la zone de la page ne clignote plus en blanc ou en gris, et les fenêtres privées ne démarrent plus aux couleurs de jour.",
-          "issue": 372
+          "type": "removed",
+          "text": "Les pages web ne se voient plus proposer une boutique de plugins qui ne fonctionnait pas.",
+          "issue": 473
         },
         {
-          "type": "fixed",
-          "text": "Une fenêtre fermée rend sa mémoire.",
-          "issue": 425
+          "type": "removed",
+          "text": "Ctrl+Maj+N disparaît de la liste des raccourcis ; la navigation privée s’ouvre avec Ctrl+Maj+P.",
+          "issue": 426
         }
       ],
       "de": [
         {
-          "type": "added",
-          "text": "Hune blockiert Werbung und Tracker jetzt selbst, standardmäßig. Werbung in YouTube-Videos kann weiter erscheinen. Haben Sie uBlock Origin, übernimmt es. Abschaltbar in den Einstellungen oder für eine Website über den Schild.",
-          "issue": 407
-        },
-        {
-          "type": "added",
-          "text": "Seiten in einer anderen Sprache bieten jetzt eine Übersetzung an, mit einem Knopf neben der Domain in den Website-Werkzeugen. Sie bleibt auf Ihrem Gerät.",
-          "issue": 101
-        },
-        {
-          "type": "added",
-          "text": "Die Einstellungen haben einen Abschnitt zur Übersetzung: das Angebot abschalten oder automatisch übersetzte Sprachen entfernen.",
-          "issue": 101
-        },
-        {
-          "type": "changed",
-          "text": "Das Übersetzungsfeld öffnet sich jetzt oben rechts, mit Schaltern für immer oder nie übersetzen.",
-          "issue": 101
-        },
-        {
-          "type": "changed",
-          "text": "Schlafende Tabs brauchen etwas weniger Speicher.",
-          "issue": 374
-        },
-        {
-          "type": "changed",
-          "text": "Das Fenster erscheint gleich mit Texten und Symbolen, und früher, wenn die Lesezeichen-Symbolleiste immer eingeblendet ist.",
-          "issue": 357
-        },
-        {
-          "type": "changed",
-          "text": "Hune ist in seinen anderen Sprachen vollständiger übersetzt. Sagen Sie uns, wenn eine Übersetzung falsch klingt.",
-          "issue": 434
-        },
-        {
-          "type": "changed",
-          "text": "Sicherungen von Tabs und Bereichen sind nach Tagen geordnet, und alte automatische Kopien werden ausgedünnt.",
-          "issue": 411
-        },
-        {
-          "type": "changed",
-          "text": "Weitere eingebaute Seiten, etwa die PDF-Werkzeuge und die Übersetzung, folgen den Farben von Hune.",
-          "issue": 412
+          "type": "fixed",
+          "text": "Ausgeblendete Cookie-Banner blockieren die Seite nicht mehr und lassen die Kopfzeile nicht mehr wegscrollen.",
+          "issue": 477
         },
         {
           "type": "fixed",
-          "text": "Per Import übernommene Anmeldungen, aus Firefox, Zen, verwandten oder Chromium-basierten Browsern, gehen nicht mehr später durch den Tracking-Schutz verloren, bei Diensten, die Sie im alten Browser angeklickt hatten. Chrome sperrt seine Cookies, diese werden nicht übernommen.",
+          "text": "Wird der Schild für eine Website ausgeschaltet, erscheint jetzt ihr Cookie-Banner.",
+          "issue": 451
+        },
+        {
+          "type": "fixed",
+          "text": "Manche Websites melden Sie nicht mehr ab, wenn ihr Tab schläft: bis zu 256 KB Tab-Daten werden auf Ihrem Gerät gespeichert.",
           "issue": 174
         },
         {
           "type": "fixed",
-          "text": "Der Import aus Opera übernimmt jetzt auch Lesezeichen außerhalb der Lesezeichenleiste.",
+          "text": "Ein Tab, in dem Sie gerade eine Nachricht oder einen Kommentar schreiben, geht nicht mehr von selbst schlafen.",
+          "issue": 461
+        },
+        {
+          "type": "fixed",
+          "text": "Hune kurz nach dem Start zu schließen, lässt den nächsten Start nicht mehr ohne Werbeblocker.",
+          "issue": 426
+        },
+        {
+          "type": "fixed",
+          "text": "Auf einem ausgelasteten Rechner zeigt ein startendes Fenster nicht mehr kurz zusätzliche Knöpfe.",
+          "issue": 372
+        },
+        {
+          "type": "fixed",
+          "text": "Der Import aus Vivaldi liest jetzt Tab-Gruppen und öffnet seine Seitenpanels nicht mehr als Tabs.",
           "issue": 171
         },
         {
           "type": "fixed",
-          "text": "Ein geschlossener Tab verschwindet sofort aus der Liste.",
-          "issue": 184
+          "text": "Menüeinträge, die auf Englisch erschienen, sind jetzt ins Hindi übersetzt.",
+          "issue": 441
         },
         {
           "type": "fixed",
-          "text": "Beim Öffnen von Strg+T rutscht die Oberfläche nicht mehr nach oben.",
-          "issue": 391
+          "text": "In Sprachen von rechts nach links bleibt die Tab-Spalte mit reinen Symbolen nicht mehr um ein paar Pixel verschoben.",
+          "issue": 468
         },
         {
           "type": "fixed",
-          "text": "Der Knopf der Website-Werkzeuge öffnet nicht mehr zugleich die Adressvorschläge.",
-          "issue": 370
+          "text": "Einen neuen Container hinzufügen, etwa aus dem Lesezeichenmenü, funktioniert wieder.",
+          "issue": 426
         },
         {
           "type": "fixed",
-          "text": "Das Symbol der Website-Werkzeuge wird auf Seiten mit Lesezeichen richtig angezeigt.",
-          "issue": 368
+          "text": "Adressen in der Vorschlagsliste sind in den Tagesfarben besser lesbar.",
+          "issue": 426
         },
         {
           "type": "fixed",
-          "text": "Beim Start blitzt Abgeschaltetes nicht mehr auf, und die Knöpfe der Neuer-Tab-Seite wirken nicht mehr gedrückt.",
-          "issue": 372
+          "text": "Die Seiten Lesezeichen, Chronik und Speicher scrollen in kleinen Fenstern nicht mehr seitwärts.",
+          "issue": 426
         },
         {
           "type": "fixed",
-          "text": "Bei reinen Symbolen zeigt das Bereichsmenü die Namen, und Tooltips verdecken es nicht mehr.",
-          "issue": 371
+          "text": "In der geteilten Ansicht ändert Minimieren während des Ladens nicht mehr den ausgewählten Tab.",
+          "issue": 456
         },
         {
           "type": "fixed",
-          "text": "Die Speicherseite übersetzt ihre Anzahlen, mit den richtigen Pluralformen.",
-          "issue": 376
+          "text": "Geschlossene Fenster behalten etwas weniger Speicher zurück.",
+          "issue": 426
         },
         {
           "type": "fixed",
-          "text": "Nach einem Update aus Hune heraus haben PDF- und Webseiten-Dateien eigene Symbole.",
-          "issue": 153
+          "text": "Ein Fenster mit nur einem Tab zu schließen, schließt diesen Tab, statt ihn ins andere Fenster zu verschieben.",
+          "issue": 483
         },
         {
-          "type": "fixed",
-          "text": "Ohne automatische Updates blockiert ein fehlgeschlagener Download die Suche nicht mehr, und ein angenommenes Update wird nicht vergessen.",
-          "issue": 366
+          "type": "added",
+          "text": "Hunes Blocker entfernt jetzt die Werbung in YouTube-Videos, der Videostart kann aber einige Sekunden dauern.",
+          "issue": 407
         },
         {
-          "type": "fixed",
-          "text": "Der Knopf „Neuer Tab“ reagiert auf seiner ganzen Höhe, wenn die Lesezeichen-Symbolleiste eingeblendet ist.",
-          "issue": 423
+          "type": "added",
+          "text": "Ist Hune oder sind Ihre Websites auf Französisch, ergänzt der Blocker die französische AdGuard-Liste von filters.adtidy.org.",
+          "issue": 478
         },
         {
-          "type": "fixed",
-          "text": "Wird bei geschlossenem Hune ein Link geöffnet, kommt keine Neuer-Tab-Seite mehr dazu.",
-          "issue": 405
+          "type": "added",
+          "text": "Cookie-Banner weiterer Einwilligungsdienste werden jetzt ausgeblendet.",
+          "issue": 477
         },
         {
-          "type": "fixed",
-          "text": "Die Einstellungen listen Ihre Bereiche wieder auf.",
-          "issue": 403
+          "type": "added",
+          "text": "Der Import aus Vivaldi übernimmt Arbeitsbereiche jetzt als Bereiche und benannte Tab-Stapel als Ordner.",
+          "issue": 171
         },
         {
-          "type": "fixed",
-          "text": "Die Adressliste zeigt Ihre häufigen Seiten schon beim ersten Klick mit Symbolen, und das Feld von Strg+T bleibt leer, während eine Seite lädt.",
-          "issue": 408
+          "type": "added",
+          "text": "Die Speicherseite schlüsselt Hunes Anteil jetzt auf und kann messen, was jede Erweiterung belegt.",
+          "issue": 375
         },
         {
-          "type": "fixed",
-          "text": "Strg+Umschalt+Tab öffnet den Tab-Wechsler, und die Befehlspalette ist übersetzt.",
-          "issue": 424
+          "type": "changed",
+          "text": "Spätere Starts und neue Fenster öffnen schneller; der erste Start, auch nach einem Update, ist etwas langsamer.",
+          "issue": 357
         },
         {
-          "type": "fixed",
-          "text": "Wenn eine Website und Hune keine sichere Verbindung aushandeln können, sagt die Seite das jetzt, und „Zurück“ geht auch in einem per Link geöffneten Tab.",
-          "issue": 432
+          "type": "changed",
+          "text": "Der Blocker lässt nun Google Tag Manager zu, weil viele Seiten darüber ihr Cookie-Banner laden; Google erhält diese Anfrage.",
+          "issue": 451
         },
         {
-          "type": "fixed",
-          "text": "Beim Öffnen eines Fensters blitzt der Seitenbereich nicht mehr weiß oder grau auf, und private Fenster starten nicht mehr in Tagesfarben.",
-          "issue": 372
+          "type": "removed",
+          "text": "Webseiten wird kein Plugin-Store mehr angeboten, der nicht funktionierte.",
+          "issue": 473
         },
         {
-          "type": "fixed",
-          "text": "Ein geschlossenes Fenster gibt seinen Speicher frei.",
-          "issue": 425
+          "type": "removed",
+          "text": "Strg+Umschalt+N steht nicht mehr in der Tastenkürzelliste; private Fenster öffnet Strg+Umschalt+P.",
+          "issue": 426
         }
       ],
       "es": [
         {
-          "type": "added",
-          "text": "Hune bloquea por sí mismo los anuncios y rastreadores, de forma predeterminada. Los anuncios de los vídeos de YouTube aún pueden aparecer. Si tiene uBlock Origin, se encarga él. Se desactiva en Ajustes, o para un sitio desde el escudo.",
-          "issue": 407
-        },
-        {
-          "type": "added",
-          "text": "Las páginas en otro idioma ofrecen ahora traducirse, con un botón junto al dominio en las herramientas del sitio. La traducción se queda en su equipo.",
-          "issue": 101
-        },
-        {
-          "type": "added",
-          "text": "Ajustes tiene una sección de traducción: desactive la propuesta o quite idiomas traducidos automáticamente.",
-          "issue": 101
-        },
-        {
-          "type": "changed",
-          "text": "El panel de traducción se abre ahora arriba a la derecha, con interruptores para traducir siempre o nunca.",
-          "issue": 101
-        },
-        {
-          "type": "changed",
-          "text": "Las pestañas en reposo ocupan un poco menos de memoria.",
-          "issue": 374
-        },
-        {
-          "type": "changed",
-          "text": "La ventana aparece ya con sus textos e iconos, y antes cuando la barra de marcadores está siempre visible.",
-          "issue": 357
-        },
-        {
-          "type": "changed",
-          "text": "Hune está traducido de forma más completa en sus otros idiomas. Avísenos si una traducción suena mal.",
-          "issue": 434
-        },
-        {
-          "type": "changed",
-          "text": "Las copias de seguridad de pestañas y espacios se ordenan por día, y las automáticas antiguas se reducen.",
-          "issue": 411
-        },
-        {
-          "type": "changed",
-          "text": "Más páginas integradas, como las herramientas de PDF y la de traducción, siguen los colores de Hune.",
-          "issue": 412
+          "type": "fixed",
+          "text": "Los avisos de cookies ocultos ya no bloquean la página ni hacen que la cabecera del sitio se vaya al desplazarse.",
+          "issue": 477
         },
         {
           "type": "fixed",
-          "text": "Las sesiones que trae una importación, desde Firefox, Zen, navegadores afines o basados en Chromium, ya no se pierden más tarde por la protección antirrastreo en los servicios en los que había hecho clic en su navegador anterior. Chrome bloquea sus cookies, así que esas no se traen.",
+          "text": "Al desactivar el escudo en un sitio, ahora aparece su aviso de cookies.",
+          "issue": 451
+        },
+        {
+          "type": "fixed",
+          "text": "Algunos sitios ya no cierran su sesión cuando la pestaña duerme: se guardan hasta 256 KB de sus datos en su equipo.",
           "issue": 174
         },
         {
           "type": "fixed",
-          "text": "La importación desde Opera trae ahora los marcadores guardados fuera de su barra de marcadores.",
+          "text": "Una pestaña donde está escribiendo un mensaje, en un chat o un comentario, ya no se duerme sola.",
+          "issue": 461
+        },
+        {
+          "type": "fixed",
+          "text": "Cerrar Hune justo después de abrirlo ya no deja el siguiente arranque sin bloqueo de anuncios.",
+          "issue": 426
+        },
+        {
+          "type": "fixed",
+          "text": "En un equipo ocupado, una ventana que arranca ya no muestra botones de más por un instante.",
+          "issue": 372
+        },
+        {
+          "type": "fixed",
+          "text": "La importación desde Vivaldi lee ahora los grupos de pestañas y ya no abre sus paneles laterales como pestañas.",
           "issue": 171
         },
         {
           "type": "fixed",
-          "text": "Una pestaña cerrada desaparece de la lista al instante.",
-          "issue": 184
+          "text": "Las líneas de menú que salían en inglés ahora están traducidas al hindi.",
+          "issue": 441
         },
         {
           "type": "fixed",
-          "text": "Abrir Ctrl+T ya no desplaza la interfaz hacia arriba.",
-          "issue": 391
+          "text": "En idiomas de derecha a izquierda, con solo iconos, la columna de pestañas ya no queda desplazada unos píxeles.",
+          "issue": 468
         },
         {
           "type": "fixed",
-          "text": "El botón de herramientas del sitio ya no abre también las sugerencias de direcciones.",
-          "issue": 370
+          "text": "Añadir un contenedor nuevo, desde el menú de un marcador por ejemplo, vuelve a funcionar.",
+          "issue": 426
         },
         {
           "type": "fixed",
-          "text": "El icono de herramientas del sitio se dibuja bien en las páginas guardadas en marcadores.",
-          "issue": 368
+          "text": "Las direcciones de la lista de sugerencias se leen mejor con los colores de día.",
+          "issue": 426
         },
         {
           "type": "fixed",
-          "text": "Al arrancar, lo desactivado ya no parpadea, y los botones de la página de nueva pestaña ya no parecen pulsados.",
-          "issue": 372
+          "text": "Las páginas de marcadores, historial y memoria ya no se desplazan de lado en una ventana pequeña.",
+          "issue": 426
         },
         {
           "type": "fixed",
-          "text": "Con solo iconos, el menú de espacios muestra los nombres, y la ayuda emergente ya no lo tapa.",
-          "issue": 371
+          "text": "En vista dividida, minimizar la ventana mientras cargan las pestañas ya no cambia la pestaña seleccionada.",
+          "issue": 456
         },
         {
           "type": "fixed",
-          "text": "La página de memoria traduce sus recuentos, con los plurales correctos.",
-          "issue": 376
+          "text": "Las ventanas cerradas retienen un poco menos de memoria.",
+          "issue": 426
         },
         {
           "type": "fixed",
-          "text": "Tras actualizar desde Hune, los archivos PDF y de páginas web tienen sus propios iconos.",
-          "issue": 153
+          "text": "Cerrar una ventana con una sola pestaña ahora cierra esa pestaña, en lugar de moverla a la otra ventana.",
+          "issue": 483
         },
         {
-          "type": "fixed",
-          "text": "Con las actualizaciones automáticas desactivadas, una descarga fallida ya no bloquea la búsqueda y una actualización aceptada no se olvida.",
-          "issue": 366
+          "type": "added",
+          "text": "El bloqueador de Hune quita ahora los anuncios de los vídeos de YouTube, aunque el vídeo puede tardar unos segundos en empezar.",
+          "issue": 407
         },
         {
-          "type": "fixed",
-          "text": "El botón Nueva pestaña responde en toda su altura cuando se muestra la barra de marcadores.",
-          "issue": 423
+          "type": "added",
+          "text": "Si Hune o sus sitios están en francés, el bloqueador añade la lista francesa de AdGuard, descargada de filters.adtidy.org.",
+          "issue": 478
         },
         {
-          "type": "fixed",
-          "text": "Abrir un enlace con Hune cerrado ya no abre además una página de nueva pestaña.",
-          "issue": 405
+          "type": "added",
+          "text": "Ahora se ocultan los avisos de cookies de más herramientas de consentimiento.",
+          "issue": 477
         },
         {
-          "type": "fixed",
-          "text": "Ajustes vuelve a mostrar la lista de sus espacios.",
-          "issue": 403
+          "type": "added",
+          "text": "La importación desde Vivaldi trae ahora los espacios de trabajo como espacios y las pilas con nombre como carpetas.",
+          "issue": 171
         },
         {
-          "type": "fixed",
-          "text": "La lista de direcciones muestra sus sitios habituales con sus iconos desde el primer clic, y el campo de Ctrl+T sigue vacío mientras carga una página.",
-          "issue": 408
+          "type": "added",
+          "text": "La página de memoria desglosa ahora la parte de Hune y puede medir lo que ocupa cada extensión.",
+          "issue": 375
         },
         {
-          "type": "fixed",
-          "text": "Ctrl+Mayús+Tab abre el selector de pestañas, y la paleta de comandos está traducida.",
-          "issue": 424
+          "type": "changed",
+          "text": "Los arranques siguientes y las ventanas nuevas abren antes; el primero, también tras actualizar, es algo más lento.",
+          "issue": 357
         },
         {
-          "type": "fixed",
-          "text": "Cuando un sitio y Hune no tienen ninguna forma segura de conectarse, la página lo dice, y «Retroceder» funciona también en una pestaña abierta por un enlace.",
-          "issue": 432
+          "type": "changed",
+          "text": "El bloqueador deja pasar Google Tag Manager, pues muchos sitios cargan así su aviso de cookies; Google recibe esa petición.",
+          "issue": 451
         },
         {
-          "type": "fixed",
-          "text": "Al abrirse una ventana, la zona de la página ya no parpadea en blanco o gris, y las ventanas privadas ya no arrancan con los colores de día.",
-          "issue": 372
+          "type": "removed",
+          "text": "Las páginas web ya no reciben una tienda de complementos que no funcionaba.",
+          "issue": 473
         },
         {
-          "type": "fixed",
-          "text": "Una ventana cerrada libera su memoria.",
-          "issue": 425
+          "type": "removed",
+          "text": "Ctrl+Mayús+N desaparece de la lista de atajos; las ventanas privadas se abren con Ctrl+Mayús+P.",
+          "issue": 426
         }
       ],
       "it": [
         {
-          "type": "added",
-          "text": "Hune blocca da solo pubblicità e traccianti, in modo predefinito. Gli annunci nei video di YouTube possono ancora comparire. Se hai uBlock Origin, ci pensa lui. Si disattiva nelle Impostazioni, o per un sito dallo scudo.",
-          "issue": 407
-        },
-        {
-          "type": "added",
-          "text": "Le pagine in un’altra lingua ora propongono la traduzione, con un pulsante accanto al dominio negli strumenti del sito. Resta sul tuo dispositivo.",
-          "issue": 101
-        },
-        {
-          "type": "added",
-          "text": "Le Impostazioni hanno una sezione Traduzione: disattiva la proposta o rimuovi le lingue tradotte automaticamente.",
-          "issue": 101
-        },
-        {
-          "type": "changed",
-          "text": "Il pannello di traduzione ora si apre in alto a destra, con interruttori per tradurre sempre o mai.",
-          "issue": 101
-        },
-        {
-          "type": "changed",
-          "text": "Le schede in sospensione occupano un po’ meno memoria.",
-          "issue": 374
-        },
-        {
-          "type": "changed",
-          "text": "La finestra appare già con testi e icone, e prima quando la barra dei segnalibri è sempre visibile.",
-          "issue": 357
-        },
-        {
-          "type": "changed",
-          "text": "Hune è tradotto in modo più completo nelle altre lingue. Segnalaci una traduzione che suona male.",
-          "issue": 434
-        },
-        {
-          "type": "changed",
-          "text": "I backup di schede e spazi sono ordinati per giorno, e le vecchie copie automatiche vengono sfoltite.",
-          "issue": 411
-        },
-        {
-          "type": "changed",
-          "text": "Altre pagine integrate, come gli strumenti PDF e la traduzione, seguono i colori di Hune.",
-          "issue": 412
+          "type": "fixed",
+          "text": "I banner dei cookie nascosti non bloccano più la pagina e non fanno più scorrere via l’intestazione del sito.",
+          "issue": 477
         },
         {
           "type": "fixed",
-          "text": "Gli accessi portati da un’importazione, da Firefox, Zen, browser affini o basati su Chromium, non si perdono più in seguito per la protezione antitracciamento, per i servizi su cui avevi fatto clic nel vecchio browser. Chrome blocca i suoi cookie, che quindi non vengono importati.",
+          "text": "Disattivando lo scudo per un sito, ora compare il suo banner dei cookie.",
+          "issue": 451
+        },
+        {
+          "type": "fixed",
+          "text": "Alcuni siti non ti disconnettono più quando la scheda dorme: fino a 256 KB di dati della scheda restano sul tuo dispositivo.",
           "issue": 174
         },
         {
           "type": "fixed",
-          "text": "L’importazione da Opera ora porta i segnalibri tenuti fuori dalla sua barra dei segnalibri.",
+          "text": "Una scheda in cui stai scrivendo un messaggio, in una chat o un commento, non va più in sospensione da sola.",
+          "issue": 461
+        },
+        {
+          "type": "fixed",
+          "text": "Chiudere Hune subito dopo l’avvio non lascia più l’avvio successivo senza blocco degli annunci.",
+          "issue": 426
+        },
+        {
+          "type": "fixed",
+          "text": "Su un computer impegnato, una finestra in avvio non mostra più per un attimo pulsanti in più.",
+          "issue": 372
+        },
+        {
+          "type": "fixed",
+          "text": "L’importazione da Vivaldi ora legge i gruppi di schede e non apre più i pannelli laterali come schede.",
           "issue": 171
         },
         {
           "type": "fixed",
-          "text": "Una scheda chiusa lascia subito l’elenco.",
-          "issue": 184
+          "text": "Le voci di menu che apparivano in inglese ora sono tradotte in hindi.",
+          "issue": 441
         },
         {
           "type": "fixed",
-          "text": "Aprendo Ctrl+T l’interfaccia non si sposta più verso l’alto.",
-          "issue": 391
+          "text": "Nelle lingue da destra a sinistra, con le sole icone, la colonna delle schede non resta più spostata di qualche pixel.",
+          "issue": 468
         },
         {
           "type": "fixed",
-          "text": "Il pulsante degli strumenti del sito non apre più anche i suggerimenti degli indirizzi.",
-          "issue": 370
+          "text": "Aggiungere un nuovo contenitore, per esempio dal menu di un segnalibro, funziona di nuovo.",
+          "issue": 426
         },
         {
           "type": "fixed",
-          "text": "L’icona degli strumenti del sito si vede correttamente sulle pagine nei segnalibri.",
-          "issue": 368
+          "text": "Gli indirizzi nell’elenco dei suggerimenti si leggono meglio con i colori del giorno.",
+          "issue": 426
         },
         {
           "type": "fixed",
-          "text": "All’avvio ciò che è disattivato non compare più per un attimo, e i pulsanti della pagina nuova scheda non sembrano più premuti.",
-          "issue": 372
+          "text": "Le pagine Segnalibri, Cronologia e Memoria non scorrono più di lato in una finestra piccola.",
+          "issue": 426
         },
         {
           "type": "fixed",
-          "text": "Con le sole icone, il menu degli spazi mostra i nomi e i suggerimenti non lo coprono più.",
-          "issue": 371
+          "text": "Nella vista divisa, ridurre a icona la finestra durante il caricamento non cambia più la scheda selezionata.",
+          "issue": 456
         },
         {
           "type": "fixed",
-          "text": "La pagina della memoria traduce i conteggi, con i plurali giusti.",
-          "issue": 376
+          "text": "Le finestre chiuse trattengono un po’ meno memoria.",
+          "issue": 426
         },
         {
           "type": "fixed",
-          "text": "Dopo un aggiornamento fatto da Hune, i file PDF e le pagine web hanno icone proprie.",
-          "issue": 153
+          "text": "Chiudere una finestra con una sola scheda ora chiude la scheda, invece di spostarla nell’altra finestra.",
+          "issue": 483
         },
         {
-          "type": "fixed",
-          "text": "Con gli aggiornamenti automatici disattivati, un download fallito non blocca più la ricerca e un aggiornamento accettato non viene dimenticato.",
-          "issue": 366
+          "type": "added",
+          "text": "Il blocco di Hune ora toglie gli annunci dai video di YouTube, ma il video può metterci qualche secondo a partire.",
+          "issue": 407
         },
         {
-          "type": "fixed",
-          "text": "Il pulsante Nuova scheda risponde per tutta la sua altezza quando la barra dei segnalibri è visibile.",
-          "issue": 423
+          "type": "added",
+          "text": "Se Hune o i siti sono in francese, il blocco aggiunge la lista francese di AdGuard, scaricata da filters.adtidy.org.",
+          "issue": 478
         },
         {
-          "type": "fixed",
-          "text": "Aprire un link con Hune chiuso non apre più anche una pagina nuova scheda.",
-          "issue": 405
+          "type": "added",
+          "text": "Ora vengono nascosti i banner dei cookie di più strumenti di consenso.",
+          "issue": 477
         },
         {
-          "type": "fixed",
-          "text": "Le Impostazioni mostrano di nuovo l’elenco dei tuoi spazi.",
-          "issue": 403
+          "type": "added",
+          "text": "L’importazione da Vivaldi ora porta le aree di lavoro come spazi e le pile di schede con nome come cartelle.",
+          "issue": 171
         },
         {
-          "type": "fixed",
-          "text": "L’elenco degli indirizzi mostra i tuoi siti abituali con le icone dal primo clic, e il campo di Ctrl+T resta vuoto mentre una pagina si carica.",
-          "issue": 408
+          "type": "added",
+          "text": "La pagina Memoria ora suddivide la quota di Hune e può misurare quanto occupa ogni estensione.",
+          "issue": 375
         },
         {
-          "type": "fixed",
-          "text": "Ctrl+Maiusc+Tab apre il selettore delle schede, e la palette dei comandi è tradotta.",
-          "issue": 424
+          "type": "changed",
+          "text": "Gli avvii successivi e le nuove finestre si aprono prima; il primo, anche dopo un aggiornamento, è un po’ più lento.",
+          "issue": 357
         },
         {
-          "type": "fixed",
-          "text": "Quando un sito e Hune non hanno un modo sicuro di collegarsi, ora la pagina lo dice, e «Indietro» funziona anche in una scheda aperta da un link.",
-          "issue": 432
+          "type": "changed",
+          "text": "Il blocco lascia passare Google Tag Manager, perché molti siti caricano da lì il banner dei cookie; Google riceve la richiesta.",
+          "issue": 451
         },
         {
-          "type": "fixed",
-          "text": "All’apertura di una finestra l’area della pagina non lampeggia più in bianco o grigio, e le finestre anonime non partono più con i colori del giorno.",
-          "issue": 372
+          "type": "removed",
+          "text": "Alle pagine web non viene più offerto un negozio di plugin che non funzionava.",
+          "issue": 473
         },
         {
-          "type": "fixed",
-          "text": "Una finestra chiusa restituisce la sua memoria.",
-          "issue": 425
+          "type": "removed",
+          "text": "Ctrl+Maiusc+N non è più nell’elenco delle scorciatoie; le finestre anonime si aprono con Ctrl+Maiusc+P.",
+          "issue": 426
         }
       ],
       "pt": [
         {
-          "type": "added",
-          "text": "O Hune bloqueia sozinho anúncios e rastreadores, por padrão. Anúncios em vídeos do YouTube ainda podem aparecer. Se você tem o uBlock Origin, é ele que assume. Desative nas Configurações, ou para um site pelo escudo.",
-          "issue": 407
-        },
-        {
-          "type": "added",
-          "text": "Páginas em outro idioma agora oferecem tradução, com um botão ao lado do domínio nas ferramentas do site. Ela fica no seu dispositivo.",
-          "issue": 101
-        },
-        {
-          "type": "added",
-          "text": "As Configurações têm uma seção de tradução: desative a oferta ou remova idiomas traduzidos automaticamente.",
-          "issue": 101
-        },
-        {
-          "type": "changed",
-          "text": "O painel de tradução agora abre no canto superior direito, com chaves para traduzir sempre ou nunca.",
-          "issue": 101
-        },
-        {
-          "type": "changed",
-          "text": "As abas em repouso ocupam um pouco menos de memória.",
-          "issue": 374
-        },
-        {
-          "type": "changed",
-          "text": "A janela já aparece com textos e ícones, e mais cedo quando a barra de favoritos está sempre visível.",
-          "issue": 357
-        },
-        {
-          "type": "changed",
-          "text": "O Hune está traduzido de forma mais completa nos outros idiomas. Avise-nos sobre uma tradução que soe errada.",
-          "issue": 434
-        },
-        {
-          "type": "changed",
-          "text": "Os backups de abas e espaços são listados por dia, e as cópias automáticas antigas são reduzidas.",
-          "issue": 411
-        },
-        {
-          "type": "changed",
-          "text": "Mais páginas internas, como as ferramentas de PDF e a de tradução, seguem as cores do Hune.",
-          "issue": 412
+          "type": "fixed",
+          "text": "Avisos de cookies ocultos não travam mais a página nem fazem o cabeçalho do site sumir na rolagem.",
+          "issue": 477
         },
         {
           "type": "fixed",
-          "text": "Os logins trazidos por uma importação, do Firefox, do Zen, de navegadores parecidos ou baseados em Chromium, não se perdem mais depois por causa da proteção contra rastreamento, nos serviços em que você clicou no navegador antigo. O Chrome bloqueia seus cookies, então eles não são trazidos.",
+          "text": "Ao desligar o escudo em um site, o aviso de cookies dele agora aparece.",
+          "issue": 451
+        },
+        {
+          "type": "fixed",
+          "text": "Alguns sites não desconectam mais você quando a aba dorme: até 256 KB de dados da aba são salvos no seu dispositivo.",
           "issue": 174
         },
         {
           "type": "fixed",
-          "text": "A importação do Opera agora traz os favoritos guardados fora da barra de favoritos dele.",
+          "text": "Uma aba onde você está escrevendo uma mensagem, num chat ou comentário, não dorme mais sozinha.",
+          "issue": 461
+        },
+        {
+          "type": "fixed",
+          "text": "Fechar o Hune logo após abri-lo não deixa mais a próxima abertura sem bloqueio de anúncios.",
+          "issue": 426
+        },
+        {
+          "type": "fixed",
+          "text": "Em um computador ocupado, uma janela ao iniciar não mostra mais botões extras por um instante.",
+          "issue": 372
+        },
+        {
+          "type": "fixed",
+          "text": "A importação do Vivaldi agora lê grupos de abas e não abre mais os painéis laterais como abas.",
           "issue": 171
         },
         {
           "type": "fixed",
-          "text": "Uma aba fechada sai da lista na hora.",
-          "issue": 184
+          "text": "Itens de menu que apareciam em inglês agora estão traduzidos para o hindi.",
+          "issue": 441
         },
         {
           "type": "fixed",
-          "text": "Abrir o Ctrl+T não empurra mais a interface para cima.",
-          "issue": 391
+          "text": "Em idiomas da direita para a esquerda, só com ícones, a coluna de abas não fica mais deslocada alguns pixels.",
+          "issue": 468
         },
         {
           "type": "fixed",
-          "text": "O botão das ferramentas do site não abre mais também as sugestões de endereço.",
-          "issue": 370
+          "text": "Adicionar um novo contêiner, pelo menu de um favorito por exemplo, volta a funcionar.",
+          "issue": 426
         },
         {
           "type": "fixed",
-          "text": "O ícone das ferramentas do site aparece corretamente em páginas favoritadas.",
-          "issue": 368
+          "text": "Os endereços na lista de sugestões ficam mais legíveis nas cores de dia.",
+          "issue": 426
         },
         {
           "type": "fixed",
-          "text": "Na inicialização, o que está desativado não pisca mais, e os botões da página de nova aba não parecem mais pressionados.",
-          "issue": 372
+          "text": "As páginas de Favoritos, Histórico e Memória não rolam mais para o lado em janelas pequenas.",
+          "issue": 426
         },
         {
           "type": "fixed",
-          "text": "Só com ícones, o menu de espaços mostra os nomes, e as dicas não o cobrem mais.",
-          "issue": 371
+          "text": "Na visão dividida, minimizar a janela enquanto as abas carregam não muda mais a aba selecionada.",
+          "issue": 456
         },
         {
           "type": "fixed",
-          "text": "A página de memória traduz suas contagens, com os plurais certos.",
-          "issue": 376
+          "text": "Janelas fechadas retêm um pouco menos de memória.",
+          "issue": 426
         },
         {
           "type": "fixed",
-          "text": "Depois de atualizar pelo próprio Hune, arquivos PDF e de páginas web têm ícones próprios.",
-          "issue": 153
+          "text": "Fechar uma janela com um único separador agora fecha esse separador, em vez de o mover para a outra janela.",
+          "issue": 483
         },
         {
-          "type": "fixed",
-          "text": "Com as atualizações automáticas desativadas, um download com falha não trava mais a verificação, e uma atualização aceita não é esquecida.",
-          "issue": 366
+          "type": "added",
+          "text": "O bloqueador do Hune agora remove os anúncios dos vídeos do YouTube, mas o vídeo pode levar alguns segundos para começar.",
+          "issue": 407
         },
         {
-          "type": "fixed",
-          "text": "O botão Nova aba responde em toda a sua altura quando a barra de favoritos está visível.",
-          "issue": 423
+          "type": "added",
+          "text": "Se o Hune ou os sites estão em francês, o bloqueador adiciona a lista francesa da AdGuard, baixada de filters.adtidy.org.",
+          "issue": 478
         },
         {
-          "type": "fixed",
-          "text": "Abrir um link com o Hune fechado não abre mais também uma página de nova aba.",
-          "issue": 405
+          "type": "added",
+          "text": "Avisos de cookies de mais ferramentas de consentimento agora são ocultados.",
+          "issue": 477
         },
         {
-          "type": "fixed",
-          "text": "As Configurações voltaram a listar os seus espaços.",
-          "issue": 403
+          "type": "added",
+          "text": "A importação do Vivaldi agora traz os espaços de trabalho como espaços e as pilhas com nome como pastas.",
+          "issue": 171
         },
         {
-          "type": "fixed",
-          "text": "A lista de endereços mostra seus sites habituais com os ícones desde o primeiro clique, e o campo do Ctrl+T fica vazio enquanto uma página carrega.",
-          "issue": 408
+          "type": "added",
+          "text": "A página Memória agora detalha a parte do Hune e pode medir quanto cada extensão ocupa.",
+          "issue": 375
         },
         {
-          "type": "fixed",
-          "text": "Ctrl+Shift+Tab abre o seletor de abas, e a paleta de comandos está traduzida.",
-          "issue": 424
+          "type": "changed",
+          "text": "Aberturas seguintes e novas janelas ficam mais rápidas; a primeira, também após atualizar, é um pouco mais lenta.",
+          "issue": 357
         },
         {
-          "type": "fixed",
-          "text": "Quando um site e o Hune não têm um modo seguro de se conectar, a página agora avisa, e “Voltar” também funciona em uma aba aberta por um link.",
-          "issue": 432
+          "type": "changed",
+          "text": "O bloqueador libera o Google Tag Manager, pois muitos sites carregam por ele o aviso de cookies; o Google recebe o pedido.",
+          "issue": 451
         },
         {
-          "type": "fixed",
-          "text": "Ao abrir uma janela, a área da página não pisca mais em branco ou cinza, e janelas privativas não começam mais com as cores do dia.",
-          "issue": 372
+          "type": "removed",
+          "text": "As páginas web não recebem mais uma loja de plugins que não funcionava.",
+          "issue": 473
         },
         {
-          "type": "fixed",
-          "text": "Uma janela fechada devolve a memória que usava.",
-          "issue": 425
+          "type": "removed",
+          "text": "Ctrl+Shift+N saiu da lista de atalhos; janelas privativas abrem com Ctrl+Shift+P.",
+          "issue": 426
         }
       ],
       "ru": [
         {
-          "type": "added",
-          "text": "Hune сам блокирует рекламу и трекеры, это включено по умолчанию. Реклама в видео на YouTube ещё может показываться. Если у вас есть uBlock Origin, работает он. Отключается в настройках или для одного сайта через щит.",
-          "issue": 407
-        },
-        {
-          "type": "added",
-          "text": "Страницы на другом языке теперь предлагают перевод; кнопка есть рядом с доменом в инструментах сайта. Перевод выполняется на вашем устройстве.",
-          "issue": 101
-        },
-        {
-          "type": "added",
-          "text": "В настройках появился раздел перевода: можно отключить предложение или убрать языки с автоматическим переводом.",
-          "issue": 101
-        },
-        {
-          "type": "changed",
-          "text": "Панель перевода теперь открывается справа вверху, с переключателями «всегда переводить» и «никогда».",
-          "issue": 101
-        },
-        {
-          "type": "changed",
-          "text": "Спящие вкладки занимают чуть меньше памяти.",
-          "issue": 374
-        },
-        {
-          "type": "changed",
-          "text": "Окно сразу появляется с надписями и значками, а при постоянно показанной панели закладок — раньше.",
-          "issue": 357
-        },
-        {
-          "type": "changed",
-          "text": "Hune полнее переведён на другие языки. Сообщите нам, если перевод звучит неверно.",
-          "issue": 434
-        },
-        {
-          "type": "changed",
-          "text": "Резервные копии вкладок и пространств сгруппированы по дням, а старые автоматические копии прореживаются.",
-          "issue": 411
-        },
-        {
-          "type": "changed",
-          "text": "Ещё больше встроенных страниц, например инструменты PDF и перевод, оформлены в цветах Hune.",
-          "issue": 412
+          "type": "fixed",
+          "text": "Скрытые баннеры cookie больше не блокируют страницу, а шапка сайта не уезжает при прокрутке.",
+          "issue": 477
         },
         {
           "type": "fixed",
-          "text": "Входы, перенесённые при импорте из Firefox, Zen, родственных им или основанных на Chromium браузеров, больше не теряются позже из-за защиты от отслеживания — для сервисов, по которым вы щёлкали в старом браузере. Chrome блокирует свои cookie, поэтому они не переносятся.",
+          "text": "Если выключить щит для сайта, теперь появляется его баннер cookie.",
+          "issue": 451
+        },
+        {
+          "type": "fixed",
+          "text": "Некоторые сайты больше не разлогинивают вас, когда вкладка спит: до 256 КБ её данных сохраняются на вашем устройстве.",
           "issue": 174
         },
         {
           "type": "fixed",
-          "text": "Импорт из Opera теперь переносит закладки, лежащие вне панели закладок.",
+          "text": "Вкладка, где вы пишете сообщение в чате или комментарии, больше не засыпает сама.",
+          "issue": 461
+        },
+        {
+          "type": "fixed",
+          "text": "Закрытие Hune сразу после запуска больше не оставляет следующий запуск без блокировки рекламы.",
+          "issue": 426
+        },
+        {
+          "type": "fixed",
+          "text": "На загруженном компьютере окно при запуске больше не показывает на миг лишние кнопки.",
+          "issue": 372
+        },
+        {
+          "type": "fixed",
+          "text": "Импорт из Vivaldi теперь читает группы вкладок и не открывает боковые панели как вкладки.",
           "issue": 171
         },
         {
           "type": "fixed",
-          "text": "Закрытая вкладка сразу исчезает из списка.",
-          "issue": 184
+          "text": "Пункты меню, отображавшиеся на английском, теперь переведены на хинди.",
+          "issue": 441
         },
         {
           "type": "fixed",
-          "text": "Открытие Ctrl+T больше не сдвигает интерфейс вверх.",
-          "issue": 391
+          "text": "В языках с письмом справа налево при показе только значков колонка вкладок больше не остаётся сдвинутой.",
+          "issue": 468
         },
         {
           "type": "fixed",
-          "text": "Кнопка инструментов сайта больше не открывает заодно подсказки адресной строки.",
-          "issue": 370
+          "text": "Добавление нового контейнера, например из меню закладки, снова работает.",
+          "issue": 426
         },
         {
           "type": "fixed",
-          "text": "Значок инструментов сайта правильно отображается на страницах в закладках.",
-          "issue": 368
+          "text": "Адреса в списке подсказок легче читать в дневных цветах.",
+          "issue": 426
         },
         {
           "type": "fixed",
-          "text": "При запуске отключённые элементы больше не мелькают, а кнопки страницы новой вкладки не выглядят нажатыми.",
-          "issue": 372
+          "text": "Страницы закладок, истории и памяти больше не прокручиваются вбок в маленьком окне.",
+          "issue": 426
         },
         {
           "type": "fixed",
-          "text": "В режиме только значков меню пространств показывает названия, а всплывающие подсказки его не закрывают.",
-          "issue": 371
+          "text": "В разделённом режиме сворачивание окна во время загрузки больше не меняет выбранную вкладку.",
+          "issue": 456
         },
         {
           "type": "fixed",
-          "text": "Страница памяти переводит свои счётчики с правильными формами числа.",
-          "issue": 376
+          "text": "Закрытые окна оставляют после себя чуть меньше занятой памяти.",
+          "issue": 426
         },
         {
           "type": "fixed",
-          "text": "После обновления из самого Hune у файлов PDF и веб-страниц свои значки.",
-          "issue": 153
+          "text": "Закрытие окна с одной вкладкой теперь закрывает эту вкладку, а не переносит её в другое окно.",
+          "issue": 483
         },
         {
-          "type": "fixed",
-          "text": "При отключённых автообновлениях сбой загрузки больше не блокирует проверку, а принятое обновление не забывается.",
-          "issue": 366
+          "type": "added",
+          "text": "Блокировщик Hune теперь убирает рекламу из видео YouTube, но запуск видео может занять несколько секунд.",
+          "issue": 407
         },
         {
-          "type": "fixed",
-          "text": "Кнопка «Новая вкладка» срабатывает по всей высоте, когда показана панель закладок.",
-          "issue": 423
+          "type": "added",
+          "text": "Если Hune или сайты на французском, блокировщик добавляет французский список AdGuard с filters.adtidy.org.",
+          "issue": 478
         },
         {
-          "type": "fixed",
-          "text": "Открытие ссылки при закрытом Hune больше не добавляет страницу новой вкладки.",
-          "issue": 405
+          "type": "added",
+          "text": "Теперь скрываются баннеры cookie ещё нескольких сервисов согласия.",
+          "issue": 477
         },
         {
-          "type": "fixed",
-          "text": "В настройках снова виден список ваших пространств.",
-          "issue": 403
+          "type": "added",
+          "text": "При импорте из Vivaldi рабочие области становятся пространствами, а именованные стопки вкладок папками.",
+          "issue": 171
         },
         {
-          "type": "fixed",
-          "text": "Список адресов с первого щелчка показывает привычные сайты со значками, а поле Ctrl+T остаётся пустым, пока загружается страница.",
-          "issue": 408
+          "type": "added",
+          "text": "Страница памяти теперь показывает долю Hune по частям и может измерить каждое расширение.",
+          "issue": 375
         },
         {
-          "type": "fixed",
-          "text": "Ctrl+Shift+Tab открывает переключатель вкладок, а палитра команд переведена.",
-          "issue": 424
+          "type": "changed",
+          "text": "Повторные запуски и новые окна открываются быстрее; первый запуск, в том числе после обновления, чуть медленнее.",
+          "issue": 357
         },
         {
-          "type": "fixed",
-          "text": "Если у сайта и Hune нет безопасного способа соединиться, страница теперь сообщает об этом, а «Назад» работает и во вкладке, открытой по ссылке.",
-          "issue": 432
+          "type": "changed",
+          "text": "Блокировщик пропускает Google Tag Manager, так как многие сайты грузят через него баннер cookie; Google получает этот запрос.",
+          "issue": 451
         },
         {
-          "type": "fixed",
-          "text": "При открытии окна область страницы больше не мигает белым или серым, а приватные окна не открываются в дневных цветах.",
-          "issue": 372
+          "type": "removed",
+          "text": "Веб-страницам больше не предлагается неработающий магазин плагинов.",
+          "issue": 473
         },
         {
-          "type": "fixed",
-          "text": "Закрытое окно освобождает свою память.",
-          "issue": 425
+          "type": "removed",
+          "text": "Ctrl+Shift+N убрано из списка сочетаний клавиш; приватное окно открывается через Ctrl+Shift+P.",
+          "issue": 426
         }
       ],
       "ja": [
         {
-          "type": "added",
-          "text": "Hune 自体が広告とトラッカーをブロックします（既定でオン）。YouTube 動画の広告は表示されることがあります。uBlock Origin がある場合はそちらが働きます。設定で、またはサイトごとに盾のアイコンからオフにできます。",
-          "issue": 407
-        },
-        {
-          "type": "added",
-          "text": "別の言語のページでは翻訳を提案します。サイトツールのドメイン横にもボタンがあります。翻訳は端末内で行います。",
-          "issue": 101
-        },
-        {
-          "type": "added",
-          "text": "設定に翻訳の項目を追加。提案をオフにしたり、自動翻訳する言語を削除したりできます。",
-          "issue": 101
-        },
-        {
-          "type": "changed",
-          "text": "翻訳パネルは右上に開き、「常に翻訳」「翻訳しない」を切り替えられます。",
-          "issue": 101
-        },
-        {
-          "type": "changed",
-          "text": "スリープ中のタブが使うメモリが少し減りました。",
-          "issue": 374
-        },
-        {
-          "type": "changed",
-          "text": "ウィンドウは最初から文字とアイコンがそろって表示されます。ブックマークツールバーを常に表示している場合は、表示も早くなります。",
-          "issue": 357
-        },
-        {
-          "type": "changed",
-          "text": "ほかの言語の翻訳がさらにそろいました。不自然な翻訳があればお知らせください。",
-          "issue": 434
-        },
-        {
-          "type": "changed",
-          "text": "タブとスペースのバックアップは日ごとに並び、古い自動コピーは間引かれます。",
-          "issue": 411
-        },
-        {
-          "type": "changed",
-          "text": "PDF ツールや翻訳など、より多くの内蔵ページが Hune の配色になりました。",
-          "issue": 412
+          "type": "fixed",
+          "text": "Cookie バナーを隠しても、ページが固まったり、サイトのヘッダーがスクロールで消えたりしなくなりました。",
+          "issue": 477
         },
         {
           "type": "fixed",
-          "text": "Firefox、Zen、同系統や Chromium ベースのブラウザーからのインポートで引き継いだログインは、以前のブラウザーでクリックしたサービスについて、後でトラッキング防止により失われなくなりました。Chrome は Cookie をロックするため、その Cookie は引き継がれません。",
+          "text": "サイトの盾をオフにすると、そのサイトの Cookie バナーが表示されるようになりました。",
+          "issue": 451
+        },
+        {
+          "type": "fixed",
+          "text": "タブのスリープでログアウトされにくくなるよう、タブのデータを最大 256 KB まで端末に保存します。",
           "issue": 174
         },
         {
           "type": "fixed",
-          "text": "Opera からのインポートで、ブックマークバー以外のブックマークも取り込みます。",
+          "text": "チャットやコメント欄にメッセージを入力中のタブは、自動でスリープしなくなりました。",
+          "issue": 461
+        },
+        {
+          "type": "fixed",
+          "text": "起動直後に Hune を閉じても、次の起動で広告ブロックが効かなくなることはなくなりました。",
+          "issue": 426
+        },
+        {
+          "type": "fixed",
+          "text": "パソコンが混み合っていても、起動中のウィンドウに余分なボタンが一瞬表示されなくなりました。",
+          "issue": 372
+        },
+        {
+          "type": "fixed",
+          "text": "Vivaldi からのインポートでタブグループを読み込み、サイドパネルをタブとして開かなくなりました。",
           "issue": 171
         },
         {
           "type": "fixed",
-          "text": "閉じたタブは一覧からすぐに消えます。",
-          "issue": 184
+          "text": "英語のままだったメニュー項目がヒンディー語に翻訳されました。",
+          "issue": 441
         },
         {
           "type": "fixed",
-          "text": "Ctrl+T を開いても画面の表示が上にずれなくなりました。",
-          "issue": 391
+          "text": "右から左に書く言語でアイコンのみ表示の場合、タブの列が数ピクセルずれたままにならなくなりました。",
+          "issue": 468
         },
         {
           "type": "fixed",
-          "text": "サイトツールのボタンで、アドレスの候補まで開くことがなくなりました。",
-          "issue": 370
+          "text": "ブックマークのメニューなどからの新しいコンテナーの追加が、再び使えるようになりました。",
+          "issue": 426
         },
         {
           "type": "fixed",
-          "text": "ブックマーク済みのページで、サイトツールのアイコンが正しく表示されます。",
-          "issue": 368
+          "text": "昼の配色で、候補一覧のアドレスが読みやすくなりました。",
+          "issue": 426
         },
         {
           "type": "fixed",
-          "text": "起動時にオフの項目が一瞬表示されず、新しいタブのボタンが押された状態に見えなくなりました。",
-          "issue": 372
+          "text": "小さいウィンドウで、ブックマーク、履歴、メモリのページが横にスクロールしなくなりました。",
+          "issue": 426
         },
         {
           "type": "fixed",
-          "text": "アイコンのみの表示でもスペースメニューに名前が出て、ツールチップが重ならなくなりました。",
-          "issue": 371
+          "text": "分割表示でタブの読み込み中にウィンドウを最小化しても、選択中のタブが変わらなくなりました。",
+          "issue": 456
         },
         {
           "type": "fixed",
-          "text": "メモリのページの件数表示が翻訳され、複数形も正しくなりました。",
-          "issue": 376
+          "text": "閉じたウィンドウが残すメモリが少し減りました。",
+          "issue": 426
         },
         {
           "type": "fixed",
-          "text": "Hune 内で更新した後も、PDF と Web ページのファイルに専用アイコンが付きます。",
-          "issue": 153
+          "text": "タブが 1 つだけのウィンドウを閉じると、そのタブは別のウィンドウへ移らず閉じられるようになりました。",
+          "issue": 483
         },
-        {
-          "type": "fixed",
-          "text": "自動更新がオフでも、ダウンロード失敗で確認ができなくなることや、承認した更新が忘れられることがなくなりました。",
-          "issue": 366
-        },
-        {
-          "type": "fixed",
-          "text": "ブックマークツールバーの表示中も、「新しいタブ」ボタンは全体がクリックに反応します。",
-          "issue": 423
-        },
-        {
-          "type": "fixed",
-          "text": "Hune を終了した状態でリンクを開いても、新しいタブのページは追加で開かなくなりました。",
-          "issue": 405
-        },
-        {
-          "type": "fixed",
-          "text": "設定にスペースの一覧が再び表示されます。",
-          "issue": 403
-        },
-        {
-          "type": "fixed",
-          "text": "アドレス一覧は最初のクリックから、よく使うサイトをアイコン付きで表示します。ページの読み込み中も Ctrl+T の入力欄は空のままです。",
-          "issue": 408
-        },
-        {
-          "type": "fixed",
-          "text": "Ctrl+Shift+Tab でタブ切り替えが開き、コマンドパレットが翻訳されました。",
-          "issue": 424
-        },
-        {
-          "type": "fixed",
-          "text": "サイトと Hune が安全に接続する方法がない場合、ページがそのことを伝えます。リンクから開いたタブでも「戻る」が使えます。",
-          "issue": 432
-        },
-        {
-          "type": "fixed",
-          "text": "ウィンドウを開くとき、ページ領域が白や灰色に光らなくなりました。プライベートウィンドウが昼の配色で始まることもありません。",
-          "issue": 372
-        },
-        {
-          "type": "fixed",
-          "text": "閉じたウィンドウのメモリが解放されます。",
-          "issue": 425
-        }
-      ],
-      "ko": [
         {
           "type": "added",
-          "text": "Hune이 광고와 추적기를 직접 차단하며, 기본으로 켜져 있습니다. YouTube 동영상 광고는 여전히 나올 수 있습니다. uBlock Origin이 있으면 그쪽이 맡습니다. 설정에서, 또는 방패에서 사이트별로 끌 수 있습니다.",
+          "text": "Hune のブロッカーが YouTube 動画の広告を取り除くようになりましたが、再生開始まで数秒かかることがあります。",
           "issue": 407
         },
         {
           "type": "added",
-          "text": "다른 언어의 페이지는 이제 번역을 제안하며, 사이트 도구의 도메인 옆에도 버튼이 있습니다. 번역은 기기 안에서 이루어집니다.",
-          "issue": 101
+          "text": "Hune またはウェブページがフランス語の場合、AdGuard のフランス語リストが filters.adtidy.org から追加されます。",
+          "issue": 478
         },
         {
           "type": "added",
-          "text": "설정에 번역 항목이 생겼습니다. 제안을 끄거나 자동 번역 언어를 삭제할 수 있습니다.",
-          "issue": 101
+          "text": "より多くの同意管理ツールの Cookie バナーを隠すようになりました。",
+          "issue": 477
+        },
+        {
+          "type": "added",
+          "text": "Vivaldi からのインポートで、ワークスペースはスペースに、名前付きのタブスタックはフォルダーになります。",
+          "issue": 171
+        },
+        {
+          "type": "added",
+          "text": "メモリページで Hune の使用分の内訳を表示し、拡張機能ごとの使用量も測定できます。",
+          "issue": 375
         },
         {
           "type": "changed",
-          "text": "번역 패널이 이제 오른쪽 위에 열리며, 항상 번역 또는 번역 안 함 스위치가 있습니다.",
-          "issue": 101
-        },
-        {
-          "type": "changed",
-          "text": "절전 중인 탭이 메모리를 조금 덜 씁니다.",
-          "issue": 374
-        },
-        {
-          "type": "changed",
-          "text": "창이 뜨는 순간부터 글자와 아이콘이 갖춰져 있으며, 북마크 도구 모음을 항상 표시하면 창이 더 빨리 뜹니다.",
+          "text": "2 回目以降の起動と新しいウィンドウが速くなりましたが、初回と更新直後の起動は少し遅くなります。",
           "issue": 357
         },
         {
           "type": "changed",
-          "text": "다른 언어의 번역이 더 빠짐없이 채워졌습니다. 어색한 번역이 있으면 알려 주세요.",
-          "issue": 434
+          "text": "多くのサイトが Cookie バナーを読み込むため、Google タグ マネージャーを許可したため、このリクエストは Google に届きます。",
+          "issue": 451
         },
         {
-          "type": "changed",
-          "text": "탭과 공간 백업이 날짜별로 정리되고, 오래된 자동 사본은 솎아 냅니다.",
-          "issue": 411
+          "type": "removed",
+          "text": "動作していなかったプラグインストアは、ウェブページに提供されなくなりました。",
+          "issue": 473
         },
         {
-          "type": "changed",
-          "text": "PDF 도구와 번역처럼 더 많은 내장 페이지가 Hune의 색을 따릅니다.",
-          "issue": 412
-        },
-        {
-          "type": "fixed",
-          "text": "Firefox, Zen, 같은 계열 또는 Chromium 기반 브라우저에서 가져온 로그인은, 이전 브라우저에서 클릭했던 서비스라면 나중에 추적 방지 때문에 사라지지 않습니다. Chrome은 쿠키를 잠그므로 그 쿠키는 가져오지 못합니다.",
-          "issue": 174
-        },
-        {
-          "type": "fixed",
-          "text": "Opera에서 가져올 때 북마크 막대 밖의 북마크도 가져옵니다.",
-          "issue": 171
-        },
-        {
-          "type": "fixed",
-          "text": "닫은 탭이 목록에서 바로 사라집니다.",
-          "issue": 184
-        },
-        {
-          "type": "fixed",
-          "text": "Ctrl+T를 열어도 화면이 위로 밀리지 않습니다.",
-          "issue": 391
-        },
-        {
-          "type": "fixed",
-          "text": "사이트 도구 버튼을 눌러도 주소 제안이 함께 열리지 않습니다.",
-          "issue": 370
-        },
-        {
-          "type": "fixed",
-          "text": "북마크한 페이지에서 사이트 도구 아이콘이 올바르게 표시됩니다.",
-          "issue": 368
-        },
-        {
-          "type": "fixed",
-          "text": "시작할 때 꺼진 항목이 잠깐 보이지 않고, 새 탭 페이지의 버튼이 눌린 것처럼 보이지 않습니다.",
-          "issue": 372
-        },
-        {
-          "type": "fixed",
-          "text": "아이콘만 표시할 때도 스페이스 메뉴에 이름이 보이고, 도구 설명이 메뉴를 가리지 않습니다.",
-          "issue": 371
-        },
-        {
-          "type": "fixed",
-          "text": "메모리 페이지의 개수 표시가 번역되고 복수형이 올바릅니다.",
-          "issue": 376
-        },
-        {
-          "type": "fixed",
-          "text": "Hune 안에서 업데이트한 뒤에도 PDF와 웹 페이지 파일에 전용 아이콘이 표시됩니다.",
-          "issue": 153
-        },
-        {
-          "type": "fixed",
-          "text": "자동 업데이트를 끈 상태에서 내려받기가 실패해도 확인이 막히지 않고, 수락한 업데이트가 잊히지 않습니다.",
-          "issue": 366
-        },
-        {
-          "type": "fixed",
-          "text": "북마크 도구 모음이 표시된 상태에서도 새 탭 버튼이 전체 높이에서 반응합니다.",
-          "issue": 423
-        },
-        {
-          "type": "fixed",
-          "text": "Hune이 닫힌 상태에서 링크를 열어도 새 탭 페이지가 함께 열리지 않습니다.",
-          "issue": 405
-        },
-        {
-          "type": "fixed",
-          "text": "설정에 공간 목록이 다시 표시됩니다.",
-          "issue": 403
-        },
-        {
-          "type": "fixed",
-          "text": "주소 목록이 첫 클릭부터 자주 쓰는 사이트를 아이콘과 함께 보여 주며, 페이지를 불러오는 동안 Ctrl+T 입력란은 비어 있습니다.",
-          "issue": 408
-        },
-        {
-          "type": "fixed",
-          "text": "Ctrl+Shift+Tab으로 탭 전환기가 열리고, 명령 팔레트가 번역되었습니다.",
-          "issue": 424
-        },
-        {
-          "type": "fixed",
-          "text": "사이트와 Hune이 안전하게 연결할 방법이 없으면 이제 페이지가 이를 알려 주며, 링크로 열린 탭에서도 ‘뒤로 가기’가 작동합니다.",
-          "issue": 432
-        },
-        {
-          "type": "fixed",
-          "text": "창이 열릴 때 페이지 영역이 흰색이나 회색으로 번쩍이지 않고, 사생활 보호 창이 낮 색상으로 시작하지 않습니다.",
-          "issue": 372
-        },
-        {
-          "type": "fixed",
-          "text": "닫은 창의 메모리가 반환됩니다.",
-          "issue": 425
+          "type": "removed",
+          "text": "Ctrl+Shift+N をショートカット一覧から削除し、プライベートウィンドウは Ctrl+Shift+P で開きます。",
+          "issue": 426
         }
       ],
       "zh": [
         {
-          "type": "added",
-          "text": "Hune 现在自带广告和跟踪器拦截，默认开启。YouTube 视频中的广告仍可能出现。如果您装有 uBlock Origin，则由它接管。可在设置中关闭，或通过盾牌对单个网站关闭。",
-          "issue": 407
-        },
-        {
-          "type": "added",
-          "text": "其他语言的页面现在会提示翻译，网站工具中域名旁也有按钮。翻译在你的设备上完成。",
-          "issue": 101
-        },
-        {
-          "type": "added",
-          "text": "设置中新增翻译部分：可关闭提示，或移除自动翻译的语言。",
-          "issue": 101
-        },
-        {
-          "type": "changed",
-          "text": "翻译面板现在在右上角打开，带有“总是翻译”和“从不翻译”开关。",
-          "issue": 101
-        },
-        {
-          "type": "changed",
-          "text": "休眠的标签页占用的内存略有减少。",
-          "issue": 374
-        },
-        {
-          "type": "changed",
-          "text": "窗口一出现就带有完整的文字和图标；始终显示书签工具栏时，窗口也出现得更早。",
-          "issue": 357
-        },
-        {
-          "type": "changed",
-          "text": "Hune 在其他语言中的翻译更完整了。如发现不通顺的翻译，请告诉我们。",
-          "issue": 434
-        },
-        {
-          "type": "changed",
-          "text": "标签页和空间的备份按天排列，较旧的自动副本会被精简。",
-          "issue": 411
-        },
-        {
-          "type": "changed",
-          "text": "更多内置页面（如 PDF 工具和翻译页面）采用了 Hune 的配色。",
-          "issue": 412
+          "type": "fixed",
+          "text": "隐藏 Cookie 横幅后，页面不再卡住，网站的顶部栏也不再随滚动消失。",
+          "issue": 477
         },
         {
           "type": "fixed",
-          "text": "通过导入带来的登录状态（来自 Firefox、Zen、同类或基于 Chromium 的浏览器），对于你在旧浏览器中点击过的服务，不会再在之后因跟踪保护而丢失。Chrome 会锁定其 Cookie，因此这些不会被导入。",
+          "text": "对某个网站关闭盾牌后，现在会显示它的 Cookie 横幅。",
+          "issue": 451
+        },
+        {
+          "type": "fixed",
+          "text": "部分网站在标签页休眠后不再让您退出登录：最多 256 KB 的标签页数据会保存在您的设备上。",
           "issue": 174
         },
         {
           "type": "fixed",
-          "text": "从 Opera 导入时，现在会带上书签栏以外的书签。",
+          "text": "正在聊天框或评论框中写消息的标签页，不会再自动休眠。",
+          "issue": 461
+        },
+        {
+          "type": "fixed",
+          "text": "启动后立即关闭 Hune，不会再导致下次启动时没有广告拦截。",
+          "issue": 426
+        },
+        {
+          "type": "fixed",
+          "text": "电脑繁忙时，启动中的窗口不再短暂显示多余的按钮。",
+          "issue": 372
+        },
+        {
+          "type": "fixed",
+          "text": "从 Vivaldi 导入现在能读取标签页分组，且不再把侧边面板当作标签页打开。",
           "issue": 171
         },
         {
           "type": "fixed",
-          "text": "关闭的标签页会立即从列表中消失。",
-          "issue": 184
+          "text": "原先显示为英文的菜单项现已译成印地语。",
+          "issue": 441
         },
         {
           "type": "fixed",
-          "text": "打开 Ctrl+T 时界面不再向上移动。",
-          "issue": 391
+          "text": "在从右到左的语言中仅显示图标时，标签页栏不再偏移几个像素。",
+          "issue": 468
         },
         {
           "type": "fixed",
-          "text": "点击网站工具按钮不再同时打开地址建议。",
-          "issue": 370
+          "text": "新建容器（例如从书签菜单中）重新可以使用了。",
+          "issue": 426
         },
         {
           "type": "fixed",
-          "text": "网站工具图标在已加书签的页面上能正确显示。",
-          "issue": 368
+          "text": "日间配色下，建议列表中的网址更易阅读。",
+          "issue": 426
         },
         {
           "type": "fixed",
-          "text": "启动时，已关闭的项目不再一闪而过，新标签页的按钮也不再像被按下。",
-          "issue": 372
+          "text": "在小窗口中，书签、历史记录和内存页面不再左右滚动。",
+          "issue": 426
         },
         {
           "type": "fixed",
-          "text": "仅显示图标时，空间菜单会显示名称，工具提示不再遮挡它。",
-          "issue": 371
+          "text": "分屏视图中，在标签页加载时最小化窗口不再改变所选标签页。",
+          "issue": 456
         },
         {
           "type": "fixed",
-          "text": "内存页面的数量现在已翻译，并使用正确的复数形式。",
-          "issue": 376
+          "text": "关闭的窗口残留的内存略有减少。",
+          "issue": 426
         },
         {
           "type": "fixed",
-          "text": "在 Hune 内更新后，PDF 和网页文件也有自己的图标。",
-          "issue": 153
+          "text": "关闭只有一个标签页的窗口时，该标签页现在会被关闭，而不会移到另一个窗口。",
+          "issue": 483
         },
         {
-          "type": "fixed",
-          "text": "关闭自动更新时，下载失败不再让检查更新无法使用，已接受的更新也不会被遗忘。",
-          "issue": 366
+          "type": "added",
+          "text": "Hune 的拦截器现在可去除 YouTube 视频广告，不过视频可能需要几秒钟才能开始播放。",
+          "issue": 407
         },
         {
-          "type": "fixed",
-          "text": "显示书签工具栏时，“新标签页”按钮在整个高度上都能点击。",
-          "issue": 423
+          "type": "added",
+          "text": "如果 Hune 或网页使用法语，拦截器会加入从 filters.adtidy.org 下载的 AdGuard 法语列表。",
+          "issue": 478
         },
         {
-          "type": "fixed",
-          "text": "在 Hune 关闭时打开链接，不再同时打开一个新标签页。",
-          "issue": 405
+          "type": "added",
+          "text": "现在可隐藏更多同意管理工具的 Cookie 横幅。",
+          "issue": 477
         },
         {
-          "type": "fixed",
-          "text": "设置中重新列出了你的空间。",
-          "issue": 403
+          "type": "added",
+          "text": "从 Vivaldi 导入时，工作区现在会变成空间，已命名的标签页堆叠变成文件夹。",
+          "issue": 171
         },
         {
-          "type": "fixed",
-          "text": "地址列表从第一次点击起就显示常用网站及其图标；页面加载时，Ctrl+T 的输入框保持为空。",
-          "issue": 408
+          "type": "added",
+          "text": "内存页面现在细分了 Hune 的占用，并可测量每个扩展占用多少。",
+          "issue": 375
         },
         {
-          "type": "fixed",
-          "text": "Ctrl+Shift+Tab 现在会打开标签页切换器，命令面板也已翻译。",
-          "issue": 424
+          "type": "changed",
+          "text": "之后的启动和新窗口打开更快；首次启动（更新后也一样）会稍慢一些。",
+          "issue": 357
         },
         {
-          "type": "fixed",
-          "text": "当网站与 Hune 没有任何安全的连接方式时，页面现在会说明原因，通过链接打开的标签页中“返回”也可使用。",
-          "issue": 432
+          "type": "changed",
+          "text": "由于许多网站通过 Google 跟踪代码管理器加载 Cookie 横幅，拦截器现在放行它，因此 Google 会收到该请求。",
+          "issue": 451
         },
         {
-          "type": "fixed",
-          "text": "窗口打开时，页面区域不再闪现白色或灰色，隐私窗口也不再以白天配色启动。",
-          "issue": 372
+          "type": "removed",
+          "text": "不再向网页提供无法使用的插件商店。",
+          "issue": 473
         },
         {
-          "type": "fixed",
-          "text": "关闭的窗口会释放其内存。",
-          "issue": 425
+          "type": "removed",
+          "text": "快捷键列表中已移除 Ctrl+Shift+N；隐私窗口请用 Ctrl+Shift+P 打开。",
+          "issue": 426
         }
       ],
-      "ar": [
+      "ko": [
         {
-          "type": "added",
-          "text": "يحظر Hune الإعلانات وأدوات التتبع بنفسه افتراضيًا. قد تظهر إعلانات فيديوهات YouTube رغم ذلك. إذا كان لديك uBlock Origin فهو الذي يتولى الأمر. يمكن إيقافه من الإعدادات، أو لموقع واحد من الدرع.",
-          "issue": 407
-        },
-        {
-          "type": "added",
-          "text": "الصفحات بلغة أخرى تعرض الآن ترجمتها، مع زر بجوار النطاق في أدوات الموقع. وتبقى الترجمة على جهازك.",
-          "issue": 101
-        },
-        {
-          "type": "added",
-          "text": "في الإعدادات قسم للترجمة: أوقف العرض أو أزل اللغات المترجمة تلقائيًا.",
-          "issue": 101
-        },
-        {
-          "type": "changed",
-          "text": "تُفتح لوحة الترجمة الآن أعلى اليمين، مع مفتاحين للترجمة دائمًا أو عدم الترجمة أبدًا.",
-          "issue": 101
-        },
-        {
-          "type": "changed",
-          "text": "الألسنة النائمة تستهلك ذاكرة أقل قليلًا.",
-          "issue": 374
-        },
-        {
-          "type": "changed",
-          "text": "تظهر النافذة بنصوصها وأيقوناتها منذ البداية، وتظهر أسرع عندما يكون شريط العلامات ظاهرًا دائمًا.",
-          "issue": 357
-        },
-        {
-          "type": "changed",
-          "text": "صارت ترجمة Hune أكمل في لغاته الأخرى. أخبرنا إن بدت لك ترجمة خاطئة.",
-          "issue": 434
-        },
-        {
-          "type": "changed",
-          "text": "النسخ الاحتياطية للألسنة والمساحات مرتبة حسب اليوم، ويُقلَّل عدد النسخ التلقائية القديمة.",
-          "issue": 411
-        },
-        {
-          "type": "changed",
-          "text": "المزيد من الصفحات المدمجة، مثل أدوات PDF والترجمة، تتبع ألوان Hune.",
-          "issue": 412
+          "type": "fixed",
+          "text": "쿠키 배너를 숨겨도 더 이상 페이지가 멈추거나 사이트 상단 바가 스크롤에 밀려 사라지지 않습니다.",
+          "issue": 477
         },
         {
           "type": "fixed",
-          "text": "تسجيلات الدخول التي ينقلها الاستيراد من Firefox أو Zen أو متصفح مشابه أو مبني على Chromium لم تعد تضيع لاحقًا بسبب الحماية من التعقب، في الخدمات التي نقرت عليها في متصفحك القديم. يقفل Chrome كعكاته، لذا لا تُنقل.",
+          "text": "사이트에서 방패를 끄면 이제 해당 사이트의 쿠키 배너가 표시됩니다.",
+          "issue": 451
+        },
+        {
+          "type": "fixed",
+          "text": "일부 사이트는 탭이 절전 상태가 되어도 로그아웃되지 않습니다: 탭 데이터를 최대 256KB까지 기기에 저장합니다.",
           "issue": 174
         },
         {
           "type": "fixed",
-          "text": "يجلب الاستيراد من Opera الآن الإشارات المرجعية المحفوظة خارج شريطها.",
+          "text": "채팅이나 댓글 창에 메시지를 쓰는 중인 탭은 더 이상 자동으로 절전 상태가 되지 않습니다.",
+          "issue": 461
+        },
+        {
+          "type": "fixed",
+          "text": "Hune을 시작하자마자 닫아도 다음 실행에서 광고 차단이 빠지지 않습니다.",
+          "issue": 426
+        },
+        {
+          "type": "fixed",
+          "text": "컴퓨터가 바쁠 때 창이 시작되면서 불필요한 버튼이 잠깐 보이던 문제를 고쳤습니다.",
+          "issue": 372
+        },
+        {
+          "type": "fixed",
+          "text": "Vivaldi에서 가져오기가 이제 탭 그룹을 읽고, 사이드 패널을 탭으로 열지 않습니다.",
           "issue": 171
         },
         {
           "type": "fixed",
-          "text": "تختفي علامة التبويب المغلقة من القائمة فورًا.",
-          "issue": 184
+          "text": "영어로 표시되던 메뉴 항목이 이제 힌디어로 번역됩니다.",
+          "issue": 441
         },
         {
           "type": "fixed",
-          "text": "لم يعد فتح Ctrl+T يزيح الواجهة إلى الأعلى.",
-          "issue": 391
+          "text": "오른쪽에서 왼쪽으로 쓰는 언어에서 아이콘만 표시할 때 탭 열이 몇 픽셀 밀려 있지 않습니다.",
+          "issue": 468
         },
         {
           "type": "fixed",
-          "text": "لم يعد زر أدوات الموقع يفتح اقتراحات العنوان معه.",
-          "issue": 370
+          "text": "북마크 메뉴 등에서 새 컨테이너를 추가하는 기능이 다시 작동합니다.",
+          "issue": 426
         },
         {
           "type": "fixed",
-          "text": "تظهر أيقونة أدوات الموقع بشكل صحيح في الصفحات المحفوظة في الإشارات.",
-          "issue": 368
+          "text": "낮 색상에서 추천 목록의 주소가 더 잘 읽힙니다.",
+          "issue": 426
         },
         {
           "type": "fixed",
-          "text": "عند التشغيل لم تعد العناصر المعطّلة تومض، ولم تعد أزرار صفحة التبويب الجديد تبدو مضغوطة.",
-          "issue": 372
+          "text": "작은 창에서 북마크, 기록, 메모리 페이지가 옆으로 스크롤되지 않습니다.",
+          "issue": 426
         },
         {
           "type": "fixed",
-          "text": "مع الأيقونات فقط، تعرض قائمة المساحات الأسماء ولا تغطيها التلميحات.",
-          "issue": 371
+          "text": "분할 보기에서 탭을 불러오는 동안 창을 최소화해도 선택한 탭이 바뀌지 않습니다.",
+          "issue": 456
         },
         {
           "type": "fixed",
-          "text": "تُترجم صفحة الذاكرة أعدادها الآن، بصيغ الجمع الصحيحة.",
-          "issue": 376
+          "text": "닫은 창이 남기는 메모리가 조금 줄었습니다.",
+          "issue": 426
         },
         {
           "type": "fixed",
-          "text": "بعد التحديث من داخل Hune، تحصل ملفات PDF وصفحات الويب على أيقوناتها الخاصة.",
-          "issue": 153
+          "text": "탭이 하나뿐인 창을 닫으면 이제 그 탭이 다른 창으로 옮겨지지 않고 닫힙니다.",
+          "issue": 483
         },
         {
-          "type": "fixed",
-          "text": "مع إيقاف التحديثات التلقائية، لم يعد فشل التنزيل يعطّل التحقق، ولا يُنسى تحديث قبلته.",
-          "issue": 366
+          "type": "added",
+          "text": "Hune 차단기가 이제 YouTube 동영상 광고를 제거하지만, 재생 시작까지 몇 초 걸릴 수 있습니다.",
+          "issue": 407
         },
         {
-          "type": "fixed",
-          "text": "يستجيب زر «لسان جديد» على كامل ارتفاعه عندما يكون شريط العلامات ظاهرًا.",
-          "issue": 423
+          "type": "added",
+          "text": "Hune이나 웹 페이지가 프랑스어이면 filters.adtidy.org에서 받은 AdGuard 프랑스어 목록이 추가됩니다.",
+          "issue": 478
         },
         {
-          "type": "fixed",
-          "text": "فتح رابط وHune مغلق لم يعد يفتح معه صفحة لسان جديد.",
-          "issue": 405
+          "type": "added",
+          "text": "더 많은 동의 관리 도구의 쿠키 배너를 숨깁니다.",
+          "issue": 477
         },
         {
-          "type": "fixed",
-          "text": "تعرض الإعدادات قائمة مساحاتك من جديد.",
-          "issue": 403
+          "type": "added",
+          "text": "Vivaldi에서 가져오면 작업 공간은 공간으로, 이름 있는 탭 스택은 폴더로 들어옵니다.",
+          "issue": 171
         },
         {
-          "type": "fixed",
-          "text": "تعرض قائمة العناوين مواقعك المعتادة بأيقوناتها من أول نقرة، ويبقى حقل Ctrl+T فارغًا أثناء تحميل الصفحة.",
-          "issue": 408
+          "type": "added",
+          "text": "메모리 페이지가 이제 Hune의 사용량을 나눠 보여 주고, 확장 기능별 사용량도 측정할 수 있습니다.",
+          "issue": 375
         },
         {
-          "type": "fixed",
-          "text": "يفتح Ctrl+Shift+Tab مبدّل الألسنة، ولوحة الأوامر صارت مترجمة.",
-          "issue": 424
+          "type": "changed",
+          "text": "이후 실행과 새 창은 더 빨리 열리고, 처음 실행(업데이트 직후 포함)은 조금 느려집니다.",
+          "issue": 357
         },
         {
-          "type": "fixed",
-          "text": "عندما لا توجد طريقة آمنة للاتصال بين الموقع وHune، تقول الصفحة ذلك الآن، ويعمل «ارجع» أيضًا في لسان فتحه رابط.",
-          "issue": 432
+          "type": "changed",
+          "text": "많은 사이트가 쿠키 배너를 여기서 불러오므로 Google 태그 관리자를 허용하며, Google은 이 요청을 받게 됩니다.",
+          "issue": 451
         },
         {
-          "type": "fixed",
-          "text": "عند فتح نافذة لم تعد منطقة الصفحة تومض بالأبيض أو الرمادي، ولم تعد النوافذ الخاصة تبدأ بألوان النهار.",
-          "issue": 372
+          "type": "removed",
+          "text": "작동하지 않던 플러그인 스토어는 더 이상 웹 페이지에 제공되지 않습니다.",
+          "issue": 473
         },
         {
-          "type": "fixed",
-          "text": "النافذة المغلقة تحرّر ذاكرتها.",
-          "issue": 425
+          "type": "removed",
+          "text": "단축키 목록에서 Ctrl+Shift+N이 빠졌으며, 사생활 보호 창은 Ctrl+Shift+P로 엽니다.",
+          "issue": 426
         }
       ],
       "hi": [
         {
-          "type": "added",
-          "text": "Hune अब खुद विज्ञापन और ट्रैकर रोकता है, डिफ़ॉल्ट रूप से। YouTube वीडियो के विज्ञापन अब भी दिख सकते हैं। अगर आपके पास uBlock Origin है, तो वही काम संभालता है। इसे सेटिंग्स में, या किसी एक साइट के लिए शील्ड से बंद करें।",
-          "issue": 407
-        },
-        {
-          "type": "added",
-          "text": "दूसरी भाषा के पेज अब अनुवाद का सुझाव देते हैं; साइट टूल में डोमेन के पास बटन भी है। अनुवाद आपके डिवाइस पर ही रहता है।",
-          "issue": 101
-        },
-        {
-          "type": "added",
-          "text": "सेटिंग में अनुवाद का नया हिस्सा है: सुझाव बंद करें, या अपने आप अनुवाद होने वाली भाषाएँ हटाएँ।",
-          "issue": 101
-        },
-        {
-          "type": "changed",
-          "text": "अनुवाद पैनल अब ऊपर दाईं ओर खुलता है, हमेशा अनुवाद करने या कभी न करने के स्विच के साथ।",
-          "issue": 101
-        },
-        {
-          "type": "changed",
-          "text": "स्लीप में टैब अब थोड़ी कम मेमोरी लेते हैं।",
-          "issue": 374
-        },
-        {
-          "type": "changed",
-          "text": "विंडो दिखते ही उसके टेक्स्ट और आइकन मौजूद होते हैं, और बुकमार्क टूलबार हमेशा चालू हो तो वह जल्दी दिखती है।",
-          "issue": 357
-        },
-        {
-          "type": "changed",
-          "text": "Hune का दूसरी भाषाओं में अनुवाद अब ज़्यादा पूरा है। कोई अनुवाद गलत लगे तो हमें बताएँ।",
-          "issue": 434
-        },
-        {
-          "type": "changed",
-          "text": "टैब और स्पेस के बैकअप दिन के हिसाब से दिखते हैं, और पुरानी अपने आप बनी कॉपियाँ छाँट दी जाती हैं।",
-          "issue": 411
-        },
-        {
-          "type": "changed",
-          "text": "और भी अंदरूनी पेज, जैसे PDF टूल और अनुवाद, अब Hune के रंग अपनाते हैं।",
-          "issue": 412
+          "type": "fixed",
+          "text": "छिपाए गए कुकी बैनर अब पेज को नहीं रोकते और साइट का हेडर स्क्रॉल में गायब नहीं होता।",
+          "issue": 477
         },
         {
           "type": "fixed",
-          "text": "Firefox, Zen, उनसे मिलते-जुलते या Chromium पर बने ब्राउज़र से इंपोर्ट में आए साइन-इन, पुराने ब्राउज़र में क्लिक की गई सेवाओं के लिए, अब बाद में ट्रैकिंग सुरक्षा की वजह से नहीं खोते। Chrome अपनी कुकीज़ लॉक रखता है, इसलिए वे नहीं आतीं।",
+          "text": "किसी साइट के लिए शील्ड बंद करने पर अब उसका कुकी बैनर दिखता है।",
+          "issue": 451
+        },
+        {
+          "type": "fixed",
+          "text": "कुछ साइटें अब टैब के सोने पर आपको साइन आउट नहीं करतीं: टैब का 256 KB तक डेटा आपके डिवाइस पर सहेजा जाता है।",
           "issue": 174
         },
         {
           "type": "fixed",
-          "text": "Opera से इंपोर्ट अब बुकमार्क बार के बाहर रखे बुकमार्क भी लाता है।",
+          "text": "जिस टैब में आप चैट या टिप्पणी में संदेश लिख रहे हैं, वह अब अपने आप नहीं सोता।",
+          "issue": 461
+        },
+        {
+          "type": "fixed",
+          "text": "Hune को शुरू होते ही बंद करने पर अगली बार विज्ञापन ब्लॉकिंग अब गायब नहीं रहती।",
+          "issue": 426
+        },
+        {
+          "type": "fixed",
+          "text": "व्यस्त कंप्यूटर पर शुरू होती विंडो अब पल भर के लिए अतिरिक्त बटन नहीं दिखाती।",
+          "issue": 372
+        },
+        {
+          "type": "fixed",
+          "text": "Vivaldi से आयात अब टैब समूह पढ़ता है और उसके साइड पैनल को टैब के रूप में नहीं खोलता।",
           "issue": 171
         },
         {
           "type": "fixed",
-          "text": "बंद किया गया टैब सूची से तुरंत हट जाता है।",
-          "issue": 184
+          "text": "अंग्रेज़ी में दिखने वाली मेनू पंक्तियाँ अब हिन्दी में हैं।",
+          "issue": 441
         },
         {
           "type": "fixed",
-          "text": "Ctrl+T खोलने पर इंटरफ़ेस अब ऊपर नहीं खिसकता।",
-          "issue": 391
+          "text": "दाएँ से बाएँ भाषाओं में सिर्फ़ आइकन वाले रूप में टैब का कॉलम अब कुछ पिक्सेल खिसका नहीं रहता।",
+          "issue": 468
         },
         {
           "type": "fixed",
-          "text": "साइट टूल का बटन अब साथ में पते के सुझाव नहीं खोलता।",
-          "issue": 370
+          "text": "नया कंटेनर जोड़ना, जैसे बुकमार्क मेनू से, फिर से काम करता है।",
+          "issue": 426
         },
         {
           "type": "fixed",
-          "text": "बुकमार्क किए पेजों पर साइट टूल का आइकन सही दिखता है।",
-          "issue": 368
+          "text": "दिन के रंगों में सुझाव सूची के पते अब आसानी से पढ़े जाते हैं।",
+          "issue": 426
         },
         {
           "type": "fixed",
-          "text": "शुरू होते समय बंद की हुई चीज़ें अब पल भर के लिए नहीं दिखतीं, और नए टैब पेज के बटन दबे हुए नहीं लगते।",
+          "text": "छोटी विंडो में बुकमार्क, इतिहास और मेमोरी पेज अब बाएँ-दाएँ स्क्रॉल नहीं होते।",
+          "issue": 426
+        },
+        {
+          "type": "fixed",
+          "text": "स्प्लिट व्यू में टैब लोड होते समय विंडो छोटी करने पर चुना हुआ टैब अब नहीं बदलता।",
+          "issue": 456
+        },
+        {
+          "type": "fixed",
+          "text": "बंद विंडो अब थोड़ी कम मेमोरी रोककर रखती हैं।",
+          "issue": 426
+        },
+        {
+          "type": "fixed",
+          "text": "एक ही टैब वाली विंडो बंद करने पर अब वह टैब बंद हो जाता है, दूसरी विंडो में नहीं जाता।",
+          "issue": 483
+        },
+        {
+          "type": "added",
+          "text": "Hune का ब्लॉकर अब YouTube वीडियो के विज्ञापन हटाता है, पर वीडियो शुरू होने में कुछ सेकंड लग सकते हैं।",
+          "issue": 407
+        },
+        {
+          "type": "added",
+          "text": "अगर Hune या आपके वेब पेज फ़्रेंच में हों, तो ब्लॉकर filters.adtidy.org से AdGuard की फ़्रेंच सूची जोड़ता है।",
+          "issue": 478
+        },
+        {
+          "type": "added",
+          "text": "अब और कई सहमति टूल के कुकी बैनर छिपाए जाते हैं।",
+          "issue": 477
+        },
+        {
+          "type": "added",
+          "text": "Vivaldi से आयात पर अब वर्कस्पेस स्पेस बनते हैं और नाम वाले टैब स्टैक फ़ोल्डर।",
+          "issue": 171
+        },
+        {
+          "type": "added",
+          "text": "मेमोरी पेज अब Hune का हिस्सा अलग-अलग दिखाता है और हर एक्सटेंशन की खपत माप सकता है।",
+          "issue": 375
+        },
+        {
+          "type": "changed",
+          "text": "बाद के लॉन्च और नई विंडो जल्दी खुलती हैं; पहला लॉन्च, अपडेट के बाद भी, थोड़ा धीमा है।",
+          "issue": 357
+        },
+        {
+          "type": "changed",
+          "text": "ब्लॉकर अब Google Tag Manager को लोड होने देता है क्योंकि कई साइटें इसी से कुकी बैनर लाती हैं; Google को यह अनुरोध मिलता है।",
+          "issue": 451
+        },
+        {
+          "type": "removed",
+          "text": "वेब पेजों को अब वह प्लगइन स्टोर नहीं दिया जाता जो काम नहीं करता था।",
+          "issue": 473
+        },
+        {
+          "type": "removed",
+          "text": "शॉर्टकट सूची से Ctrl+Shift+N हटा दिया गया है; निजी विंडो Ctrl+Shift+P से खुलती है।",
+          "issue": 426
+        }
+      ],
+      "ar": [
+        {
+          "type": "fixed",
+          "text": "لم تعد لافتات ملفات تعريف الارتباط المخفية تجمّد الصفحة أو تجعل رأس الموقع يختفي عند التمرير.",
+          "issue": 477
+        },
+        {
+          "type": "fixed",
+          "text": "عند إيقاف الدرع لموقع ما، تظهر الآن لافتة ملفات تعريف الارتباط الخاصة به.",
+          "issue": 451
+        },
+        {
+          "type": "fixed",
+          "text": "لم تعد بعض المواقع تسجّل خروجك عند سكون علامة التبويب: يُحفظ على جهازك ما يصل إلى 256 كيلوبايت من بياناتها.",
+          "issue": 174
+        },
+        {
+          "type": "fixed",
+          "text": "لم تعد علامة التبويب التي تكتب فيها رسالة في محادثة أو تعليق تدخل في السكون من تلقاء نفسها.",
+          "issue": 461
+        },
+        {
+          "type": "fixed",
+          "text": "لم يعد إغلاق Hune فور تشغيله يترك التشغيل التالي دون حجب للإعلانات.",
+          "issue": 426
+        },
+        {
+          "type": "fixed",
+          "text": "على حاسوب مشغول، لم تعد النافذة عند بدء تشغيلها تعرض أزرارًا زائدة للحظة.",
           "issue": 372
         },
         {
           "type": "fixed",
-          "text": "केवल आइकन वाले मोड में स्पेस मेनू नाम दिखाता है, और टूलटिप उसे नहीं ढकते।",
-          "issue": 371
+          "text": "أصبح الاستيراد من Vivaldi يقرأ مجموعات التبويبات، ولم يعد يفتح لوحاته الجانبية كتبويبات.",
+          "issue": 171
         },
         {
           "type": "fixed",
-          "text": "मेमोरी पेज की गिनतियाँ अब अनूदित हैं, सही बहुवचन के साथ।",
-          "issue": 376
+          "text": "أصبحت أسطر القوائم التي كانت تظهر بالإنجليزية مترجمة إلى الهندية.",
+          "issue": 441
         },
         {
           "type": "fixed",
-          "text": "Hune के भीतर से अपडेट के बाद PDF और वेब पेज फ़ाइलों के अपने आइकन दिखते हैं।",
-          "issue": 153
+          "text": "في اللغات من اليمين إلى اليسار ومع عرض الأيقونات فقط، لم يعد عمود التبويبات يبقى منزاحًا بضعة بكسلات.",
+          "issue": 468
         },
         {
           "type": "fixed",
-          "text": "अपने आप अपडेट बंद होने पर, असफल डाउनलोड अब जाँच को नहीं रोकता और स्वीकार किया अपडेट भुलाया नहीं जाता।",
-          "issue": 366
+          "text": "عادت إضافة حاوية جديدة، من قائمة الإشارات المرجعية مثلًا، إلى العمل.",
+          "issue": 426
         },
         {
           "type": "fixed",
-          "text": "बुकमार्क टूलबार दिखने पर «नया टैब» बटन अपनी पूरी ऊँचाई पर काम करता है।",
-          "issue": 423
+          "text": "أصبحت العناوين في قائمة الاقتراحات أسهل قراءة بألوان النهار.",
+          "issue": 426
         },
         {
           "type": "fixed",
-          "text": "Hune बंद होने पर लिंक खोलने से अब साथ में नए टैब का पेज नहीं खुलता।",
-          "issue": 405
+          "text": "لم تعد صفحات الإشارات المرجعية والسجل والذاكرة تُمرَّر أفقيًا في النوافذ الصغيرة.",
+          "issue": 426
         },
         {
           "type": "fixed",
-          "text": "सेटिंग में आपके स्पेस की सूची फिर दिखती है।",
-          "issue": 403
+          "text": "في العرض المقسّم، لم يعد تصغير النافذة أثناء تحميل التبويبات يغيّر التبويب المحدد.",
+          "issue": 456
         },
         {
           "type": "fixed",
-          "text": "पते की सूची पहले क्लिक से ही आपकी आम साइटें उनके आइकन के साथ दिखाती है, और पेज लोड होते समय Ctrl+T का खाना खाली रहता है।",
-          "issue": 408
+          "text": "أصبحت النوافذ المغلقة تحتفظ بقدر أقل قليلًا من الذاكرة.",
+          "issue": 426
         },
         {
           "type": "fixed",
-          "text": "Ctrl+Shift+Tab टैब स्विचर खोलता है, और कमांड पैलेट का अनुवाद हो गया है।",
-          "issue": 424
+          "text": "إغلاق نافذة فيها لسان واحد يغلق ذلك اللسان الآن، بدلًا من نقله إلى النافذة الأخرى.",
+          "issue": 483
         },
         {
-          "type": "fixed",
-          "text": "जब साइट और Hune के बीच जुड़ने का कोई सुरक्षित तरीका न हो, तो पेज अब यह बताता है, और लिंक से खुले टैब में भी «वापस जाएँ» काम करता है।",
-          "issue": 432
+          "type": "added",
+          "text": "أصبح حاجب Hune يزيل إعلانات فيديوهات YouTube، لكن قد يستغرق بدء الفيديو بضع ثوانٍ.",
+          "issue": 407
         },
         {
-          "type": "fixed",
-          "text": "विंडो खुलते समय पेज वाला हिस्सा अब सफ़ेद या धूसर नहीं चमकता, और निजी विंडो अब दिन के रंगों में शुरू नहीं होतीं।",
-          "issue": 372
+          "type": "added",
+          "text": "إذا كان Hune أو صفحاتك بالفرنسية، يضيف الحاجب قائمة AdGuard الفرنسية المنزَّلة من filters.adtidy.org.",
+          "issue": 478
         },
         {
-          "type": "fixed",
-          "text": "बंद की गई विंडो अपनी मेमोरी लौटा देती है।",
-          "issue": 425
+          "type": "added",
+          "text": "أصبحت لافتات ملفات تعريف الارتباط من أدوات موافقة إضافية تُخفى الآن.",
+          "issue": 477
+        },
+        {
+          "type": "added",
+          "text": "أصبح الاستيراد من Vivaldi يجلب مساحات العمل كمساحات، ورزم التبويبات المسمّاة كمجلدات.",
+          "issue": 171
+        },
+        {
+          "type": "added",
+          "text": "أصبحت صفحة الذاكرة تفصّل حصة Hune، ويمكنها قياس ما تشغله كل إضافة.",
+          "issue": 375
+        },
+        {
+          "type": "changed",
+          "text": "أصبحت مرات التشغيل التالية والنوافذ الجديدة أسرع، أما التشغيل الأول، وبعد التحديث أيضًا، فأبطأ قليلًا.",
+          "issue": 357
+        },
+        {
+          "type": "changed",
+          "text": "يسمح الحاجب الآن بتحميل Google Tag Manager لأن مواقع كثيرة تجلب منه لافتة الكوكيز، وبذلك يتلقى Google هذا الطلب.",
+          "issue": 451
+        },
+        {
+          "type": "removed",
+          "text": "لم يعد يُعرض على صفحات الويب متجر إضافات لم يكن يعمل.",
+          "issue": 473
+        },
+        {
+          "type": "removed",
+          "text": "أُزيل Ctrl+Shift+N من قائمة الاختصارات، وتُفتح النافذة الخاصة بـ Ctrl+Shift+P.",
+          "issue": 426
         }
       ]
     }
