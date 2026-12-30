@@ -288,9 +288,9 @@ async function checkOneTabWindow(
  * window 1 left Work empty in window 2 (its tabs were only in "reopen closed
  * window"). Closing a window while another stays open moves its tabs into
  * the one that stays, each in its own space; a window with a single tab
- * gives nothing (#483); a private window's tabs never move; after a quit with two windows both come back and every tab is
- * there once; closing the last window still brings everything back at the
- * next start.
+ * gives nothing (#483); a private window's tabs never move; after a quit
+ * with two windows both come back and every tab is there once; closing the
+ * last window still brings everything back at the next start.
  */
 export async function checkSpacesWindows(
   bin: string,
