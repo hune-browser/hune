@@ -36,8 +36,7 @@ import {
   start,
 } from "./qa-core.ts";
 import { serve } from "./qa-onboarding.ts";
-import { activate } from "./qa-rc14.ts";
-import { realPointer } from "./qa-sidebar.ts";
+import { activate, realPointer } from "./qa-sidebar.ts";
 
 type M = Session["m"];
 

@@ -45,7 +45,7 @@ import {
   sleep,
   start,
 } from "./qa-core.ts";
-import { realPointer } from "./qa-sidebar.ts";
+import { activate, realPointer } from "./qa-sidebar.ts";
 import { ringOnSide, ringSides } from "./qa-rc13.ts";
 import { decodePng, encodePng, type Image } from "./visual-diff.ts";
 import {
@@ -1550,21 +1550,6 @@ interface History {
   surface: string;
   panel: { x: number; y: number; w: number; h: number };
   dpr: number;
-}
-
-/** Brings the Hune window to the front (CI only: no foreground lock there). */
-export async function activate(): Promise<void> {
-  const script = [
-    `Add-Type -Namespace HuneQa14 -Name Win -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetForegroundWindow(System.IntPtr h); [DllImport("user32.dll")] public static extern void keybd_event(byte k, byte s, int f, System.IntPtr e);'`,
-    `$w = Get-Process hune -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1`,
-    `if ($w) { [HuneQa14.Win]::keybd_event(0x12, 0, 0, [System.IntPtr]::Zero); [void][HuneQa14.Win]::SetForegroundWindow($w.MainWindowHandle); [HuneQa14.Win]::keybd_event(0x12, 0, 2, [System.IntPtr]::Zero) }`,
-  ].join("; ");
-  await new Deno.Command("powershell", {
-    args: ["-NoProfile", "-NonInteractive", "-Command", script],
-    stdout: "null",
-    stderr: "null",
-  }).output();
-  await sleep(400);
 }
 
 /** Copies a rectangle of the screen (device px) to a PNG. */
