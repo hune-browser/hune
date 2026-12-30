@@ -22,6 +22,7 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 const VARIANTS: Record<string, [string, Record<string, unknown>]> = {
   "release-1.0.5": [arg("--release"), {}],
+  "release-1.0.5-ublock": [arg("--release"), {}],
   "hune-on": [arg("--hune"), { "hune.blocker.enabled": true }],
   "hune-off": [arg("--hune"), { "hune.blocker.enabled": false }],
   firefox: [arg("--firefox"), {}],
@@ -30,7 +31,6 @@ const SOURCES = [
   "https://www.youtube.com/@NASA/shorts",
   "https://www.youtube.com/@MrBeast/shorts",
   "https://www.youtube.com/results?search_query=cat+shorts",
-  "https://www.youtube.com/",
 ];
 
 interface B {
@@ -58,6 +58,10 @@ async function start(exe: string, profile: string): Promise<B> {
 
 /** The Shorts on screen, in order: their id and where to click. */
 const LIST = `
+  const [top] = [...document.querySelectorAll('a[href^="/shorts/"]')].filter((a) => a.getBoundingClientRect().height > 120);
+  if (top && scrollY < 10 && top.getBoundingClientRect().top > 200) {
+    scrollBy({ top: top.getBoundingClientRect().top - 120, behavior: "instant" });
+  }
   const seen = new Map();
   for (const a of document.querySelectorAll('a[href^="/shorts/"]')) {
     const id = a.getAttribute("href").split("/")[2].split("?")[0];
@@ -79,13 +83,17 @@ const STATE = `
   try { video = player?.getVideoData?.()?.video_id ?? null; } catch (e) { video = "error " + e; }
   const reels = [...d.querySelectorAll("ytd-reel-video-renderer")];
   const idOf = (r) => { try { return r.data?.command?.reelWatchEndpoint?.videoId ?? r.data?.navigationEndpoint?.reelWatchEndpoint?.videoId ?? /vi(?:_webp)?\\/([\\w-]{11})/.exec(r.innerHTML)?.[1] ?? null; } catch (e) { return "error"; } };
-  const mid = document.elementFromPoint(innerWidth / 2 - 40, innerHeight / 2)?.closest("ytd-reel-video-renderer");
+  // The Short in the middle of the page, whatever YouTube calls its element.
+  let mid = null;
+  for (let e = document.elementFromPoint(innerWidth / 2 - 40, innerHeight / 2); e && e !== document.body && !mid; e = e.parentElement) {
+    mid = /\\/vi(?:_webp)?\\/([\\w-]{11})\\//.exec(e.outerHTML)?.[1] ?? null;
+  }
   const v = d.querySelector("#shorts-player video");
   const box = d.querySelector("#shorts-container");
   return {
     path: location.pathname + location.search,
     active: reels.filter((r) => r.hasAttribute("is-active")).map((r) => [r.id, idOf(r)]),
-    middle: mid ? [mid.id, idOf(mid.wrappedJSObject ?? mid)] : null,
+    middle: mid,
     video, playing: v ? !v.paused && v.readyState > 2 : null, at: v ? Math.round(v.currentTime * 10) / 10 : null,
     reels: reels.length, scroll: box?.scrollTop ?? null, title: document.title,
     message: (d.querySelector("#shorts-player .ytp-error, yt-playability-error-supported-renderers")?.innerText ?? "").slice(0, 90),
@@ -135,10 +143,25 @@ async function note(
   const last = states.at(-1)! as Record<string, unknown>;
   const url = String(last.path).includes(id);
   const video = last.video === null ? null : last.video === id;
-  Object.assign(row, { clicked: id, urlRight: url, videoRight: video, states });
+  const brief = states.some((s) =>
+    (String(s.path).startsWith("/shorts/") && !String(s.path).includes(id)) ||
+    (String(s.path).includes(id) && s.video && s.video !== id)
+  );
+  Object.assign(row, {
+    clicked: id,
+    urlRight: url,
+    videoRight: video,
+    middleRight: last.middle === null ? null : last.middle === id,
+    otherBriefly: brief,
+    states,
+  });
   rows.push(row);
   console.log(JSON.stringify({ ...row, states: undefined, last }));
-  if ((!url || video === false || shots < 12) && shots++ < 60) {
+  const first = !rows.some((r) =>
+    r !== row && r.clicked && r.variant === row.variant &&
+    r.source === row.source
+  );
+  if ((!url || !video || row.middleRight === false || first) && shots++ < 80) {
     try {
       Deno.writeFileSync(
         path.join(out, `${rows.length}-${row.variant}.png`),
@@ -169,6 +192,19 @@ for (let round = 0; round < rounds; round++) {
     const { m, child } = await start(exe, profile);
     try {
       await m.setContext("chrome");
+      if (variant.endsWith("ublock")) {
+        await m.send("Addon:Install", {
+          path: path.resolve(arg("--xpi")),
+          temporary: false,
+        });
+        await sleep(60000);
+        rows.push({
+          variant,
+          blocker: await m.executeScript(
+            `return ChromeUtils.importESModule("resource://hune-modules/HuneBlocker.sys.mjs").HuneBlocker.state();`,
+          ),
+        });
+      }
       if (variant === "hune-on" || variant === "release-1.0.5") {
         let state = "";
         for (let i = 0; i < 120 && state !== "on"; i++) {
@@ -182,7 +218,7 @@ for (let round = 0; round < rounds; round++) {
       }
       await sleep(5000);
       await m.executeScript(
-        `const t = gBrowser.addTrustedTab("about:blank"); gBrowser.selectedTab = t; for (const o of [...gBrowser.tabs]) if (o !== t) gBrowser.removeTab(o); return 1;`,
+        `window.maximize(); const t = gBrowser.addTrustedTab("about:blank"); gBrowser.selectedTab = t; for (const o of [...gBrowser.tabs]) if (o !== t) gBrowser.removeTab(o); return 1;`,
       );
       await sleep(1000);
       const [first] = await m.send("WebDriver:GetWindowHandles") as string[];
@@ -207,8 +243,16 @@ for (let round = 0; round < rounds; round++) {
           console.log(variant, source, JSON.stringify(page), there.length);
           rows.push({ variant, source, page, list: there.map((s) => s.id) });
           // One after the other in the same page: a click, back, another click.
-          for (const n of [3, 1, 4, 2, 0]) {
-            const s = (await list())[n];
+          for (const n of [3, 1, 4, 2, 0, 5]) {
+            const shown = await list();
+            // The last one: from two screens further down.
+            if (n === 5) {
+              await m.executeScript(
+                "scrollBy({ top: innerHeight * 2, behavior: 'instant' }); return 1;",
+              );
+              await sleep(3000);
+            }
+            const s = n === 5 ? (await list()).at(-1) : shown[n];
             if (!s) continue;
             await click(m, s.x, s.y);
             await note(m, { variant, round, source, how: "click", n }, s.id);
@@ -293,15 +337,17 @@ const table: Record<string, number[]> = {};
 for (const r of rows) {
   if (!r.clicked) continue;
   const k = `| ${r.variant} | ${r.source} | ${r.how} |`;
-  const t = table[k] ??= [0, 0, 0, 0];
+  const t = table[k] ??= [0, 0, 0, 0, 0, 0];
   t[0]++;
   if (!r.urlRight) t[1]++;
   if (r.videoRight === false) t[2]++;
   if (r.videoRight === null) t[3]++;
+  if (r.middleRight === false) t[4]++;
+  if (r.otherBriefly) t[5]++;
 }
 Deno.writeTextFileSync(
   path.join(out, "results.md"),
-  "| Browser | Page | How | Clicks | Other address | Other video | No player |\n| --- | --- | --- | --- | --- | --- | --- |\n" +
+  "| Browser | Page | How | Clicks | Other address | Other video | No player | Other in the middle | Another for a moment |\n| --- | --- | --- | --- | --- | --- | --- | --- | --- |\n" +
     Object.entries(table).map(([k, t]) => `${k} ${t.join(" | ")} |`).join("\n"),
 );
 console.log(Deno.readTextFileSync(path.join(out, "results.md")));
