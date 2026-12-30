@@ -49,9 +49,9 @@ import {
   start,
 } from "./qa-core.ts";
 import { openWelcome, plant, serve, unplant } from "./qa-onboarding.ts";
-import { activate, screenPng } from "./qa-rc14.ts";
+import { screenPng } from "./qa-rc14.ts";
 import { MARKS_SCRIPT, marksFaults } from "./qa-rc17pages.ts";
-import { realPointer } from "./qa-sidebar.ts";
+import { activate, realPointer } from "./qa-sidebar.ts";
 
 type M = Session["m"];
 

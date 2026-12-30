@@ -34,10 +34,10 @@ import {
   sleep,
   start,
 } from "./qa-core.ts";
-import { activate, screenPng } from "./qa-rc14.ts";
+import { screenPng } from "./qa-rc14.ts";
 import { ROW_SPACE } from "./qa-rc17spacing.ts";
 import { PANEL, type PanelMeasure, sitePanelFaults } from "./qa-rc18.ts";
-import { realPointer } from "./qa-sidebar.ts";
+import { activate, realPointer } from "./qa-sidebar.ts";
 import {
   parseIco,
   PRIVATE_ICON_GROUP,

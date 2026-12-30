@@ -46,6 +46,27 @@ export function realPointer(): string | null {
   return null;
 }
 
+/**
+ * Brings the Hune window to the front (CI only), before a check moves the
+ * real cursor. After a check that typed or clicked, Windows may open the next
+ * window behind the runner's own terminal, which then gets the clicks; and
+ * window.focus() does not raise it. It presses Alt: a check that must not
+ * open the menu bar sets ui.key.menuAccessKeyFocuses to false.
+ */
+export async function activate(): Promise<void> {
+  const script = [
+    `Add-Type -Namespace HuneQa14 -Name Win -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetForegroundWindow(System.IntPtr h); [DllImport("user32.dll")] public static extern void keybd_event(byte k, byte s, int f, System.IntPtr e);'`,
+    `$w = Get-Process hune -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1`,
+    `if ($w) { [HuneQa14.Win]::keybd_event(0x12, 0, 0, [System.IntPtr]::Zero); [void][HuneQa14.Win]::SetForegroundWindow($w.MainWindowHandle); [HuneQa14.Win]::keybd_event(0x12, 0, 2, [System.IntPtr]::Zero) }`,
+  ].join("; ");
+  await new Deno.Command("powershell", {
+    args: ["-NoProfile", "-NonInteractive", "-Command", script],
+    stdout: "null",
+    stderr: "null",
+  }).output();
+  await sleep(400);
+}
+
 /** Moves the Windows cursor to a point of the screen, in device pixels. */
 export async function moveCursor(x: number, y: number): Promise<void> {
   const script =
@@ -134,12 +155,17 @@ export async function checkCompactReveal(
 ): Promise<string | void> {
   const skip = realPointer();
   if (skip) return skip;
-  const s = await start(bin, { headed: true, prefs: QUIET_START });
+  const s = await start(bin, {
+    headed: true,
+    // activate() presses Alt: no menu bar.
+    prefs: { ...QUIET_START, "ui.key.menuAccessKeyFocuses": false },
+  });
   const { m } = s;
   const fail = (what: string, got: unknown, severity: Severity) =>
     f.push(finding("compact-reveal", what, JSON.stringify(got), severity));
   try {
     await sleep(2500);
+    await activate();
     for (const mode of ["left", "full"]) {
       await setPref(m, "hune.compact.mode", mode);
       await setPref(m, "hune.compact.enabled", true);
