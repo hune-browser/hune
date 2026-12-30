@@ -35,6 +35,9 @@ Day-to-day commands: `dev-loop.md`.
 9. Never fix a flake by loosening an assertion, raising a tolerance or a
    timeout without a measured reason, or skipping the check. Fix the race:
    wait for the state the check needs, not for a time.
+10. A check that moves the real cursor calls `activate()` (`qa-sidebar.ts`)
+    first: after a check that typed or clicked, the runner's own terminal can
+    stay in front of the next window and take its clicks.
 
 ## What the workflows enforce
 
