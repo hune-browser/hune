@@ -34,7 +34,7 @@
         "selectFolder": "اختيار مجلد",
         "selected": "محدد",
         "enableSlideshow": "تفعيل عرض الشرائح",
-        "slideshowInterval": "الفاصل الزمني لعرض الشرائح",
+        "slideshowInterval": "الفاصل الزمني (بالثواني)",
         "floorpStart": "Hune Start",
         "disableFloorpStart": "تعطيل Hune Start (استخدام about:newtab الكلاسيكية)",
         "disableFloorpStartDescription": "عند التفعيل، ستُستبدل Hune Start بعلامة تبويب Firefox الجديدة / الصفحة الرئيسية الكلاسيكية.",
