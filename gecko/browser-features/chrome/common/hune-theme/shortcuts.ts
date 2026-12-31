@@ -35,6 +35,28 @@ export const SPACE_KEYS: ({ id: string } & Combo)[] = [
   { id: "hune-key-space-new", key: " ", modifiers: "accel,shift" },
 ];
 
+/**
+ * SPACE_KEYS on this system (Services.appinfo.OS). macOS: Cmd+Option+arrows
+ * are Firefox's previous and next tab, so Control takes Option's place.
+ * Linux: GNOME and others switch virtual desktops with Ctrl+Alt+arrows, so
+ * Page Up and Page Down.
+ */
+export function spaceKeys(os: string): typeof SPACE_KEYS {
+  const [next, prev, ...rest] = SPACE_KEYS;
+  if (os === "Darwin") {
+    const modifiers = "accel,control";
+    return [{ ...next, modifiers }, { ...prev, modifiers }, ...rest];
+  }
+  if (os === "Linux") {
+    return [
+      { ...next, keycode: "VK_PAGE_DOWN" },
+      { ...prev, keycode: "VK_PAGE_UP" },
+      ...rest,
+    ];
+  }
+  return SPACE_KEYS;
+}
+
 /** Hune's changeable shortcuts: Firefox's <key> they start on, Hune's own id. */
 export const HUNE_SHORTCUTS: Record<string, { firefox: string; own: string }> =
   {
@@ -94,7 +116,7 @@ export function applyShortcuts(doc: Document): () => void {
     );
     const next = doc.createXULElement("keyset");
     next.id = "hune-keyset";
-    for (const k of SPACE_KEYS) {
+    for (const k of spaceKeys(Services.appinfo.OS)) {
       const key = doc.createXULElement("key");
       key.id = k.id;
       if (k.key) key.setAttribute("key", k.key);
