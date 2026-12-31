@@ -70,6 +70,9 @@
     return a;
   }
 
+  const { keysFor } = ChromeUtils.importESModule(
+    "resource://hune-modules/HuneSystem.mjs",
+  );
   const title = document.getElementById("wn-title");
   title.textContent = `v${VERSION}`;
   document.title = t("What's new in Hune {version}").replace(
@@ -136,7 +139,7 @@
         list.append(
           ...group.lines.map((line) => {
             const li = document.createElement("li");
-            li.append(line.text);
+            li.append(keysFor(line.text));
             if (line.issue) {
               li.append(
                 " (",

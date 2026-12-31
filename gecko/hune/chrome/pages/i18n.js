@@ -60,7 +60,13 @@
 
   let dict = dictionary(current);
   const has = (en) => Object.hasOwn(dict, en);
-  const t = (en) => (has(en) ? dict[en] : en);
+  // Linux and macOS read their own words and keys (HuneSystem.mjs).
+  const system = globalThis.ChromeUtils?.importESModule(
+    "resource://hune-modules/HuneSystem.mjs",
+  );
+  const lookup = (en) => (has(en) ? dict[en] : en);
+  const t = (en) => (system ? system.systemText(en, lookup) : lookup(en));
+  const changes = (en) => has(en) || t(en) !== en;
 
   // What translate() replaced, so setLanguage() can start again from the
   // English text.
@@ -75,28 +81,28 @@
     for (const node of nodes) {
       const raw = textOriginals.get(node) ?? node.nodeValue;
       const key = raw.replace(/\s+/g, " ").trim();
-      if (!key || !has(key)) continue;
+      if (!key || !changes(key)) continue;
       if (!textOriginals.has(node)) textOriginals.set(node, raw);
       // Keep the surrounding spaces of inline text (e.g. after <strong>).
-      const lead = /^\s/.test(raw) && !/^[,.:;，。：、]/.test(dict[key])
+      const lead = /^\s/.test(raw) && !/^[,.:;，。：、]/.test(t(key))
         ? " "
         : "";
       const trail = /\s$/.test(raw) ? " " : "";
-      node.nodeValue = lead + dict[key] + trail;
+      node.nodeValue = lead + t(key) + trail;
     }
     for (const attr of ATTRS) {
       for (const el of rootNode.querySelectorAll(`[${attr}]`)) {
         const saved = attrOriginals.get(el) ?? {};
         const v = saved[attr] ?? el.getAttribute(attr);
-        if (!has(v)) continue;
+        if (!changes(v)) continue;
         attrOriginals.set(el, { ...saved, [attr]: v });
-        el.setAttribute(attr, dict[v]);
+        el.setAttribute(attr, t(v));
       }
     }
     // The default text of a field (the attribute, not what was typed).
     for (const el of rootNode.querySelectorAll("input[value]")) {
       const v = el.getAttribute("value");
-      if (has(v)) el.setAttribute("value", dict[v]);
+      if (changes(v)) el.setAttribute("value", t(v));
     }
   }
 
@@ -134,21 +140,21 @@
     while (walker.nextNode()) {
       const node = walker.currentNode;
       const raw = textOriginals.get(node);
-      if (raw !== undefined && !has(raw.replace(/\s+/g, " ").trim())) {
+      if (raw !== undefined && !changes(raw.replace(/\s+/g, " ").trim())) {
         node.nodeValue = raw;
       }
     }
     for (const attr of ATTRS) {
       for (const el of document.body.querySelectorAll(`[${attr}]`)) {
         const v = attrOriginals.get(el)?.[attr];
-        if (v !== undefined && !has(v)) el.setAttribute(attr, v);
+        if (v !== undefined && !changes(v)) el.setAttribute(attr, v);
       }
     }
   }
 
   document.documentElement.lang = current;
   if (RTL.has(current)) document.documentElement.dir = "rtl";
-  if (has(document.title)) document.title = dict[document.title];
+  if (changes(document.title)) document.title = t(document.title);
   translate(document.body);
 
   globalThis.HuneI18n = {

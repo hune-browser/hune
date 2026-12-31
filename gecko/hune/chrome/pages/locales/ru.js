@@ -1203,4 +1203,21 @@ globalThis.HuneLocales.ru = {
   "{n} tabs, all asleep|few": "{n} вкладки, все спят",
   "your {n} spaces|one": "ваше {n} пространство",
   "your {n} spaces|few": "ваши {n} пространства",
+
+  // Linux and macOS (modules/HuneSystem.mjs).
+  "Hune is not your default browser yet. Use the button to choose it.": "Hune пока не ваш браузер по умолчанию. Выберите его с помощью кнопки.",
+  "Pick Hune as your default browser in your system's settings.": "Выберите Hune браузером по умолчанию в настройках системы.",
+  "Like the system": "Как в системе",
+  "Follows the system's mode": "Следует режиму системы",
+  "Sites that have a dark look show it at night in Hune. Off: they follow the system's mode.": "Сайты с тёмным оформлением показывают его в Hune ночью. Выключено: они следуют режиму системы.",
+  "Use the system's settings": "Использовать настройки системы",
+  "Blur, the see-through window frame and wide shadows. On is lighter for the graphics card and smoother when you move the window. Automatic follows the system's transparency effects.": "Размытие, полупрозрачная рамка окна и широкие тени. Включено — меньше нагрузка на видеокарту и плавнее перемещение окна. «Автоматически» следует эффектам прозрачности системы.",
+  "A fixed size ignores the system's scale and also scales pages. Like the system follows the display scaling.": "Фиксированный размер не учитывает масштаб системы и меняет также масштаб страниц. «Как в системе» следует масштабу экрана.",
+  "This size is well below the system's scale ({w} %): the interface may look too small.": "Этот размер намного меньше масштаба системы ({w} %): интерфейс может выглядеть слишком мелким.",
+  "This size is well above the system's scale ({w} %): the interface may look too big.": "Этот размер намного больше масштаба системы ({w} %): интерфейс может выглядеть слишком крупным.",
+  "Together with the default zoom, pages come out much smaller than at the system's scale ({w} %).": "Вместе с масштабом по умолчанию страницы получаются намного меньше, чем при масштабе системы ({w} %).",
+  "Together with the default zoom, pages come out much larger than at the system's scale ({w} %).": "Вместе с масштабом по умолчанию страницы получаются намного крупнее, чем при масштабе системы ({w} %).",
+  "With previews of your tabs.": "С предпросмотром ваших вкладок.",
+  "The figure is the private memory of each Hune process, added up.": "Это сумма частной памяти всех процессов Hune.",
+  "Use ⌘, ⌥ or ⌃ with a letter or a digit, or a function key.": "Используйте ⌘, ⌥ или ⌃ с буквой или цифрой либо функциональную клавишу.",
 };

@@ -12,6 +12,11 @@
 // hune/chrome/pages/shortcut-data.js (HuneKeyNames) and a test keeps the two
 // equal.
 
+import {
+  macKeys,
+  systemName,
+} from "../../../../hune/chrome/modules/HuneSystem.mjs";
+
 /** The key words a combo can hold. A letter, a digit, F1 to F24 or a symbol is its own name. */
 export const KEY_TOKENS = [
   "Ctrl",
@@ -249,11 +254,13 @@ export function keyName(token: string, lang: string): string {
   return (names as Record<string, string>)[token] ?? token;
 }
 
-/** "Ctrl+Shift+P" in a language: "Ctrl+Maj+P" in French. */
+/** "Ctrl+Shift+P" in a language: "Ctrl+Maj+P" in French; "⇧⌘P" on a Mac. */
 export function localKeys(
   combo: string,
   lang: string,
   separator = "+",
+  os: string = systemName(),
 ): string {
-  return combo.split("+").map((k) => keyName(k, lang)).join(separator);
+  const text = combo.split("+").map((k) => keyName(k, lang)).join(separator);
+  return os === "Darwin" ? macKeys(text) : text;
 }
