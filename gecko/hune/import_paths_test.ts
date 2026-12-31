@@ -78,11 +78,21 @@ function load(os: string, home: string) {
             ChromeProfileMigrator: FakeMigrator,
             ChromiumProfileMigrator: FakeMigrator,
             BraveProfileMigrator: FakeMigrator,
+            ChromiumEdgeMigrator: FakeMigrator,
+            OperaProfileMigrator: FakeMigrator,
+            VivaldiProfileMigrator: FakeMigrator,
           };
         }
         return {
           MigrationUtils: {
-            availableMigratorKeys: ["chrome", "chromium", "brave"],
+            availableMigratorKeys: [
+              "chrome",
+              "chromium",
+              "brave",
+              "chromium-edge",
+              "opera",
+              "vivaldi",
+            ],
             getMigrator: () => Promise.resolve(null),
             resourceTypes: {
               BOOKMARKS: 1,
@@ -129,6 +139,11 @@ const CASES = [
     "brave",
     ".var/app/com.brave.Browser/config/BraveSoftware/Brave-Browser",
   ],
+  ["chromium-edge", ".var/app/com.microsoft.Edge/config/microsoft-edge"],
+  ["opera", "snap/opera/current/.config/opera"],
+  ["opera", ".var/app/com.opera.Opera/config/opera"],
+  ["vivaldi", "snap/vivaldi/current/.config/vivaldi"],
+  ["vivaldi", ".var/app/com.vivaldi.Vivaldi/config/vivaldi"],
 ];
 
 for (const [key, rel] of CASES) {
@@ -142,10 +157,11 @@ for (const [key, rel] of CASES) {
         path.join(home, ...rel.split("/")),
       );
       const { kinds } = found[0].profiles[0];
-      assertEquals(kinds, ["bookmarks", "history"]);
+      assertEquals(kinds, ["bookmarks", "history", "passwords"]);
+      assert(found[0].profiles[0].csvPasswords);
       // CA-16: the page says the sign-ins stay behind off Windows.
       assert(
-        core.importCapabilities(key, kinds, false).cannot.includes("cookies"),
+        core.importCapabilities(key, kinds, true).cannot.includes("cookies"),
       );
     }));
 }
@@ -165,14 +181,16 @@ Deno.test("CA-15 : of two installs, the one used last is read", () =>
   }));
 
 for (
-  const [os, rel] of [
+  const [os, rel, key = "firefox"] of [
     ["Linux", ".mozilla/firefox"],
     ["Linux", "snap/firefox/common/.mozilla/firefox"],
     ["Linux", ".var/app/org.mozilla.firefox/.mozilla/firefox"],
+    ["Linux", ".var/app/org.mozilla.firefox/config/mozilla/firefox"],
     ["Darwin", "Library/Application Support/Firefox"],
+    ["Linux", ".var/app/net.waterfox.waterfox/.waterfox", "waterfox"],
   ]
 ) {
-  Deno.test(`CA-14 : on ${os}, Firefox is found in ${rel}`, () =>
+  Deno.test(`CA-14 : on ${os}, ${key} is found in ${rel}`, () =>
     withHome(async (home) => {
       const root = path.join(home, ...rel.split("/"));
       write(
@@ -181,7 +199,7 @@ for (
       );
       write(path.join(root, "p", "places.sqlite"), "");
       const found = await load(os, home).geckoSources();
-      assertEquals(found.map((s: { key: string }) => s.key), ["firefox"]);
+      assertEquals(found.map((s: { key: string }) => s.key), [key]);
       assertEquals(found[0].profiles[0].kinds, ["bookmarks", "history"]);
     }));
 }

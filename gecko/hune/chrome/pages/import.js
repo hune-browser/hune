@@ -17,9 +17,8 @@
 //    are offered as a list to install from addons.mozilla.org; nothing
 //    installs without a click. Chromium extensions are listed by name only.
 //
-// Passwords that cannot be read directly (all Gecko browsers, Chrome on
-// Windows) come through the browser's own CSV export, read by Firefox's
-// LoginCSVImport. That file holds every password in clear text, so once
+// Passwords (every browser, on every system) come through the browser's
+// own CSV export, read by Firefox's LoginCSVImport. That file holds every password in clear text, so once
 // it is read Hune offers to delete it. The file picker opens only when the
 // user clicks "Choose the passwords file". Passwords and cookies are never
 // logged.
@@ -144,6 +143,22 @@
         ".config/BraveSoftware/Brave-Browser",
         "snap/brave/current/.config/BraveSoftware/Brave-Browser",
         ".var/app/com.brave.Browser/config/BraveSoftware/Brave-Browser",
+      ],
+    },
+    "chromium-edge": {
+      migrator: "ChromiumEdgeMigrator",
+      roots: [".config/microsoft-edge", ".var/app/com.microsoft.Edge/config/microsoft-edge"],
+    },
+    opera: {
+      migrator: "OperaProfileMigrator",
+      roots: [".config/opera", "snap/opera/current/.config/opera", ".var/app/com.opera.Opera/config/opera"],
+    },
+    vivaldi: {
+      migrator: "VivaldiProfileMigrator",
+      roots: [
+        ".config/vivaldi",
+        "snap/vivaldi/current/.config/vivaldi",
+        ".var/app/com.vivaldi.Vivaldi/config/vivaldi",
       ],
     },
   };
@@ -571,8 +586,9 @@
           // user's (chromiumKey).
           const profileDir = OS === "WINNT" ? await chromiumProfileDir(key, p?.id) : null;
           if (profileDir && await chromiumCookieFile(profileDir)) kinds.push("cookies");
-          const csv = core.chromiumPasswordsViaCsv(OS, migrator.showsManualPasswordImport);
-          if (csv && !kinds.includes("passwords")) kinds.push("passwords");
+          // Passwords: through the browser's own CSV export, never the
+          // migrator (Chrome 127+ app-bound encryption, keyrings).
+          if (!kinds.includes("passwords")) kinds.push("passwords");
           kinds = KINDS.map(([k]) => k).filter((k) => kinds.includes(k));
           const chromiumExtensions = await chromiumExtensionList(key, p?.id);
           if (!kinds.length && !chromiumExtensions.length) continue;
@@ -584,7 +600,7 @@
             raw: p ?? "",
             used,
             kinds,
-            csvPasswords: csv || !(bits & MigrationUtils.resourceTypes.PASSWORDS),
+            csvPasswords: true,
           });
         }
         if (!profiles.length) continue;
@@ -615,6 +631,7 @@
         ".config/mozilla/firefox",
         "snap/firefox/common/.mozilla/firefox",
         ".var/app/org.mozilla.firefox/.mozilla/firefox",
+        ".var/app/org.mozilla.firefox/config/mozilla/firefox",
       ],
     },
     {
@@ -636,7 +653,7 @@
       name: "Waterfox",
       win: ["Waterfox"],
       mac: ["Waterfox"],
-      linux: [".waterfox"],
+      linux: [".waterfox", ".var/app/net.waterfox.waterfox/.waterfox"],
     },
   ];
 
