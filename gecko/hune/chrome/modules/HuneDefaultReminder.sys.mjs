@@ -181,7 +181,7 @@ export const HuneDefaultReminder = {
           return false;
         }
       },
-      canMakeDefault: () => HuneDefaultBrowser.registration() !== "",
+      canMakeDefault: () => HuneDefaultBrowser.canMakeDefault(),
     });
     if (result.show) {
       try {

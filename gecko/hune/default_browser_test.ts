@@ -92,14 +92,25 @@ const Cc: Record<string, unknown> = new Proxy({}, {
   },
 });
 
+/** What the system outside Windows is asked, and the environment. */
+const shellCalls: boolean[] = [];
+const env = new Set<string>();
+const app = { platform: "win" };
+
 Object.assign(globalThis, {
   Ci,
   Cc,
   ChromeUtils: {
     defineESModuleGetters(lazy: Record<string, unknown>) {
-      lazy.AppConstants = { platform: "win" };
+      lazy.AppConstants = app;
     },
     importESModule: () => ({
+      ShellService: {
+        setDefaultBrowser(forAllUsers: boolean) {
+          shellCalls.push(forAllUsers);
+          return Promise.resolve();
+        },
+      },
       ctypes: {
         open: () => ({
           declare: (name: string) => (...args: unknown[]) => {
@@ -112,6 +123,7 @@ Object.assign(globalThis, {
     }),
   },
   Services: {
+    env: { exists: (name: string) => env.has(name) },
     dirsvc: {
       get: () => ({
         path: EXE,
@@ -179,6 +191,47 @@ Deno.test("a copy that is not the registered hune.exe opens nothing", () => {
   launched.length = 0;
   assertThrows(() => HuneDefaultBrowser.openSettings());
   assertEquals(launched, []);
+});
+
+/** Runs `f` as on another system, with these environment variables. */
+function on(platform: string, vars: string[], f: () => void) {
+  app.platform = platform;
+  vars.forEach((v) => env.add(v));
+  shellCalls.length = 0;
+  launched.length = 0;
+  try {
+    f();
+  } finally {
+    app.platform = "win";
+    env.clear();
+  }
+}
+
+Deno.test("#155 Linux and macOS: the system's shell service sets the default", () => {
+  registry = {};
+  for (const platform of ["linux", "macosx"]) {
+    on(platform, [], () => {
+      assertEquals(HuneDefaultBrowser.canMakeDefault(), true, platform);
+      HuneDefaultBrowser.openSettings();
+      assertEquals(shellCalls, [false], platform);
+      assertEquals(launched, [], "no Windows address");
+    });
+  }
+});
+
+Deno.test("#155 Flatpak: the sandbox cannot set the default, and nothing pretends to", () => {
+  on("linux", ["FLATPAK_ID"], () => {
+    assertEquals(HuneDefaultBrowser.canMakeDefault(), false);
+    assertThrows(() => HuneDefaultBrowser.openSettings(), Error, "system");
+    assertEquals(shellCalls, []);
+  });
+});
+
+Deno.test("#155 Windows: only a registered copy can, as before", () => {
+  register("HKCU");
+  assertEquals(HuneDefaultBrowser.canMakeDefault(), true);
+  registry = {};
+  assertEquals(HuneDefaultBrowser.canMakeDefault(), false);
 });
 
 Deno.test("the address is a Settings page, not a path", () => {

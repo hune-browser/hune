@@ -12,6 +12,12 @@
 // leaves that helper out (hune/apply.ts, UNUSED_FILES), so the call fails.
 // Checking whether Hune is the default still uses the shell service.
 //
+// Linux and macOS have no registration: Gecko's ShellService sets the
+// default there (GIO's mimeapps.list, which matches the desktop entry whose
+// command is this binary; macOS asks the user to confirm). A Flatpak cannot
+// set the host's default from its sandbox: the user picks Hune in the
+// system's own settings.
+//
 // The registration's document icons are also put right here at launch
 // (fixFileIcons): only the installer writes them, an in-app update does not.
 
@@ -142,9 +148,16 @@ export const HuneDefaultBrowser = {
     return "";
   },
 
+  /** Whether "Make default" can do something in this copy. */
+  canMakeDefault() {
+    if (lazy.AppConstants.platform === "win") return this.registration() !== "";
+    return !Services.env.exists("FLATPAK_ID");
+  },
+
   /**
-   * Opens Settings > Default apps on Hune's entry. Throws when this copy is
-   * not registered: there would be nothing to pick there.
+   * Windows: opens Settings > Default apps on Hune's entry. Elsewhere: asks
+   * the system to make Hune the default. Throws when this copy cannot: not
+   * registered (there would be nothing to pick there), or a Flatpak.
    *
    * The address goes to Windows' own handler for ms-settings: (the external
    * protocol service, which calls ShellExecute), not to explorer.exe as an
@@ -152,6 +165,20 @@ export const HuneDefaultBrowser = {
    * hune.exe, the install's own hune\ folder (bugs-coeur B2).
    */
   openSettings() {
+    if (lazy.AppConstants.platform !== "win") {
+      if (!this.canMakeDefault()) {
+        throw new Error(
+          "a Flatpak cannot set the default: pick Hune in the system's settings",
+        );
+      }
+      const { ShellService } = ChromeUtils.importESModule(
+        "moz-src:///browser/components/shell/ShellService.sys.mjs",
+      );
+      ShellService.setDefaultBrowser(false).catch((e) =>
+        console.error(`[hune-default] ${e}`)
+      );
+      return;
+    }
     const scope = this.registration();
     if (!scope) {
       throw new Error("this copy of Hune is not installed (no registration)");
