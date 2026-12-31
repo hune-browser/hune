@@ -2971,11 +2971,23 @@
         b.hidden = Boolean(isDefault);
       } catch (_) { /* portable build without shell service */ }
     };
-    b.addEventListener("click", () => {
+    b.addEventListener("click", async () => {
       try {
-        ChromeUtils.importESModule(
+        const { HuneDefaultBrowser } = ChromeUtils.importESModule(
           "resource://hune-modules/HuneDefaultBrowser.sys.mjs",
-        ).HuneDefaultBrowser.openSettings();
+        );
+        // Linux and macOS say how it went (HuneSystem words them).
+        if (System.systemName() !== "WINNT" && HuneDefaultBrowser.makeDefault) {
+          const result = await HuneDefaultBrowser.makeDefault();
+          hint.textContent = result === "done"
+            ? t("Hune is your default browser")
+            : result === "asked"
+            ? t("Pick Hune in Windows' default apps.")
+            : t("Use the installed version for this.");
+          b.hidden = result === "done";
+          return;
+        }
+        HuneDefaultBrowser.openSettings();
         hint.textContent = t("Pick Hune in Windows' default apps.");
       } catch (e) {
         console.error("[HuneSettings] default browser", e);

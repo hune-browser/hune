@@ -221,3 +221,64 @@ Deno.test("on a Mac the top bar keeps room at its far end too", () => {
       .test(read("./chrome/theme/frame.css")),
   );
 });
+
+/** A click on Settings' "Make default" with this system and this module. */
+async function makeDefault(os: string, browser: Record<string, unknown>) {
+  const settings = read("./chrome/pages/settings.js");
+  const from = settings.indexOf("  function renderDefaultBrowser(");
+  const source = settings.slice(from, settings.indexOf("\n  }\n", from) + 4);
+  const hint = { textContent: "" };
+  let click: () => unknown = () => {};
+  const button = {
+    hidden: false,
+    addEventListener: (_: string, f: () => unknown) => click = f,
+  };
+  const render = new Function(
+    "hintOf",
+    "button",
+    "t",
+    "chromeWindow",
+    "ChromeUtils",
+    "System",
+    `${source}; return renderDefaultBrowser;`,
+  )(
+    () => hint,
+    () => button,
+    (en: string) => systemText(en, same, os),
+    () => null,
+    { importESModule: () => ({ HuneDefaultBrowser: browser }) },
+    { systemName: () => os },
+  );
+  render({ append() {} }, {});
+  await click();
+  return { text: hint.textContent, hidden: button.hidden };
+}
+
+Deno.test("Make default says how it went off Windows", async () => {
+  const pick = "Pick Hune as your default browser in your system's settings.";
+  const texts = {
+    done: "Hune is your default browser",
+    asked: "Confirm Hune as your default browser if your system asks.",
+    failed: pick,
+    impossible: pick,
+  };
+  for (const [result, text] of Object.entries(texts)) {
+    const got = await makeDefault("Linux", {
+      makeDefault: () => Promise.resolve(result),
+    });
+    assertEquals(got, { text, hidden: result === "done" }, result);
+  }
+  // Windows keeps openSettings() and its words.
+  const windows = await makeDefault("WINNT", {
+    openSettings() {},
+    makeDefault: () => Promise.reject(new Error("not on Windows")),
+  });
+  assertEquals(windows.text, "Pick Hune in Windows' default apps.");
+  // Before makeDefault() exists, a copy that cannot says where to pick Hune.
+  const old = await makeDefault("Linux", {
+    openSettings() {
+      throw new Error("no registration");
+    },
+  });
+  assertEquals(old.text, pick);
+});
