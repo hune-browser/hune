@@ -137,6 +137,56 @@ export function plistString(text: string, key: string): string | null {
   return re.exec(text)?.[1] ?? null;
 }
 
+/** The runtime's helper apps in Contents/MacOS, with the name each one shows. */
+export const MAC_HELPER_NAMES: Record<string, string> = {
+  "plugin-container.app": "Hune Content",
+  "gpu-helper.app": "Hune GPU Helper",
+  "media-plugin-helper.app": "Hune Media Plugin Helper",
+  "crashreporter.app": "Hune Crash Reporter",
+};
+
+/** Floorp's own icons in the bundle, overwritten with hune.icns. */
+const MAC_REPLACED_ICONS = [
+  "Resources/document.icns",
+  "MacOS/crashreporter.app/Contents/Resources/crashreporter.icns",
+];
+
+/** A .strings file is UTF-16 with a byte order mark in the runtime. */
+function readStrings(file: string): { text: string; encoding: string } {
+  const bytes = Deno.readFileSync(file);
+  const encoding = bytes[0] === 0xff && bytes[1] === 0xfe
+    ? "utf-16le"
+    : bytes[0] === 0xfe && bytes[1] === 0xff
+    ? "utf-16be"
+    : "utf-8";
+  return { text: new TextDecoder(encoding).decode(bytes), encoding };
+}
+
+/** Writes it back in the encoding it was read in. */
+function writeStrings(file: string, text: string, encoding: string): void {
+  if (encoding === "utf-8") return Deno.writeTextFileSync(file, text);
+  const bytes = new Uint8Array(2 + text.length * 2);
+  const view = new DataView(bytes.buffer);
+  const little = encoding === "utf-16le";
+  view.setUint16(0, 0xfeff, little);
+  for (let i = 0; i < text.length; i++) {
+    view.setUint16(2 + i * 2, text.charCodeAt(i), little);
+  }
+  Deno.writeFileSync(file, bytes);
+}
+
+/** Every <name>.lproj/InfoPlist.strings of a bundle's Resources. */
+function rewriteLocalizedNames(resources: string, name: string): void {
+  if (!existsSync(resources)) return;
+  for (const e of Deno.readDirSync(resources)) {
+    if (!e.isDirectory || !e.name.endsWith(".lproj")) continue;
+    const file = path.join(resources, e.name, "InfoPlist.strings");
+    if (!existsSync(file)) continue;
+    const { text, encoding } = readStrings(file);
+    writeStrings(file, rewriteMacInfoPlistStrings(text, name), encoding);
+  }
+}
+
 /**
  * Floorp's Info.plist under Hune's names: bundle name, display name,
  * executable, identifier, icon and version. The other keys (architectures,
@@ -147,8 +197,19 @@ export function rewriteMacInfoPlist(
   version: string,
 ): string {
   let next = text;
+  // The permission prompts and the Finder's "Get Info" line.
+  next = next.replace(
+    /(<key>NS\w+UsageDescription<\/key>\s*<string>)([^<]*)/g,
+    (_, key, value) => key + value.replace(/Floorp|Firefox/g, MACOS_APP_NAME),
+  );
+  // CFBundleIconName names an icon in Assets.car and wins over the .icns.
+  next = next.replace(
+    /\s*<key>CFBundleIconName<\/key>\s*<string>[^<]*<\/string>/,
+    "",
+  );
   for (
     const [key, value] of [
+      ["CFBundleGetInfoString", `${MACOS_APP_NAME} ${version}`],
       ["CFBundleName", MACOS_APP_NAME],
       ["CFBundleDisplayName", MACOS_APP_NAME],
       ["CFBundleExecutable", MACOS_EXECUTABLE],
@@ -163,11 +224,14 @@ export function rewriteMacInfoPlist(
   return next;
 }
 
-/** en.lproj/InfoPlist.strings under Hune's names. */
-export function rewriteMacInfoPlistStrings(text: string): string {
+/** An InfoPlist.strings under Hune's names. */
+export function rewriteMacInfoPlistStrings(
+  text: string,
+  name = MACOS_APP_NAME,
+): string {
   return text.replace(
     /^(CFBundleName|CFBundleDisplayName)(\s*=\s*)"[^"]*";/gm,
-    (_, key, eq) => `${key}${eq}"${MACOS_APP_NAME}";`,
+    (_, key, eq) => `${key}${eq}"${name}";`,
   );
 }
 
@@ -231,16 +295,27 @@ export function rewriteMacBundle(
       ),
     );
   }
-  const infoStrings = path.join(
-    layout.resources,
-    "en.lproj",
-    "InfoPlist.strings",
-  );
-  if (existsSync(infoStrings)) {
-    Deno.writeTextFileSync(
-      infoStrings,
-      rewriteMacInfoPlistStrings(Deno.readTextFileSync(infoStrings)),
-    );
+  rewriteLocalizedNames(layout.resources, MACOS_APP_NAME);
+  // Helper apps: only the names shown. Gecko (XUL) starts them by their
+  // bundle and executable paths, which stay.
+  for (const [bundle, name] of Object.entries(MAC_HELPER_NAMES)) {
+    const contents = path.join(layout.macos, bundle, "Contents");
+    const plist = path.join(contents, "Info.plist");
+    if (!existsSync(plist)) continue;
+    let text = Deno.readTextFileSync(plist);
+    for (const key of ["CFBundleName", "CFBundleDisplayName"]) {
+      text = setPlistString(text, key, name);
+    }
+    Deno.writeTextFileSync(plist, text);
+    rewriteLocalizedNames(path.join(contents, "Resources"), name);
+  }
+  // The compiled asset catalog only holds Floorp's application icon.
+  const assets = path.join(layout.resources, "Assets.car");
+  if (existsSync(assets)) Deno.removeSync(assets);
+  const icon = path.join(layout.resources, `${MACOS_ICON_FILE}.icns`);
+  for (const rel of MAC_REPLACED_ICONS) {
+    const file = path.join(layout.contents, ...rel.split("/"));
+    if (existsSync(icon) && existsSync(file)) Deno.copyFileSync(icon, file);
   }
   return oldExecutable;
 }

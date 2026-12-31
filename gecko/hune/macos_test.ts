@@ -19,6 +19,7 @@ import {
   rewriteMacInfoPlistStrings,
   setPlistString,
 } from "./macos.ts";
+import { macVisibleResidue } from "./residue.ts";
 
 const PLIST = `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -167,6 +168,94 @@ Deno.test("macOS: en.lproj/InfoPlist.strings takes Hune's name", () => {
   const text = 'CFBundleName = "Floorp";\nCFBundleDisplayName = "Floorp";\n';
   const out = rewriteMacInfoPlistStrings(text);
   assertEquals(out, 'CFBundleName = "Hune";\nCFBundleDisplayName = "Hune";\n');
+});
+
+Deno.test("macOS: no Floorp name or icon is left where a user looks", () => {
+  const root = Deno.makeTempDirSync({ prefix: "hune-mac-test-" });
+  try {
+    const app = path.join(root, "Hune.app");
+    const layout = macBundleLayout(app);
+    const write = (rel: string, data: string | Uint8Array) => {
+      const file = path.join(layout.contents, ...rel.split("/"));
+      Deno.mkdirSync(path.dirname(file), { recursive: true });
+      if (typeof data === "string") Deno.writeTextFileSync(file, data);
+      else Deno.writeFileSync(file, data);
+    };
+    const utf16 = (text: string) => {
+      const out = new Uint8Array(2 + text.length * 2);
+      out.set([0xff, 0xfe]);
+      for (let i = 0; i < text.length; i++) out[2 + i * 2] = text.charCodeAt(i);
+      return out;
+    };
+    const read16 = (rel: string) =>
+      new TextDecoder("utf-16le").decode(
+        Deno.readFileSync(path.join(layout.contents, ...rel.split("/"))),
+      );
+    write(
+      "Info.plist",
+      PLIST.replace(
+        "</dict>",
+        `<key>NSCameraUsageDescription</key>
+<string>Only sites you allow within Floorp will be able to use the camera.</string>
+<key>CFBundleGetInfoString</key><string>Floorp 162.0.1</string>
+<key>CFBundleIconName</key>
+<string>AppIcon</string>
+</dict>`,
+      ),
+    );
+    write("MacOS/floorp", "binary");
+    write("MacOS/floorp-app-shim", "binary");
+    write(
+      "Resources/en.lproj/InfoPlist.strings",
+      utf16('CFBundleName = "Floorp";\n'),
+    );
+    write("Resources/Assets.car", "floorp icon");
+    write("Resources/hune.icns", "hune icon");
+    write("Resources/document.icns", "floorp icon");
+    const helper = "MacOS/gpu-helper.app/Contents";
+    write(
+      `${helper}/Info.plist`,
+      `<plist><dict><key>CFBundleExecutable</key><string>Floorp GPU Helper</string>
+</dict></plist>`,
+    );
+    write(
+      `${helper}/Resources/English.lproj/InfoPlist.strings`,
+      utf16('CFBundleName = "Floorp GPU Helper";\n'),
+    );
+
+    rewriteMacBundle(app, { version: "1.0.1" });
+
+    const info = Deno.readTextFileSync(layout.infoPlist);
+    assertEquals(plistString(info, "CFBundleIconName"), null);
+    assertEquals(plistString(info, "CFBundleGetInfoString"), "Hune 1.0.1");
+    assert(info.includes("within Hune will be able"));
+    assertEquals(
+      read16("Resources/en.lproj/InfoPlist.strings"),
+      'CFBundleName = "Hune";\n',
+    );
+    assertEquals(
+      read16(`${helper}/Resources/English.lproj/InfoPlist.strings`),
+      'CFBundleName = "Hune GPU Helper";\n',
+    );
+    assertEquals(
+      existsSyncPath(path.join(layout.resources, "Assets.car")),
+      false,
+    );
+    assertEquals(
+      Deno.readTextFileSync(path.join(layout.resources, "document.icns")),
+      "hune icon",
+    );
+    // What is left is the written exceptions, nothing else.
+    assertEquals(macVisibleResidue(app), []);
+    write("Resources/fr.lproj/InfoPlist.strings", utf16('X = "Firefox";\n'));
+    write("Resources/firefox.icns", "x");
+    assertEquals(macVisibleResidue(app), [
+      "Contents/Resources/firefox.icns",
+      "Contents/Resources/fr.lproj/InfoPlist.strings: Firefox",
+    ]);
+  } finally {
+    Deno.removeSync(root, { recursive: true });
+  }
 });
 
 Deno.test("macOS: a fake Floorp.app bundle is rewritten in place", () => {

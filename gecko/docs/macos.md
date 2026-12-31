@@ -1,9 +1,19 @@
 # Hune on macOS (experimental, issue #140)
 
-State: **packaging path written, not yet run on a Mac**. The workflow
-`.github/workflows/hune-gecko-macos.yml` builds `Hune-<version>-macos-universal.zip`
-on a `macos-15` GitHub runner; its first green run is what proves the
-layout. The app is unsigned.
+State: **built and smoke-tested headless in CI, not yet opened on a real
+Mac**. The workflow `.github/workflows/hune-gecko-macos.yml` builds
+`Hune-<version>-macos-universal.zip` on a `macos-15` GitHub runner, checks its
+signature and both architectures, and starts the unzipped app. The app is
+ad-hoc signed only.
+
+## Upstream names
+
+The bundle shows Hune's name and icon: permission prompts, "Get Info",
+localized names, helper apps, document icons; Floorp's `Assets.car` is
+removed. `hune/residue.ts` fails the build on an upstream name in a file
+name, plist or `.strings` outside `MAC_EXCEPTIONS`: the executables and
+identifiers that Gecko finds by a fixed name (`floorp-app-shim`, the GPU and
+media plugin helpers), which Activity Monitor may still show.
 
 ## How it is built
 
@@ -41,7 +51,7 @@ layout. The app is unsigned.
    `rebrandLauncher` patches `Ablaze`/`Floorp`/`floorp` app-data strings in
    the Mach-O executable, as on Windows/Linux.
 3. `hune/smoke.ts --target macos`: starts `Hune.app/Contents/MacOS/hune`
-   headless, takes a screenshot, and checks the profile went to
+   headless, takes a screenshot, checks that a content process runs, and checks the profile went to
    `~/Library/Application Support/Hune` and never to Floorp's folder.
 
 ## Signing and Gatekeeper
@@ -58,10 +68,6 @@ layout. The app is unsigned.
 
 ## What remains / what needs a real Mac
 
-- The first workflow run: it may fail on the exact `Floorp.app` executable
-  name, `Info.plist` keys, Mach-O launcher strings, or a resource path that
-  differs from the Linux/Windows runtime folder. Each failure names the
-  step; fix on the runner.
 - `HuneUpdate` still has only the Windows swap step: Mac testers download
   the new zip by hand until a macOS swap exists.
 - What cannot be checked from a Mac runner headless: window chrome and

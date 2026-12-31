@@ -1,10 +1,11 @@
 # Hune on Gecko: experimental macOS Hune.app (issue #140).
 #
-# Manual only (`gh workflow run hune-gecko-macos.yml --ref <branch>`), plus
-# pushes to main that touch the macOS packaging files. It mounts the locked
-# universal Floorp dmg with hdiutil, packages Hune.app with
-# hune/package.ts --target macos (iconutil, ditto) and smoke-tests the app
-# headless. The app is unsigned: testers open it with right-click > Open (or
+# Runs by hand (`gh workflow run hune-gecko-macos.yml --ref <branch>`), and on
+# pull requests and main pushes that touch the macOS packaging files. It
+# mounts the locked universal Floorp dmg with hdiutil, packages Hune.app with
+# hune/package.ts --target macos (iconutil, ditto), checks the signature and
+# both architectures, and smoke-tests the app unzipped from the final archive,
+# headless. The app is only ad-hoc signed: testers open it with right-click > Open (or
 # xattr -dr com.apple.quarantine); see gecko/TESTER-mac.md.
 
 name: "Hune Gecko: macOS package"
@@ -85,8 +86,10 @@ jobs:
           done
           ls -l "${zip[0]}"
 
-      - name: Smoke test (headless start, profile in Application Support/Hune)
-        run: deno run -A hune/smoke.ts --target macos --url about:blank
+      - name: Smoke test the unzipped app (real page, content process, profile)
+        run: >-
+          deno run -A hune/smoke.ts --target macos --url https://example.org/
+          --app "$RUNNER_TEMP/unzipped/Hune.app"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: ${{ always() }}

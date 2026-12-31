@@ -46,7 +46,7 @@ import { minifyScripts } from "./minify.ts";
 import { applyStartupLoader } from "./startup-loader.ts";
 import { takeOutPacks } from "./packs.ts";
 import { loadTable, rewriteRuntime } from "./rename.ts";
-import { assertResidue } from "./residue.ts";
+import { assertResidue, macVisibleResidue } from "./residue.ts";
 import {
   hdiutilAttachArgs,
   hdiutilDetachArgs,
@@ -754,7 +754,20 @@ async function main(): Promise<void> {
     }
     // The count can only go down (docs/branding-residue.md): measured on the
     // packed folder, the one the zip and the installer hold.
-    log(assertResidue(finalDir, target).line);
+    // macOS: the whole .app, not only Resources.
+    log(
+      assertResidue(target === "macos" ? appDir : finalDir, target).line,
+    );
+    if (target === "macos") {
+      const seen = macVisibleResidue(appDir);
+      if (seen.length) {
+        throw new Error(
+          `upstream names a Mac user can see (hune/residue.ts):\n${
+            seen.join("\n")
+          }`,
+        );
+      }
+    }
   }
   if (target === "macos") {
     // The bundle was modified (executable, Info.plist, resources): Apple
