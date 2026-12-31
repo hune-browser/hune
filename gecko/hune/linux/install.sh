@@ -69,11 +69,17 @@ put() {
   fi
 }
 
-# The package's desktop entry, its commands pointed at this folder.
+# The package's desktop entry, its commands pointed at this folder. Quoted only
+# if it must be: GIO takes the quotes as part of the program's name when Gecko
+# looks for the entry of the default browser.
+case $dir in
+  *[[:space:]\'\<\>\~\|\&\;\*\?\#\(\)]*) command="\"$dir/hune\"" ;;
+  *) command=$dir/hune ;;
+esac
 while IFS= read -r line; do
   case $line in
     "Exec=hune "*)
-      printf 'Exec="%s/hune" %s\n' "$dir" "${line#Exec=hune }"
+      printf 'Exec=%s %s\n' "$command" "${line#Exec=hune }"
       ;;
     *) printf '%s\n' "$line" ;;
   esac

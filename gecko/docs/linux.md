@@ -34,7 +34,9 @@ is in `~/.hune`.
 `Hune/install.sh` adds, for the current user only and without `sudo`, the
 applications menu entry, its icon and the `hune` command
 (`~/.local/bin/hune`), all pointing at the folder where it is (run it again
-after moving the folder). `Hune/uninstall.sh` removes what it added. Neither
+after moving the folder). With a space in
+that path the entry must quote its command, which Gecko does not recognise:
+"Make default" then writes an entry of its own (`userapp-Hune-*.desktop`). `Hune/uninstall.sh` removes what it added. Neither
 touches a file it did not create, nor the profile.
 
 ## What differs from the Windows package

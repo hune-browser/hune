@@ -256,10 +256,10 @@ Deno.test({
 });
 
 /** A packed folder as the tarball holds it, and an empty home. */
-function unpacked() {
+function unpacked(folder = "my apps") {
   const root = Deno.makeTempDirSync({ prefix: "linux-test-" });
   // A space in the path, as a home folder may have.
-  const dir = path.join(root, "my apps", "Hune");
+  const dir = path.join(root, folder, "Hune");
   const home = path.join(root, "home");
   const icons = path.join(dir, "browser/chrome/icons/default");
   Deno.mkdirSync(icons, { recursive: true });
@@ -401,6 +401,25 @@ Deno.test({
       for (const rel of [ENTRY, ICON, COMMAND]) {
         assertEquals(there(rel), false, rel);
       }
+    } finally {
+      Deno.removeSync(root, { recursive: true });
+    }
+  },
+});
+
+Deno.test({
+  name: "#155 linux: the entry's command is quoted only when it must be",
+  // GIO reads a quoted command as a program named with its quotes.
+  ignore: Deno.build.os === "windows",
+  fn() {
+    const { root, dir, run, at } = unpacked("apps");
+    try {
+      run("install.sh");
+      assert(
+        Deno.readTextFileSync(at(ENTRY)).includes(
+          `\nExec=${Deno.realPathSync(dir)}/hune %u\n`,
+        ),
+      );
     } finally {
       Deno.removeSync(root, { recursive: true });
     }
