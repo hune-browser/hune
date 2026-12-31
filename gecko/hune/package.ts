@@ -43,6 +43,7 @@ import { installLangpacks } from "./langpacks.ts";
 import { packOmni } from "./omni.ts";
 import { findDevUrls } from "./devurls.ts";
 import { minifyScripts } from "./minify.ts";
+import { applyStartupLoader } from "./startup-loader.ts";
 import { takeOutPacks } from "./packs.ts";
 import { loadTable, rewriteRuntime } from "./rename.ts";
 import { assertResidue } from "./residue.ts";
@@ -53,6 +54,7 @@ import {
   MAC_LOOSE_RES,
   MAC_OMNI_ARCHIVES,
   macBundleLayout,
+  MACOS_BUNDLE_ID,
   MACOS_ICON_FILE,
   macPackageName,
   macRuntimeArtifact,
@@ -575,6 +577,11 @@ async function main(): Promise<void> {
   applyFloorpPatches(binDir, target);
   applyFloorpPrefs(binDir);
   injectUi(binDir);
+  log(
+    `start: ${await applyStartupLoader(
+      binDir,
+    )} scripts load their chunks from the startup cache`,
+  );
   if (Deno.args.includes("--skip-langpacks")) {
     // Development only, where archive.mozilla.org cannot be reached: a
     // package without the 11 built-in languages must never be released.
@@ -671,7 +678,7 @@ async function main(): Promise<void> {
     const layout = macBundleLayout(appDir);
     if (existsSync(layout.infoPlist)) {
       const info = Deno.readTextFileSync(layout.infoPlist);
-      if (!info.includes("app.hunebrowser.hune")) {
+      if (!info.includes(MACOS_BUNDLE_ID)) {
         throw new Error("Hune.app Info.plist was not rewritten");
       }
     }
@@ -681,6 +688,21 @@ async function main(): Promise<void> {
   if (target !== "macos") {
     if (existsSync(finalDir)) Deno.removeSync(finalDir, { recursive: true });
     Deno.renameSync(binDir, finalDir);
+    // The icons Explorer shows for .pdf and .html files (the DefaultIcon of
+    // HunePDF and HuneHTML in installer/hune.iss, #153).
+    for (const kind of ["pdf", "html"]) {
+      Deno.copyFileSync(
+        path.join(
+          ROOT,
+          "hune",
+          "branding",
+          "icons",
+          "documents",
+          `${kind}.ico`,
+        ),
+        path.join(finalDir, `hune-${kind}.ico`),
+      );
+    }
   }
   Deno.writeTextFileSync(
     path.join(finalDir, "HUNE-BUILD.txt"),

@@ -1,7 +1,12 @@
 // SPDX-License-Identifier: MPL-2.0
 // @colocated-env browser
 
-import { huneToAbout, trustedHuneTarget } from "../url.ts";
+import {
+  huneToAbout,
+  isHunePage,
+  panelPage,
+  trustedHuneTarget,
+} from "../url.ts";
 import {
   assertEquals,
   runTests,
@@ -63,9 +68,49 @@ function testWebPrincipalNotRedirected(): void {
   );
 }
 
+// Only the History and Bookmarks panels have a Hune page (#281); an
+// extension's panel or the synced tabs go through.
+function testPanelPage(): void {
+  assertEquals(panelPage("viewHistorySidebar"), "about:history", "history");
+  assertEquals(
+    panelPage("viewBookmarksSidebar"),
+    "about:bookmarks",
+    "bookmarks",
+  );
+  assertEquals(panelPage("viewTabsSidebar"), null, "synced tabs");
+  assertEquals(panelPage("constructor"), null, "not a prototype key");
+  assertEquals(panelPage(undefined), null, "no id");
+}
+
+/** The pages that never look asleep: every hune:// page, the new tab. */
+function testIsHunePage(): void {
+  for (
+    const url of [
+      "about:newtab",
+      "about:home",
+      "about:welcome",
+      "about:settings#privacy",
+      "about:history?q=a",
+      "about:addons",
+      "about:HUNE-passwords",
+    ]
+  ) assertEquals(isHunePage(url), true, url);
+  for (
+    const url of [
+      "",
+      "about:blank",
+      "about:support",
+      "https://about.example/about:newtab",
+      "moz-extension://a/newtab.html",
+    ]
+  ) assertEquals(isHunePage(url), false, url || "no address");
+}
+
 export async function runAllTests(): Promise<void> {
   const tests: TestCase[] = [
+    { name: "isHunePage", fn: testIsHunePage },
     { name: "huneToAbout", fn: testHuneToAbout },
+    { name: "panelPage", fn: testPanelPage },
     { name: "web principal not redirected", fn: testWebPrincipalNotRedirected },
   ];
   await runTests("hunePages.test.ts", tests);

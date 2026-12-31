@@ -12,15 +12,14 @@
 //                      new tab, a site with a saved zoom, a notch out soon
 //                      after a notch in; real WM_MOUSEWHEEL notches and
 //                      fine ones; below 100 % still by tenths
-//   rc18-star-panel    the star's bookmark panel stays open (and the star
-//                      shown) while the real pointer goes from the star to
-//                      the panel; the name is edited, Escape and a click
-//                      outside close it; the star folds once the pointer is
-//                      away and the page is not saved; the site panel the
-//                      same way
+//   rc18-star-panel    the bookmark panel, opened from the site tools
+//                      panel's tile (#108), stays open (and the button it
+//                      hangs on shown) while the real pointer goes from the
+//                      button to the panel; the name is edited, Escape and a
+//                      click outside close it; the site panel the same way
 //   rc18-fades         the icons that come and go fade in and out, sampled
 //                      every frame from real cursor moves, typing and
-//                      navigation: copy, star, the field's reload, back and
+//                      navigation: the field's reload, back and
 //                      forward, reload and stop, the zoom pill, the go
 //                      button, a tab's close button; mid-fade shots
 //   rc18-default-bookmarks  no Firefox default bookmark in a new profile
@@ -50,9 +49,9 @@ import {
   start,
 } from "./qa-core.ts";
 import { openWelcome, plant, serve, unplant } from "./qa-onboarding.ts";
-import { activate, screenPng } from "./qa-rc14.ts";
+import { screenPng } from "./qa-rc14.ts";
 import { MARKS_SCRIPT, marksFaults } from "./qa-rc17pages.ts";
-import { realPointer } from "./qa-sidebar.ts";
+import { activate, realPointer } from "./qa-sidebar.ts";
 
 type M = Session["m"];
 
@@ -496,9 +495,10 @@ export async function checkRc18ZoomFree(
 
 // ------------------------------------------------------------ star panel
 
-/** The star, the field and the bookmark panel, as drawn now. */
+/** The button the bookmark panel hangs on (#108: the site tools button,
+ * the star is in its panel), the field and the bookmark panel, as drawn. */
 const STAR_READ = `
-  const box = document.getElementById("star-button-box");
+  const box = document.getElementById("hune-site-tools-button");
   const b = box?.getBoundingClientRect();
   const s = box ? getComputedStyle(box) : null;
   const panel = document.getElementById("editBookmarkPanel");
@@ -592,10 +592,10 @@ export async function checkRc18StarPanel(
         `const b = gBrowser.selectedBrowser.getBoundingClientRect(); return [b.left + 400, b.top + 300];`,
       );
       const field = (await centre(m, "#urlbar"))!;
-      // The pointer comes onto the field: the star shows.
+      // The pointer comes onto the field: the site tools button is there.
       await glide(m, page, field);
       await sleep(500);
-      const star = await centre(m, "#star-button-box");
+      const star = await centre(m, "#hune-site-tools-button");
       const hovered = await read();
       d[`${pass}, field hovered shot`] = await screenShot(
         await chrome(m, URLBAR_RECT),
@@ -603,11 +603,30 @@ export async function checkRc18StarPanel(
       );
       d[`${pass}, field hovered`] = hovered;
       if (!star || !starShown(hovered)) {
-        fail(`${pass}: the star is not shown with the field hovered`, hovered);
+        fail(
+          `${pass}: the site tools button is not shown with the field hovered`,
+          hovered,
+        );
         continue;
       }
-      // A real click on the star opens its panel.
+      // A real click on the button, then on the panel's bookmark tile,
+      // opens the bookmark panel.
       await glide(m, field, star, 4, 30, [pause(120), ...leftClick]);
+      await poll(
+        () =>
+          chrome<string>(
+            m,
+            `return document.getElementById("hune-site-tools-panel")?.state ?? "";`,
+          ),
+        (v) => v === "open",
+        8,
+      );
+      await sleep(400);
+      const tile = await centre(
+        m,
+        '#hune-site-tools-panel .hune-tools-tile[data-tile="bookmark"]',
+      );
+      if (tile) await glide(m, star, tile, 6, 30, [pause(120), ...leftClick]);
       const opened = await poll(read, (r) => r?.panel === "open", 10);
       await sleep(700);
       const onStar = await read();
@@ -617,10 +636,10 @@ export async function checkRc18StarPanel(
       );
       d[`${pass}, panel opened`] = onStar;
       if (onStar.panel !== "open" || !onStar.panelBox) {
-        fail(`${pass}: a click on the star opens no panel`, { opened, onStar });
+        fail(`${pass}: the bookmark tile opens no panel`, { opened, onStar });
         continue;
       }
-      // The pointer goes from the star down to the panel, as a hand does.
+      // The pointer goes from the button down to the panel, as a hand does.
       const target: [number, number] = [
         onStar.panelBox.x + onStar.panelBox.w / 2,
         onStar.panelBox.y + Math.min(90, onStar.panelBox.h / 3),
@@ -633,7 +652,7 @@ export async function checkRc18StarPanel(
         fail(`${pass}: the panel closed as the pointer went to it`, inPanel);
       }
       if (!starShown(inPanel)) {
-        fail(`${pass}: the star folded while its panel is open`, inPanel);
+        fail(`${pass}: the button folded while its panel is open`, inPanel);
       }
       const pr = await chrome<
         { x: number; y: number; w: number; h: number; dpr: number }
@@ -659,8 +678,8 @@ export async function checkRc18StarPanel(
           fail(`${pass}: the name could not be edited in the panel`, typed);
         }
         if (pass === "saved page") {
-          // A click outside, on the page: the panel closes, the star stays
-          // (the page is saved).
+          // A click outside, on the page: the panel closes, the button
+          // stays.
           await glide(m, target, page, 8, 30, [pause(100), ...leftClick]);
         } else {
           await keys(m, ["escape"]);
@@ -673,11 +692,8 @@ export async function checkRc18StarPanel(
         if (away.panel === "open") {
           fail(`${pass}: the panel did not close`, away);
         }
-        if (pass === "saved page" && !starShown(away)) {
-          fail("a saved page: the star does not stay shown", away);
-        }
-        if (pass === "new bookmark" && !away.starred && !starFolded(away)) {
-          fail("not saved: the star stays at rest", away);
+        if (!starShown(away)) {
+          fail(`${pass}: the site tools button does not stay shown`, away);
         }
       }
     }
@@ -723,9 +739,17 @@ export async function checkRc18StarPanel(
 // ------------------------------------------------------------ fades
 
 /**
- * Samples every frame for `ms`: how strongly `sel` is drawn (its opacity
- * times its parents', 0 when not displayed or hidden) and its width. The
- * samples are left on window.__hune18.
+ * Samples how strongly `sel` is drawn (its opacity times its parents', 0
+ * when not displayed or hidden) and its width, as [ms, strength, width]
+ * rows left on window.__hune18, and a promise of them on window.__hune18Wait.
+ *
+ * Once an opacity transition of the element or of a parent starts, the
+ * transitions around it are paused and walked through their own timeline in
+ * 16 ms steps, so the series shows the fade the CSS defines whatever the
+ * load of the machine (a loaded runner paints 2 or 3 frames of a 150 ms
+ * fade, which says nothing about the fade). When no transition ever starts,
+ * the series is what every frame showed for `ms`: a pop still shows as a
+ * jump.
  */
 const SAMPLE = `
   const [sel, ms] = arguments;
@@ -743,15 +767,43 @@ const SAMPLE = `
     if (s.visibility !== "visible" || !b.width || !b.height) return [0, Math.round(b.width * 10) / 10];
     return [Math.round(o * 1000) / 1000, Math.round(b.width * 10) / 10];
   };
+  const chain = () => {
+    const list = [];
+    for (let e = document.querySelector(sel); e && e.nodeType === 1; e = e.parentElement ?? e.getRootNode()?.host) list.push(e);
+    return list;
+  };
   const out = [];
   window.__hune18 = out;
-  const t0 = performance.now();
-  out.push([0, ...read()]);
-  const tick = () => {
-    out.push([Math.round(performance.now() - t0), ...read()]);
-    if (performance.now() - t0 < ms) requestAnimationFrame(tick);
-  };
-  requestAnimationFrame(tick);
+  window.__hune18Wait = new Promise((resolve) => {
+    const t0 = performance.now();
+    out.push([0, ...read()]);
+    const seek = () => {
+      const found = new Set(document.getAnimations());
+      for (const e of chain()) for (const a of e.getAnimations({ subtree: true })) found.add(a);
+      const anims = [...found].filter((a) => a instanceof CSSTransition && a.effect);
+      const endOf = (a) => a.effect.getComputedTiming().endTime;
+      let end = 0;
+      for (const a of anims) {
+        a.pause();
+        end = Math.max(end, endOf(a));
+      }
+      out.length = 1;
+      for (let t = 0; t <= end + 32; t += 16) {
+        for (const a of anims) a.currentTime = Math.min(t, endOf(a));
+        out.push([t + 16, ...read()]);
+      }
+      for (const a of anims) a.finish();
+      resolve(out);
+    };
+    const tick = () => {
+      const caught = chain().some((e) => e.getAnimations().some((a) => a instanceof CSSTransition && a.transitionProperty === "opacity"));
+      if (caught) return seek();
+      out.push([Math.round(performance.now() - t0), ...read()]);
+      if (performance.now() - t0 < ms) requestAnimationFrame(tick);
+      else resolve(out);
+    };
+    requestAnimationFrame(tick);
+  });
   return true;`;
 
 /**
@@ -830,8 +882,7 @@ async function sampled(
 ): Promise<number[][]> {
   await chrome(m, SAMPLE, [sel, ms]);
   await act();
-  await sleep(ms + 300);
-  return await chrome<number[][]>(m, `return window.__hune18;`);
+  return await chrome<number[][]>(m, `return window.__hune18Wait;`);
 }
 
 /**
@@ -955,50 +1006,26 @@ export async function checkRc18Fades(
     const field = (await centre(m, "#urlbar"))!;
     await glide(m, field, page);
     await sleep(800);
-    // The real cursor onto the field and off it.
-    for (const sel of ["#hune-copy-button", "#star-button-box"]) {
-      const name = sel === "#star-button-box" ? "star" : "copy";
-      check(
-        `${name}, cursor onto the field`,
-        await sampled(m, sel, () => glide(m, page, field, 6, 25)),
-        1,
-        true,
-      );
-      check(
-        `${name}, cursor off the field`,
-        await sampled(m, sel, () => glide(m, field, page, 6, 25)),
-        -1,
-        true,
-      );
-    }
-    d.midIn = await midShot(
-      m,
-      "#star-button-box",
-      () => glide(m, page, field, 6, 25),
-      "fade-star-mid-in",
-      URLBAR_RECT,
-    );
-    await sleep(600);
-    d.midOut = await midShot(
-      m,
-      "#star-button-box",
-      () => glide(m, field, page, 6, 25),
-      "fade-star-mid-out",
-      URLBAR_RECT,
-      250,
-    );
-    await sleep(800);
-    // Typing in the field: the icons fold out, the go button comes; Escape
-    // brings them back.
+    // #108: copy and the star are in the site tools panel; the field's
+    // own icon that comes and goes is its reload. Typing in the field: the
+    // site tools button goes with the field's other icons; Escape brings
+    // them back.
     await glide(m, page, field, 6, 25);
     await sleep(500);
     await keys(m, ["ctrl-l"]);
     await sleep(600);
-    check(
-      "star, typing starts",
-      await sampled(m, "#star-button-box", () => keys(m, ["q"]), 1200),
-      -1,
+    await keys(m, ["q"]);
+    await sleep(1200);
+    d.toolsWhileTyping = await chrome<number>(
+      m,
+      `return Math.round(document.getElementById("hune-site-tools-button")?.getBoundingClientRect().width ?? -1);`,
     );
+    if (d.toolsWhileTyping !== 0) {
+      fail(
+        "the site tools button stays while an address is typed",
+        d.toolsWhileTyping,
+      );
+    }
     await keys(m, ["escape", "escape"]);
     await chrome(m, `gBrowser.selectedBrowser.focus(); return true;`);
     await glide(m, field, page, 4, 25);
@@ -1013,6 +1040,15 @@ export async function checkRc18Fades(
       m,
       `return document.documentElement.getAttribute("hune-reload");`,
     );
+    d.midIn = await midShot(
+      m,
+      "#hune-urlbar-reload",
+      () => glide(m, page, field, 6, 25),
+      "fade-reload-mid-in",
+      URLBAR_RECT,
+    );
+    await glide(m, field, page, 6, 25);
+    await sleep(800);
     check(
       "field's reload, cursor onto the field",
       await sampled(

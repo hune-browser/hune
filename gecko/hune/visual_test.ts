@@ -9,6 +9,7 @@ import {
   mergeRuns,
   renderReport,
   type Run,
+  SCREENS,
   sessionBroken,
   shotName,
 } from "./visual.ts";
@@ -398,4 +399,28 @@ Deno.test("visual: a Marionette read timeout ends the session, a page error does
   assert(sessionBroken("Error: Marionette connection closed"));
   assert(!sessionBroken("expected: an error page is shown"));
   assert(!sessionBroken("no answer after 90000 ms"));
+});
+
+Deno.test("visual: an error page whose load never committed is loaded once more (#320)", async () => {
+  for (const id of ["error-cert", "error-network"]) {
+    for (const stuck of [true, false]) {
+      let drawn = !stuck;
+      let loads = 0;
+      const ctx = {
+        open: () => Promise.resolve(),
+        m: {
+          setContext: () => Promise.resolve(),
+          send: () => Promise.resolve({ value: "1" }),
+          executeScript: (script: string) => {
+            if (!script.includes("loadURI")) return Promise.resolve(drawn);
+            loads++;
+            drawn = true;
+            return Promise.resolve({});
+          },
+        },
+      };
+      await SCREENS.find((s) => s.id === id)!.prep(ctx as never);
+      assertEquals(loads, stuck ? 1 : 0, id);
+    }
+  }
 });

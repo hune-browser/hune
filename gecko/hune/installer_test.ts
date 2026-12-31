@@ -365,3 +365,32 @@ Deno.test("hune.iss holds no control character and cleans the browser folder", (
     assert(names.includes(expected), `InstallDelete misses ${expected}`);
   }
 });
+
+Deno.test("#153 PDF and HTML files show their own document icons, not hune.exe's", () => {
+  const icon = (id: string) =>
+    REGISTRY.find((r) => r.Subkey === `Software\\Classes\\${id}\\DefaultIcon`)
+      ?.ValueData;
+  assertEquals(icon("HunePDF"), "{app}\\hune-pdf.ico");
+  assertEquals(icon("HuneHTML"), "{app}\\hune-html.ico");
+  const documents = path.join(
+    path.dirname(SCRIPT),
+    "..",
+    "branding",
+    "icons",
+    "documents",
+  );
+  for (const kind of ["pdf", "html"]) {
+    const b = Deno.readFileSync(path.join(documents, `${kind}.ico`));
+    const count = b[4] | (b[5] << 8);
+    const sizes = new Set<number>();
+    for (let i = 0; i < count; i++) sizes.add(b[6 + i * 16] || 256);
+    for (const s of [16, 24, 32, 48, 256]) {
+      assert(sizes.has(s), `${kind}.ico has no ${s}px image`);
+    }
+  }
+  const pack = Deno.readTextFileSync(new URL("./package.ts", import.meta.url));
+  assert(
+    pack.includes("`hune-${kind}.ico`") && pack.includes('"documents"'),
+    "package.ts puts the document icons next to hune.exe",
+  );
+});

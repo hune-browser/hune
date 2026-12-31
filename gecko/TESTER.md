@@ -45,7 +45,7 @@ Everything a script can see was checked on 2026-12-05
 **Option A: the CI build (recommended).**
 
 1. Open https://github.com/hune-browser/hune/actions and the workflow
-   "Hune Gecko: Windows portable": the last successful run on the `gecko`
+   "Windows package and smoke": the last successful run on the `gecko`
    branch. Sign in to GitHub: artifacts download only for a signed-in
    account. Artifacts are kept 14 days (3 before run 8).
 2. At the bottom, under *Artifacts*: download
@@ -447,7 +447,7 @@ a person can see:
          Choosing Hune there for HTTPS is up to you; if you do, a link
          clicked in another app opens in Hune.
 6. *Paramètres* > *Applications* > *Applications installées*.
-   - [ ] "Hune", "Flukx Studio", version `1.0.1`, Hune's icon.
+   - [ ] "Hune", "Flukx Studio", version `1.0.6`, Hune's icon.
 7. Upgrade: open a few tabs and add a bookmark, close Hune, run the same
    setup again (or a newer one); if the mode is asked, "Installer
    seulement pour moi".
@@ -534,11 +534,10 @@ browsers is read. The importer still lists the browsers it finds on the
 computer (names and profile counts, seen on 2026-12-05); every profile
 name is replaced by "Profile N" before a capture, or no capture is taken.
 
-On GitHub (no build on your side): run the Windows workflow with the test
-pass, `gh run list --workflow hune-gecko-windows.yml`, then
-`gh workflow run hune-gecko-windows.yml --ref <branch> -f test=true`
-(the run has `build`, then `test` and four `visual` shards, theme by scale,
-in parallel, then `visual-merge`; add `-f visual=false` to skip the bench
+On GitHub (no build on your side):
+`gh workflow run hune-gecko-test.yml --ref <branch> -f visual=true`
+(the run has `build`, then `test` and eight `visual` shards, two per theme and
+scale, in parallel, then `visual-merge`; leave `visual` off to skip the bench
 when the interface is untouched). The
 artifact `visual` holds `visual-report.html` and the captures; download it
 and open `visual-report.html`.
@@ -605,6 +604,43 @@ Not covered:
   registered by the installer: on the installed copy of the CI it is taken);
 - animations, hover and focus states (one still capture per screen).
 
+## If a site shows without its styles (#197)
+
+Rare and not reproduced: 19 loads of YouTube signed out (reloads, sleep and
+wake, restarts, uBlock Origin on) all had their styles. What is known: one
+failed request is enough. With YouTube's main style sheet blocked
+(`/s/_/ytmainappweb/_/ss/...`), the page is the one of the report, the logo
+as wide as the window. Gecko does not keep a style sheet cut half way, so an
+ordinary reload brings the styles back, except when the server sent an empty
+one to be cached: then only `Ctrl+Shift+R` does.
+
+When it happens, **before reloading**:
+
+1. Take a screenshot, and note what came just before: a start of Hune, a
+   sleeping tab that woke, the PC out of sleep, a change of network or VPN.
+2. `F12`, "Console". Paste this (the console may ask to type
+   `allow pasting` first); the answer is then on the clipboard:
+
+   ```js
+   copy([...document.querySelectorAll("link[rel=stylesheet]")].map((l) => {
+     let rules = "no sheet";
+     try { if (l.sheet) rules = l.sheet.cssRules.length; } catch { rules = "other site"; }
+     const e = performance.getEntriesByName(l.href)[0];
+     return { rules, status: e?.responseStatus, received: e?.transferSize, size: e?.decodedBodySize, protocol: e?.nextHopProtocol, url: l.href.slice(0, 90) };
+   }))
+   ```
+
+   The line with `rules: 0` is the style sheet that failed. `status: 0` and
+   `size: 0`: the request failed or was blocked. `status: 200` and `size: 0`:
+   an empty answer. `rules: 0` with a size: cut on the way. `received: 0`
+   with a size: it came from the cache.
+3. In the same console, copy the red and yellow lines that name a `.css` or
+   `/ss/` address.
+4. `Ctrl+R`: styles back or not? If not, `Ctrl+Shift+R`: back or not? If
+   still not, turn uBlock Origin off for the site and reload.
+
+Post the four answers on #197, without account names or pictures.
+
 ## 4. Memory (20 min, later)
 
 Protocol of note 19 §11: `gecko/docs/light.md` gives the commands.
@@ -634,8 +670,9 @@ See `gecko/HANDOFF.md`, section "Broken or unverified".
 - [ ] A tab playing sound shows a sound button.
 - [ ] `hune://memory`: total memory, tabs with their share; "Put the other
       tabs to sleep" works.
-- [ ] Create a new space with "+": sign in to a site in it, then check the
-      same site in the first space is still signed out (own cookies).
+- [ ] Create a new space with "+" and tick "Its own cookies and sign-ins"
+      (unticked by default): sign in to a site in it, then check the same
+      site in the first space is still signed out.
 - [ ] Right click the space name: "Save a snapshot of this space", close
       its tabs, then open the snapshot again: the tabs come back asleep.
 - [ ] The shield at the left of the address field: no fox picture, a

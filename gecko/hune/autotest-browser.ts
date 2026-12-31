@@ -64,6 +64,11 @@ export const BASE_PREFS = {
   "media.volume_scale": "0.0",
 };
 
+/** Prefs a caller adds to every session (`--prefs <json>`, hune/sweep.ts). */
+export function extraPrefs(): Record<string, string | number | boolean> {
+  return JSON.parse(arg("--prefs", "{}"));
+}
+
 /** A session: a real window, or headless with --quiet (no window at all). */
 export async function open(
   o: PhaseOptions,
@@ -71,7 +76,7 @@ export async function open(
   exe?: string,
 ): Promise<Session> {
   return await start(o.bin, {
-    prefs: { ...BASE_PREFS, ...prefs },
+    prefs: { ...BASE_PREFS, ...extraPrefs(), ...prefs },
     headed: !o.quiet,
     ...(exe ? { exe } : {}),
   });
@@ -177,8 +182,10 @@ export const KEY = `
 `;
 
 export function keyArgs(combo: string): [string, string, string, string[]] {
-  const parts = combo.toLowerCase().split("+");
-  const k = parts.pop()!;
+  // "ctrl++" is Ctrl and the "+" key.
+  const plus = combo.endsWith("++");
+  const parts = (plus ? combo.slice(0, -2) : combo).toLowerCase().split("+");
+  const k = plus ? "+" : parts.pop()!;
   const mods = parts;
   if (/^[a-z]$/.test(k)) {
     return [k, `Key${k.toUpperCase()}`, k.toUpperCase(), mods];
@@ -194,6 +201,13 @@ export function keyArgs(combo: string): [string, string, string, string[]] {
     "=": ["=", "Equal", "EQUALS"],
     "-": ["-", "Minus", "HYPHEN_MINUS"],
     "0": ["0", "Digit0", "0"],
+    "+": ["+", "Equal", "EQUALS"],
+    "]": ["]", "BracketRight", "CLOSE_BRACKET"],
+    left: ["ArrowLeft", "ArrowLeft", "LEFT"],
+    right: ["ArrowRight", "ArrowRight", "RIGHT"],
+    home: ["Home", "Home", "HOME"],
+    delete: ["Delete", "Delete", "DELETE"],
+    space: [" ", "Space", "SPACE"],
   };
   const n = named[k];
   if (!n) throw new Error(`unknown key ${combo}`);

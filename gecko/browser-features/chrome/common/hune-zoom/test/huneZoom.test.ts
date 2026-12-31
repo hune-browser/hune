@@ -5,8 +5,10 @@ import {
   anchoredOffset,
   clampScale,
   MAX_SCALE,
+  pageOwnsGesture,
   wheelScale,
 } from "../../../../../hune/chrome/actors/HuneZoomMath.sys.mjs";
+import { announcesZoom } from "../types.ts";
 import {
   assert,
   assertEquals,
@@ -30,10 +32,56 @@ function testAnchor(): void {
   assertEquals([at.x, at.y].join(), "400,250", "point stays under pointer");
 }
 
+function testPageOwnsGesture(): void {
+  // #172: a site that handled the gesture before Hune and called
+  // preventDefault keeps it; anything else is Hune's.
+  assertEquals(pageOwnsGesture({ defaultPrevented: true }), true, "taken");
+  assertEquals(pageOwnsGesture({ defaultPrevented: false }), false, "free");
+  assertEquals(pageOwnsGesture({}), false, "nothing said");
+  assertEquals(pageOwnsGesture(null), false, "no event");
+  assertEquals(pageOwnsGesture(undefined), false, "no event");
+}
+
+async function testContextMenuSeenFirst(): Promise<void> {
+  // #172: "Zoom here" zooms at the last right click. A bubble listener never
+  // sees a click whose page handler calls stopPropagation(), so the point
+  // would be the one of an older click: the actor reads it in the capture
+  // phase, the wheel, key and press listeners stay after the page.
+  const src = await Deno.readTextFile(
+    new URL("../index.ts", import.meta.url),
+  );
+  const events = src.slice(
+    src.indexOf("events: {"),
+    src.indexOf("safeForUntrustedWebProcess"),
+  );
+  const squeezed = events.replace(/\s+/g, "");
+  assert(squeezed.includes("contextmenu:{capture:true}"), "capture");
+  for (const type of ["wheel", "keydown"]) {
+    assert(squeezed.includes(`${type}:{}`), `${type} stays after the page`);
+  }
+}
+
+function testAnnouncesZoom(): void {
+  assert(announcesZoom(null, "125 %", true), "a new level by the user");
+  assert(!announcesZoom("125 %", "125 %", true), "same level, no repeat");
+  assert(announcesZoom("125 %", "150 %", true), "next step");
+  assert(!announcesZoom(null, "125 %", false), "a page's own zoom is silent");
+  assert(!announcesZoom("125 %", null, true), "back to normal says nothing");
+}
+
 export async function runAllTests(): Promise<void> {
   const tests: TestCase[] = [
     { name: "zoom levels", fn: testScale },
+    {
+      name: "a zoom message only for the user's change",
+      fn: testAnnouncesZoom,
+    },
     { name: "anchored offset", fn: testAnchor },
+    { name: "a page that takes the gesture keeps it", fn: testPageOwnsGesture },
+    {
+      name: "the right click point is read first",
+      fn: testContextMenuSeenFirst,
+    },
   ];
   await runTests("huneZoom.test.ts", tests);
 }

@@ -10,7 +10,7 @@
 //   deno run -A hune/visual.ts --merge <run folder>... --out <folder>
 //       [--baseline <folder>] [--fail-on-change]
 //
-// --merge joins runs made on separate machines (one per theme and scale, in
+// --merge joins runs made on separate machines (two per theme and scale, in
 // parallel on the CI) into one visual.json and one visual-report.html.
 //
 // Each screen is a full window capture (the interface and the page), taken
@@ -40,6 +40,8 @@ import * as path from "@std/path";
 import { sessionKit } from "./qa.ts";
 import { endGuard, startGuard } from "./qa-sandbox.ts";
 import { diffPngs, encodePng, MIN_CHANGED_PIXELS } from "./visual-diff.ts";
+import { releaseNotesFromTag } from "./release.ts";
+import { retryLoad } from "./qa-core.ts";
 
 const { start, quit, poll, sleep, openTab, closeOtherTabs, consoleErrors } =
   sessionKit;
@@ -347,9 +349,17 @@ function serveLocal(port: number): Deno.HttpServer<Deno.NetAddr> {
         "/reading": "Reading list",
         "/recipes": "Recipes",
         "/slow": "Slow page",
+        "/geo": "Weather",
+        "/login": "Sign in",
       };
       const body = p === "/"
         ? `<p>Some text to read.</p><p><a id="link" href="/docs">A link to the docs</a></p><input id="field" placeholder="A field">`
+        : p === "/geo"
+        // The site's location request (panel-permission).
+        ? `<p>Some text to read.</p><script>setTimeout(() => navigator.geolocation.getCurrentPosition(() => {}, () => {}), 300)</script>`
+        : p === "/login"
+        // A made-up sign-in sent: the save password request (panel-password).
+        ? `<form id="l" action="/docs" method="post"><input name="u" autocomplete="username"><input name="p" type="password" autocomplete="current-password"><button>Go</button></form><script>setTimeout(() => { const f = document.getElementById("l"); f.u.value = "traveller"; f.p.value = "warm-sand-42"; f.requestSubmit(); }, 400)</script>`
         : "<p>Some text to read.</p>";
       return new Response(page(titles[p] ?? "Not found", body), {
         headers: { "content-type": "text/html; charset=utf-8" },
@@ -387,6 +397,31 @@ interface Ctx {
   open: (url: string, ready?: string) => Promise<void>;
   /** Script to run once the screen is set; the capture waits for it. */
   settle: number;
+}
+
+// A page with a link and a free area, right-clicked for real (the popup is
+// initialised by Firefox for its target, as for a user).
+const MENU_PAGE = encodeURI(
+  `data:text/html,<title>Menu</title><body style="margin:0;height:900px"><a href="https://example.com/" style="position:absolute;left:60px;top:60px;font:30px sans-serif">a link</a>`,
+);
+
+async function openMenuPage(c: Ctx): Promise<void> {
+  await c.chrome(
+    `const t = gBrowser.addTrustedTab(arguments[0]); gBrowser.selectedTab = t;`,
+    [MENU_PAGE],
+  );
+  await sleep(2500);
+}
+
+async function rightClickPage(c: Ctx, x: number, y: number): Promise<void> {
+  await c.chrome(
+    `const [x, y] = arguments;
+     const b = gBrowser.selectedBrowser.getBoundingClientRect();
+     window.synthesizeMouseEvent("contextmenu", b.left + x, b.top + y,
+       { button: 2, clickCount: 1 }, { toWindow: true, isAsyncEnabled: false });`,
+    [x, y],
+  );
+  await sleep(1200);
 }
 
 /**
@@ -481,6 +516,61 @@ async function plantImportFixture(c: Ctx): Promise<void> {
      await IOUtils.write(PathUtils.join(dir, "places.sqlite"), new Uint8Array());
      const addon = (id, name) => ({ id, type: "extension", location: "app-profile",
        defaultLocale: { name } });
+     // More browsers, so the tour's list has several tiles: LibreWolf used
+     // today, Firefox and Waterfox not used for 300 days (behind "Show all
+     // browsers"). Hand-made and empty, like the Zen one.
+     for (const [folder, name, old] of [
+       ["librewolf", "LibreWolf", false],
+       ["Mozilla/Firefox", "Firefox", true],
+       ["Waterfox", "Waterfox", true],
+     ]) {
+       const bdir = PathUtils.join(PathUtils.join(base, "Roaming"), ...folder.split("/"));
+       const pdir = PathUtils.join(bdir, "Profiles", "hand.fixture");
+       await IOUtils.makeDirectory(pdir, { createAncestors: true });
+       await IOUtils.writeUTF8(PathUtils.join(bdir, "profiles.ini"),
+         ["[Profile0]", "Name=" + name, "IsRelative=1", "Path=Profiles/hand.fixture", "Default=1", ""].join(String.fromCharCode(10)));
+       const places = PathUtils.join(pdir, "places.sqlite");
+       await IOUtils.write(places, new Uint8Array());
+       if (old) await IOUtils.setModificationTime(places, Date.now() - 300 * 864e5);
+     }
+     // A Chrome and an Arc (Store package), hand-made: a Local State and the
+     // empty files Firefox's migrators look for, so the tour lists them.
+     const { Sqlite } = ChromeUtils.importESModule("resource://gre/modules/Sqlite.sys.mjs");
+     const chromiumLike = async (userData, bookmarks) => {
+       await IOUtils.makeDirectory(PathUtils.join(userData, "Default"), { createAncestors: true });
+       await IOUtils.writeJSON(PathUtils.join(userData, "Local State"), {
+         profile: { info_cache: { Default: { name: "Hand-made" } } },
+       });
+       // A History the migrator can count: one page.
+       const db = await Sqlite.openConnection({ path: PathUtils.join(userData, "Default", "History") });
+       await db.execute("CREATE TABLE urls (id INTEGER PRIMARY KEY, url TEXT, title TEXT, visit_count INTEGER, hidden INTEGER, last_visit_time INTEGER)");
+       await db.execute("INSERT INTO urls (url, title, visit_count, hidden, last_visit_time) VALUES ('https://example.com/', 'Example', 1, 0, 13300000000000000)");
+       await db.close();
+       if (bookmarks) {
+         const roots = { bookmark_bar: { type: "folder", name: "Bookmarks bar", children: [
+           { type: "url", name: "Example", url: "https://example.com/" }] },
+           other: { type: "folder", name: "Other", children: [] },
+           synced: { type: "folder", name: "Mobile", children: [] } };
+         await IOUtils.writeJSON(PathUtils.join(userData, "Default", "Bookmarks"), { roots, version: 1 });
+       }
+       // Used two days ago: Zen and LibreWolf stay the first tiles.
+       for (const f of ["History", "Bookmarks"]) {
+         await IOUtils.setModificationTime(PathUtils.join(userData, "Default", f), Date.now() - 2 * 864e5).catch(() => {});
+       }
+     };
+     await chromiumLike(PathUtils.join(local, "Google", "Chrome", "User Data"), true);
+     const arcRoot = PathUtils.join(local, "Packages", "TheBrowserCompany.Arc_hand", "LocalCache", "Local", "Arc");
+     await chromiumLike(PathUtils.join(arcRoot, "User Data"), false);
+     await IOUtils.writeJSON(PathUtils.join(arcRoot, "StorableSidebar.json"), { sidebar: { containers: [
+       { global: {} },
+       { items: [
+           "pinA", { id: "pinA", parentID: null, childrenIds: ["t1"], data: { list: {} } },
+           "t1", { id: "t1", parentID: "pinA", data: { tab: { savedURL: "https://a.example/", savedTitle: "A" } } },
+         ],
+         topAppsContainerIDs: [{ default: true }],
+         spaces: ["sA", { id: "sA", title: "Alpha", containerIDs: ["unpinned", "uA", "pinned", "pinA"] }] },
+     ] } });
+     await IOUtils.setModificationTime(PathUtils.join(arcRoot, "StorableSidebar.json"), Date.now() - 2 * 864e5);
      await IOUtils.writeJSON(PathUtils.join(dir, "extensions.json"), {
        schemaVersion: 36,
        addons: [
@@ -505,6 +595,33 @@ const setPref = (c: Ctx, name: string, value: string | number | boolean) =>
 const clearPref = (c: Ctx, name: string) =>
   c.chrome("Services.prefs.clearUserPref(arguments[0]);", [name]);
 
+/** An error page is drawn when its block is there. */
+const ERROR_BLOCK =
+  "#errorPageContainer, net-error-card, .felt-privacy-container";
+const ERROR_DRAWN = `return !!document.querySelector("${ERROR_BLOCK}");`;
+
+/**
+ * The load of a page that starts a content process sometimes never commits
+ * (#49, #320): the tab keeps a blank document for ever. One more load, said
+ * in the log; the screen's expectation still judges the result.
+ */
+async function loadAgainIfBlank(
+  c: Ctx,
+  id: string,
+  url: string,
+  ready: string,
+): Promise<void> {
+  await c.m.setContext("content");
+  if (!await c.m.executeScript(ready).catch(() => false)) {
+    const state = await retryLoad(c.m, url);
+    console.log(
+      `[visual] ${id}: not drawn, loaded once more: ${JSON.stringify(state)}`,
+    );
+    await poll(() => c.m.executeScript(ready), Boolean, 25);
+  }
+  await c.m.setContext("chrome");
+}
+
 function pageScreen(
   id: string,
   title: string,
@@ -521,9 +638,62 @@ function pageScreen(
     async prep(c) {
       await before?.(c);
       await c.open(url, ready);
+      if (expect?.errorPage) await loadAgainIfBlank(c, id, url, ready);
     },
   };
 }
+
+/**
+ * A release page with a long, detailed list: the real notes of docs/notes-1.0.2.md
+ * plus two hand-made security lines and a removed one (invented, only for the
+ * capture), saved where the updater saves the signed notes; cleared after the
+ * capture.
+ */
+const releasePageLines = () => {
+  const real = releaseNotesFromTag(
+    Deno.readTextFileSync(new URL("../docs/notes-1.0.2.md", import.meta.url)),
+  ).changes!.lines!.en;
+  return [
+    {
+      type: "security",
+      text:
+        "A page that asks for a password is no longer offered to the search suggestions. Before, its address could be sent to your search engine while you typed.",
+      issue: 301,
+    },
+    {
+      type: "security",
+      text:
+        "A download started by a page you already left no longer opens in the window that replaced it.",
+      issue: 302,
+    },
+    ...real,
+    {
+      type: "removed",
+      text:
+        "The experimental sidebar width slider. The drag handle on the sidebar's edge does the same.",
+      issue: 288,
+    },
+  ];
+};
+
+const seedReleaseNotes = (c: Ctx) =>
+  c.chrome(
+    `const { VERSION } = ChromeUtils.importESModule("resource://hune-modules/HuneBuild.mjs");
+     const base = "https://github.com/hune-browser/hune";
+     Services.prefs.setStringPref("hune.update.notes", JSON.stringify({
+       version: VERSION,
+       date: "2026-12-17T09:30:00.000Z",
+       changes: {
+         links: {
+           release: base + "/releases/tag/v" + VERSION,
+           run: base + "/actions/runs/1234567890",
+           compare: base + "/compare/v1.0.0...v" + VERSION,
+         },
+         lines: { en: ${JSON.stringify(releasePageLines())} },
+       },
+     }));
+     return true;`,
+  );
 
 /**
  * Handmade content for the library pages (history, bookmarks, passwords,
@@ -897,6 +1067,102 @@ export const SCREENS: Screen[] = [
       );
     },
   },
+  {
+    id: "welcome-import-browsers",
+    title:
+      "Welcome, import step, the browser list (Zen is the default browser: outline and Default tag)",
+    group: "pages",
+    expect: { selector: ".browsers .browser", absent: "select" },
+    async prep(c) {
+      await c.open(
+        "about:welcome?step=import",
+        "return document.querySelectorAll('.browsers .browser').length > 1;",
+      );
+      await c.m.setContext("content");
+    },
+  },
+  ...(["firefox", "zen", "chrome", "arc"] as const).map((key): Screen => ({
+    id: `welcome-import-note-${key}`,
+    title: `Welcome, import step, what can and cannot come in from ${key}`,
+    group: "pages",
+    expect: { selector: ".what .imp-caps", absent: "select" },
+    async prep(c) {
+      await c.open(
+        "about:welcome?step=import",
+        "return document.querySelectorAll('.browsers .browser').length > 1;",
+      );
+      await c.m.setContext("content");
+      await poll(
+        () =>
+          c.m.executeScript(
+            `const [key] = arguments;
+             document.querySelector(".browsers .browser-more")?.click();
+             const tile = document.querySelector('.browsers .browser[data-key="' + key + '"]');
+             if (tile) tile.click();
+             return !!document.querySelector(".what .imp-caps");`,
+            [key],
+          ),
+        Boolean,
+        10,
+      );
+    },
+  })),
+  {
+    id: "welcome-import-browsers-all",
+    title: "Welcome, import step, after Show all browsers",
+    group: "pages",
+    expect: { selector: ".browsers .browser", absent: "select" },
+    async prep(c) {
+      await c.open(
+        "about:welcome?step=import",
+        "return !!document.querySelector('.browsers .browser-more');",
+      );
+      await c.m.setContext("content");
+      // The list is drawn again while the step enters: click when the
+      // card is there, until the tiles of the other browsers show.
+      await poll(
+        () =>
+          c.m.executeScript(
+            `document.querySelector(".browsers .browser-more")?.click();
+             return !document.querySelector(".browsers .browser-more") &&
+               document.querySelectorAll(".browsers .browser").length > 2;`,
+          ),
+        Boolean,
+        10,
+      );
+    },
+  },
+  {
+    id: "welcome-import-arc-empty",
+    title:
+      "Welcome, import step, the row of an Arc with no spaces and no bookmarks",
+    group: "pages",
+    expect: { selector: '.what .srow[data-state="skipped"]', absent: "select" },
+    async prep(c) {
+      await c.open(
+        "about:welcome?step=import",
+        "return !!document.querySelector('.what .srow');",
+      );
+      await c.m.setContext("content");
+      // Arc picked, its spaces row left as the importer leaves it when the
+      // sidebar holds no space for the profile.
+      await poll(
+        () =>
+          c.m.executeScript(
+            `document.querySelector(".browsers .browser-more")?.click();
+             document.querySelector('.browsers .browser[data-key="arc"]')?.click();
+             const row = document.querySelector('.what input[value="spaces"]')?.closest(".srow");
+             if (!row) return false;
+             row.dataset.state = "skipped";
+             row.querySelector(".imp-count").textContent =
+               "Nothing to import: Arc has no spaces for this profile.";
+             return true;`,
+          ),
+        Boolean,
+        10,
+      );
+    },
+  },
   ...(["running", "done"] as const).map((state): Screen => ({
     id: `welcome-import-${state}`,
     title: `Welcome, import step, ${state}`,
@@ -1009,29 +1275,84 @@ export const SCREENS: Screen[] = [
   pageScreen("bookmarks", "Bookmarks", "about:bookmarks", LISTED, seedLibrary, {
     selector: ".crumb",
   }),
+  {
+    id: "whatsnew",
+    title: "What's new (release page)",
+    group: "pages",
+    expect: { selector: ".wn-row" },
+    async prep(c) {
+      await seedReleaseNotes(c);
+      await c.open("about:whatsnew", DRAWN);
+    },
+    async after(c) {
+      await c.chrome(
+        'Services.prefs.clearUserPref("hune.update.notes"); return true;',
+      );
+    },
+  },
+  ...[
+    ["top", 0],
+    ["middle", 0.5],
+    ["bottom", 1],
+  ].map(([part, at]): Screen => ({
+    id: `whatsnew-${part}`,
+    title: `What's new, the ${part} of the long page`,
+    group: "pages",
+    expect: { selector: ".wn-row" },
+    async prep(c) {
+      await seedReleaseNotes(c);
+      await c.open("about:whatsnew", DRAWN);
+      await c.m.setContext("content");
+      await c.m.executeScript(
+        "const el = document.scrollingElement; el.scrollTo(0, (el.scrollHeight - innerHeight) * arguments[0]); return true;",
+        [at],
+      );
+    },
+    async after(c) {
+      await c.chrome(
+        'Services.prefs.clearUserPref("hune.update.notes"); return true;',
+      );
+    },
+  })),
+  {
+    id: "whatsnew-narrow",
+    title: "What's new at a narrow width (300 % zoom)",
+    group: "pages",
+    expect: { selector: ".wn-row" },
+    async prep(c) {
+      await seedReleaseNotes(c);
+      await c.open("about:whatsnew", DRAWN);
+      await c.chrome("ZoomManager.zoom = 3; return true;");
+      await sleep(800);
+    },
+    async after(c) {
+      await c.chrome(
+        'ZoomManager.zoom = 1; Services.prefs.clearUserPref("hune.update.notes"); return true;',
+      );
+    },
+  },
   pageScreen("memory", "Memory (hune://memory)", "about:usage"),
   pageScreen("config", "hune://config", "about:config"),
+  pageScreen(
+    "feedback",
+    "Report a problem (hune://feedback)",
+    "about:hune-feedback",
+  ),
   pageScreen(
     "error-cert",
     "Error page, certificate",
     "about:certerror?e=nssBadCert&u=https%3A//expired.example.org/&c=UTF-8&d=%20",
-    DRAWN,
+    ERROR_DRAWN,
     undefined,
-    {
-      errorPage: true,
-      selector: "#errorPageContainer, net-error-card, .felt-privacy-container",
-    },
+    { errorPage: true, selector: ERROR_BLOCK },
   ),
   pageScreen(
     "error-network",
     "Error page, network",
     "about:neterror?e=dnsNotFound&u=https%3A//no-such-host.invalid/&c=UTF-8&d=%20",
-    DRAWN,
+    ERROR_DRAWN,
     undefined,
-    {
-      errorPage: true,
-      selector: "#errorPageContainer, net-error-card, .felt-privacy-container",
-    },
+    { errorPage: true, selector: ERROR_BLOCK },
   ),
   pageScreen(
     "passwords",
@@ -1052,6 +1373,49 @@ export const SCREENS: Screen[] = [
     "preferences",
     "about:preferences (Hune's settings)",
     "about:preferences",
+  ),
+  pageScreen("pdf", "PDF editor (about:pdf)", "about:pdf"),
+  pageScreen(
+    "pdf-features",
+    "PDF tools (about:pdf#features)",
+    "about:pdf#features",
+  ),
+  pageScreen(
+    "translations",
+    "Translations (about:translations)",
+    "about:translations",
+  ),
+  pageScreen(
+    "protections",
+    "Protections (about:protections)",
+    "about:protections",
+  ),
+  pageScreen(
+    "private-about",
+    "Private browsing page (about:privatebrowsing)",
+    "about:privatebrowsing",
+  ),
+  pageScreen("license", "Licences (about:license)", "about:license"),
+  pageScreen(
+    "session-restore",
+    "Session restore (about:sessionrestore)",
+    "about:sessionrestore",
+  ),
+  pageScreen(
+    "tab-crashed",
+    "Crashed tab (about:tabcrashed)",
+    "about:tabcrashed",
+  ),
+  pageScreen(
+    "welcome-back",
+    "Profile refreshed (about:welcomeback)",
+    "about:welcomeback",
+  ),
+  pageScreen("studies", "Studies (about:studies)", "about:studies"),
+  pageScreen(
+    "shortcuts-firefox",
+    "Keyboard shortcuts page (about:keyboard)",
+    "about:keyboard",
   ),
   ...HUNE_TEST_SECTIONS.map(([id, title]) => ({
     id: `hune-test-${id}`,
@@ -1377,17 +1741,6 @@ export const SCREENS: Screen[] = [
     },
   },
   {
-    id: "address-side-hidden",
-    title: "Address in the sidebar, top bar hidden",
-    group: "window",
-    async prep(c) {
-      await setPref(c, "hune.urlbar.position", "sidebar");
-      await setPref(c, "hune.topbar.mode", "hidden");
-      await sidebarMockup(c);
-    },
-  },
-
-  {
     id: "address-side-reduced",
     title: "Address in the sidebar, reduced top bar",
     group: "window",
@@ -1494,7 +1847,7 @@ export const SCREENS: Screen[] = [
     },
     async after(c) {
       await clearPref(c, "hune.tabs.undoClose");
-      await c.chrome(`document.getElementById("hune-undo-toast")?.remove();`);
+      await c.chrome(`document.getElementById("hune-toast")?.remove();`);
     },
   },
   {
@@ -1719,13 +2072,17 @@ export const SCREENS: Screen[] = [
     title: "Page context menu",
     group: "popups",
     async prep(c) {
-      await c.open(c.base);
-      await c.chrome(
-        `const b = gBrowser.selectedBrowser.getBoundingClientRect();
-         document.getElementById("contentAreaContextMenu")
-           .openPopupAtScreen(window.screenX + b.x + 200, window.screenY + b.y + 200, true);`,
-      );
-      await sleep(1200);
+      await openMenuPage(c);
+      await rightClickPage(c, 400, 500);
+    },
+  },
+  {
+    id: "menu-link",
+    title: "Link context menu",
+    group: "popups",
+    async prep(c) {
+      await openMenuPage(c);
+      await rightClickPage(c, 80, 80);
     },
   },
   {
@@ -1874,6 +2231,42 @@ export const SCREENS: Screen[] = [
     },
   },
   {
+    id: "panel-permission",
+    title: "A site's request (location)",
+    group: "popups",
+    async prep(c) {
+      await c.open(c.base + "geo");
+      await sleep(2000);
+    },
+  },
+  {
+    id: "panel-password",
+    title: "Save password request",
+    group: "popups",
+    async prep(c) {
+      await c.chrome(
+        `Services.prefs.setBoolPref("signon.rememberSignons", true);
+         Services.prefs.setBoolPref("signon.userInputRequiredToCapture.enabled", false);`,
+      );
+      await c.open(c.base + "login");
+      await sleep(2500);
+      await c.chrome(
+        `PopupNotifications.getNotification("password", gBrowser.selectedBrowser)?.reshow();`,
+      );
+      await sleep(1500);
+    },
+  },
+  {
+    id: "panel-bookmark",
+    title: "Bookmark panel",
+    group: "popups",
+    async prep(c) {
+      await c.open(c.base);
+      await c.chrome(`PlacesCommandHook.bookmarkPage();`);
+      await sleep(1500);
+    },
+  },
+  {
     id: "panel-extensions",
     title: "Extensions panel",
     group: "popups",
@@ -1983,7 +2376,7 @@ export interface Rect {
  * The part of the screen that is the Hune window (menus open inside it),
  * never the whole desktop: the rectangle is clamped to the screen.
  */
-function osScreenshot(file: string, r: Rect): Promise<boolean> {
+export function osScreenshot(file: string, r: Rect): Promise<boolean> {
   const script = `
     Add-Type -AssemblyName System.Windows.Forms, System.Drawing
     $v = [System.Windows.Forms.SystemInformation]::VirtualScreen
@@ -2342,6 +2735,16 @@ async function runSession(
     await plantImportFixture(c).catch((e) =>
       console.log(`[visual] import fixture not planted: ${e}`)
     );
+    // The runner's own default browser is not a planted one: Zen is named
+    // the default, so the import lists show its outline and Default tag.
+    await setPref(c, "hune.import.defaultBrowser", "zen");
+    // The window screens alone (a CI shard) show the same history and
+    // bookmarks as after the pages screens.
+    if (groups.includes("window") && !groups.includes("pages")) {
+      await seedLibrary(c).catch((e) =>
+        console.log(`[visual] library not seeded: ${e}`)
+      );
+    }
     await closeOverlays(c);
   };
   // After a Marionette read timeout the client answers out of step for the
@@ -2428,6 +2831,13 @@ async function runSession(
             "const r = [...document.querySelectorAll('#sections .row')].find((r) => r.dataset.search.includes(arguments[0])); if (r) { location.hash = r.closest('section').id; setTimeout(() => r.scrollIntoView({ block: 'center' }), 300); }",
             text,
           ]),
+          // The import panel of the settings, opened: the first browser
+          // picked by itself, then Chrome (hand-made profile) picked.
+          ...["", "chrome"].map((key): [string, string, string] => [
+            key ? "general-import-" + key : "general-import",
+            "const r = [...document.querySelectorAll('#sections .row')].find((r) => r.dataset.search.includes('import from another browser')); if (r) location.hash = r.closest('section').id;",
+            key,
+          ]),
         ];
         for (const [id, scroll, arg] of targets) {
           const sid = `settings-${id}`;
@@ -2437,7 +2847,30 @@ async function runSession(
           try {
             await m.setContext("content");
             await m.executeScript(scroll, [arg]);
-            await sleep(700);
+            if (id.includes("-import")) {
+              // The section is drawn again on the hash change: open the
+              // import panel once it is, then pick the browser asked for.
+              await sleep(900);
+              await poll(
+                () =>
+                  m.executeScript(
+                    `const row = [...document.querySelectorAll('#sections .row')].find((x) => x.dataset.search.includes('import from another browser'));
+                     if (!row) return false;
+                     if (!row.querySelector('.imp-sources')) row.querySelector('button')?.click();
+                     row.scrollIntoView({ block: 'start' });
+                     const key = arguments[0];
+                     if (!key) return !!row.querySelector('.imp-detail, .imp-kinds');
+                     const tile = row.querySelector('.imp-source[data-key="' + key + '"]');
+                     if (tile) { tile.click(); return !!row.querySelector('.imp-caps'); }
+                     row.querySelector('.imp-more')?.click();
+                     return false;`,
+                    [arg],
+                  ),
+                Boolean,
+                15,
+              );
+            }
+            await sleep(id.includes("-import") ? 1500 : 700);
             await maskProfiles(c);
             await Deno.writeFile(
               path.join(out, "shots", name),

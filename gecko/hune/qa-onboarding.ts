@@ -257,6 +257,10 @@ export interface FixtureBrowser {
   extensions?: number;
   /** An empty logins.json: the importer then offers the passwords row (RC10). */
   logins?: boolean;
+  /** A hand-made zen-sessions.jsonlz4 (spaces, folders, tabs). */
+  zenSession?: unknown;
+  /** Every file of the profile dated this many days ago (not used lately). */
+  oldDays?: number;
 }
 
 export interface Fixture {
@@ -266,6 +270,8 @@ export interface Fixture {
   bookmarks: number;
   history: number;
   cookies: number;
+  /** More pages, each visited `count` times with the visit type `type` (2: typed). */
+  visits?: Array<{ url: string; count: number; type: number }>;
 }
 
 const PLANT_PROFILES = `
@@ -337,6 +343,14 @@ const PLANT_PROFILES = `
           await places.execute("INSERT INTO moz_historyvisits VALUES (:id, :pid, :date, 1)",
             { id: 1 + i, pid: 100000 + i, date: (now - i * 60000) * 1000 });
         }
+        for (const [n, v] of (spec.visits ?? []).entries()) {
+          await places.execute("INSERT INTO moz_places VALUES (:id, :url, :title)",
+            { id: 900000 + n, url: v.url, title: "Visited " + n });
+          for (let j = 0; j < v.count; j++) {
+            await places.execute("INSERT INTO moz_historyvisits VALUES (:id, :pid, :date, :type)",
+              { id: 500000 + n * 1000 + j, pid: 900000 + n, date: (now - (j + 1) * 3600000) * 1000, type: v.type });
+          }
+        }
       });
       await places.close();
       const cookies = await Sqlite.openConnection({ path: PathUtils.join(dir, "cookies.sqlite") });
@@ -360,6 +374,17 @@ const PLANT_PROFILES = `
         }
         await IOUtils.writeUTF8(PathUtils.join(dir, "extensions.json"), JSON.stringify({ schemaVersion: 36, addons }));
       }
+      if (b.zenSession) {
+        await IOUtils.writeJSON(PathUtils.join(dir, "zen-sessions.jsonlz4"), b.zenSession, { compress: true });
+      }
+    }
+    // The importer offers the browsers used last first (core.rankSources):
+    // each browser listed is dated a minute before the one above it, so the
+    // fixture's order is the order shown; oldDays dates one far back.
+    for (const [i, b] of spec.browsers.entries()) {
+      const dir = PathUtils.join(roaming, ...b.dir.split("/"), "Profiles", "qa.fixture");
+      const then = b.oldDays ? now - b.oldDays * 86400000 : now - i * 60000;
+      for (const f of await IOUtils.getChildren(dir)) await IOUtils.setModificationTime(f, then);
     }
     return base;
   })();
@@ -484,6 +509,21 @@ const MEASURE_STEP = `
     fits: c.scrollHeight <= c.clientHeight + 1,
     tiles: document.querySelectorAll(".browsers .browser").length,
     window: innerWidth + "x" + innerHeight };
+`;
+
+/** The buttons under the step that reach out of the body's padding box. */
+const ACTIONS_CUT = `
+  const body = document.querySelector(".body");
+  const box = body.getBoundingClientRect(), pad = getComputedStyle(body);
+  const left = box.left + parseFloat(pad.paddingLeft);
+  const right = Math.min(box.right - parseFloat(pad.paddingRight), innerWidth);
+  const buttons = [...document.querySelectorAll(".actions button")]
+    .filter((b) => b.getClientRects().length);
+  return { buttons: buttons.map((b) => b.textContent.trim()),
+    cut: buttons.filter((b) => {
+      const r = b.getBoundingClientRect();
+      return r.left < left - 1 || r.right > right + 1 || b.scrollWidth > b.clientWidth + 1;
+    }).map((b) => b.textContent.trim()) };
 `;
 
 /**
@@ -630,6 +670,41 @@ export async function checkOnboardingFit(
         "hune/chrome/pages/ui-select.js",
       ));
     }
+
+    // The import step's buttons, with the longest labels, stay inside the
+    // card at every width. Last: it changes the profile's language.
+    const actions: Record<string, unknown> = {};
+    for (const [w, h] of sizes) {
+      for (const lang of ["de", "fr", "ru"]) {
+        await m.setContext("chrome");
+        await m.send("WebDriver:SetWindowRect", { width: w, height: h });
+        await openWelcome(m, "language");
+        await m.executeScript(
+          `document.querySelector('[data-lang="${lang}"]').click();
+          document.getElementById('skip').click();`,
+        );
+        await poll(
+          () =>
+            m.executeScript(
+              "return !!document.querySelector('.browsers .browser') && !document.getElementById('change-source').hidden;",
+            ),
+          Boolean,
+          30,
+        );
+        const bar = await m.executeScript(ACTIONS_CUT) as { cut: string[] };
+        actions[`${lang} ${w}x${h}`] = bar;
+        if (bar.cut.length) {
+          f.push(finding(
+            "onboarding-fit",
+            `the import step's buttons are cut at ${w}x${h} (${lang})`,
+            JSON.stringify(bar),
+            "visible bug",
+            "hune/chrome/pages/welcome.css",
+          ));
+        }
+      }
+    }
+    d.actions = actions;
   } finally {
     await unplant(s, base);
     await quit(s);

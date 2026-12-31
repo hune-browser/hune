@@ -1,0 +1,244 @@
+# Hune: the deep sweep (#187, #61; gecko/docs/autotest.md, "Deep sweep").
+# Run by hand at the end of a version, never on a push, a pull request or a
+# schedule: it opens every screen, menu entry and shortcut of a packaged
+# build under many configurations, plays random bursts, and makes one report
+# of what looks wrong. It reports and never blocks: a shard that finds
+# defects is green.
+#
+#   gh workflow run hune-deep-sweep.yml                       the latest main package
+#   gh workflow run hune-deep-sweep.yml -f release=v1.0.4     a release
+#   gh workflow run hune-deep-sweep.yml -f only=menus,tour-*  a few shards
+#
+#   prepare  plans the shards (hune/sweep.ts plan) and fetches the portable zip.
+#   sweep    one Windows runner per shard, at most 8 at once.
+#   report   one report from every shard: artifact deep-sweep-report.
+
+name: "Deep sweep"
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "A run of Windows package and smoke: its portable zip (empty: the latest green one on main)"
+        type: string
+        default: ""
+      release:
+        description: "Or a release tag (v1.0.4): its portable zip"
+        type: string
+        default: ""
+      only:
+        description: "Shards, comma separated, a * ends a prefix (empty: all)"
+        type: string
+        default: ""
+      minutes:
+        description: "Minutes of each monkey shard"
+        type: string
+        default: "10"
+      seed:
+        description: "Monkey seed to replay (empty: a new one for each shard)"
+        type: string
+        default: ""
+      headless:
+        description: "No real window (menus are then not on the screenshots)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hune-deep-sweep-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      actions: read
+      contents: read
+    defaults:
+      run:
+        shell: bash
+        working-directory: gecko
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+      planned: ${{ steps.plan.outputs.planned }}
+      build: ${{ steps.package.outputs.build }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: gecko
+          persist-credentials: false
+
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.9.x
+
+      - name: Install dependencies
+        run: deno install
+
+      - name: Plan the shards
+        id: plan
+        env:
+          ONLY: ${{ inputs.only }}
+        run: |
+          matrix="$(deno run -A hune/sweep.ts plan --only "$ONLY")"
+          {
+            echo "matrix=$matrix"
+            echo "planned=$(jq -r '[.include[].shard] | join(",")' <<<"$matrix")"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Fetch the portable zip
+        id: package
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ inputs.run_id }}
+          RELEASE: ${{ inputs.release }}
+        run: |
+          mkdir -p _dist/sweep-package
+          if [ -n "$RELEASE" ]; then
+            gh release download "$RELEASE" -R "$GITHUB_REPOSITORY" -p '*-windows-x86_64-portable.zip' -D _dist/sweep-package
+            build="release $RELEASE"
+          else
+            id="$RUN_ID"
+            if [ -z "$id" ]; then
+              id="$(gh run list -R "$GITHUB_REPOSITORY" --workflow hune-gecko-windows.yml --branch main --status success --limit 1 --json databaseId --jq '.[0].databaseId')"
+            fi
+            gh run download "$id" -R "$GITHUB_REPOSITORY" -p '*-portable.zip' -D _dist/sweep-package/run
+            mv _dist/sweep-package/run/*/*.zip _dist/sweep-package/
+            rm -r _dist/sweep-package/run
+            build="run $id ($(gh run view "$id" -R "$GITHUB_REPOSITORY" --json headSha --jq '.headSha[0:8]'))"
+          fi
+          name="$(basename _dist/sweep-package/*.zip)"
+          echo "build=$name, $build" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: package-under-sweep
+          path: gecko/_dist/sweep-package
+          retention-days: 3
+          compression-level: 0
+          if-no-files-found: error
+
+  sweep:
+    needs: prepare
+    runs-on: windows-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      # GitHub gives 20 Windows runners to the whole repository.
+      max-parallel: 8
+      matrix: ${{ fromJSON(needs.prepare.outputs.matrix) }}
+    defaults:
+      run:
+        shell: bash
+        working-directory: gecko
+    steps:
+      - name: Keep line endings as committed
+        working-directory: .
+        run: git config --global core.autocrlf false
+
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: gecko
+          persist-credentials: false
+
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.9.x
+
+      - name: Install dependencies
+        run: deno install
+
+      # The scripts guard the real browser folders (hune/qa-sandbox.ts).
+      - name: Keep the runner's own Firefox out of the real browser folders
+        continue-on-error: true
+        shell: pwsh
+        run: ./hune/ci/runner-folders.ps1 -Prepare
+
+      # A real window needs a screen to fit in; the default one is 1024x768.
+      - name: A larger screen
+        if: ${{ !inputs.headless }}
+        continue-on-error: true
+        shell: pwsh
+        run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: package-under-sweep
+          path: gecko/_dist/sweep-package
+
+      - name: Unpack
+        run: |
+          mkdir -p _dist/sweep-bin
+          "$SYSTEMROOT/System32/tar.exe" -xf _dist/sweep-package/*.zip -C _dist/sweep-bin
+
+      # Never red for what it finds (nor for a shard cut short: the report
+      # says which one).
+      - name: Sweep ${{ matrix.shard }}
+        continue-on-error: true
+        env:
+          SHARD: ${{ matrix.shard }}
+          MINUTES: ${{ inputs.minutes }}
+          SEED: ${{ inputs.seed }}
+          HEADLESS: ${{ inputs.headless }}
+        run: |
+          args=(--shard "$SHARD" --bin _dist/sweep-bin/Hune --out "_dist/sweep-out/$SHARD" --minutes "${MINUTES:-10}")
+          if [ -n "$SEED" ]; then args+=(--seed "$SEED"); elif [[ "$SHARD" == monkey-* ]]; then
+            args+=(--seed "$((GITHUB_RUN_NUMBER * 10 + ${SHARD#monkey-}))")
+          fi
+          if [ "$HEADLESS" = true ]; then args+=(--quiet); fi
+          timeout 80m deno run -A hune/sweep.ts run "${args[@]}"
+
+      - uses: actions/upload-artifact@v7
+        if: ${{ always() }}
+        with:
+          name: sweep-${{ matrix.shard }}
+          path: gecko/_dist/sweep-out/${{ matrix.shard }}
+          retention-days: 14
+          if-no-files-found: warn
+
+  report:
+    needs: [prepare, sweep]
+    if: ${{ !cancelled() && needs.prepare.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+        working-directory: gecko
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: gecko
+          persist-credentials: false
+
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.9.x
+
+      - name: Install dependencies
+        run: deno install
+
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: sweep-*
+          path: gecko/_dist/sweep-results
+
+      - name: One report
+        env:
+          PLANNED: ${{ needs.prepare.outputs.planned }}
+          BUILD: ${{ needs.prepare.outputs.build }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          head="$(jq -nc --arg build "$BUILD" --arg run "$RUN_URL" '{build: $build, run: $run}')"
+          deno run -A hune/sweep.ts report --shards _dist/sweep-results --out _dist/sweep-report --planned "$PLANNED" --head "$head"
+          grep -v '^!\[' _dist/sweep-report/deep-sweep-report.md | head -c 900000 >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: deep-sweep-report
+          path: gecko/_dist/sweep-report
+          retention-days: 30
+          if-no-files-found: error

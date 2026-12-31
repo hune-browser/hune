@@ -146,6 +146,8 @@ Deno.test("CA-01 : the clipboard clear removes only the copied password", () => 
   assertEquals(boom, 0, "an unreadable clipboard is left alone");
 });
 
+type Observe = (subject: unknown, topic: string) => unknown;
+
 class FakeEl {
   textContent = "";
   value = "";
@@ -155,6 +157,7 @@ class FakeEl {
   handlers: Record<string, (e?: unknown) => unknown> = {};
   append(..._: unknown[]) {}
   setAttribute() {}
+  remove() {}
   focus() {}
   querySelector() {
     return new FakeEl();
@@ -164,12 +167,22 @@ class FakeEl {
   }
 }
 
-async function runPage(stub: "allow" | "deny", source?: string) {
+async function runPage(
+  stub: "allow" | "deny",
+  source?: string,
+  // What Gecko's Windows prompt resolves to: [confirmed, no password, …].
+  windows: boolean[] = [false, false],
+  primary = false,
+) {
   const log = {
     copied: [] as string[],
     exported: 0,
     toasts: [] as string[],
+    flashed: [] as unknown[],
     board: "",
+    prompts: 0,
+    removed: [] as string[],
+    modified: [] as string[],
   };
   const buttons = new Map<string, () => unknown>();
   const items = new Map<string, FakeEl>();
@@ -177,6 +190,7 @@ async function runPage(stub: "allow" | "deny", source?: string) {
   const made = (e: FakeEl) => (all.push(e), e);
   const timers: Array<{ f: () => void; ms: number }> = [];
   const events = new Map<string, () => unknown>();
+  const topics = new Map<string, () => unknown>();
   const g = globalThis as Record<string, unknown>;
   const saved: Record<string, unknown> = {};
   const set = (k: string, v: unknown) => {
@@ -200,7 +214,11 @@ async function runPage(stub: "allow" | "deny", source?: string) {
       items.set(text, e);
       return e;
     },
-    ibtn: (_n: string, label: string, fn: () => unknown) => {
+    ibtn: (
+      _n: string,
+      label: string,
+      fn: (e?: unknown, b?: unknown) => unknown,
+    ) => {
       buttons.set(label, fn);
       return made(new FakeEl());
     },
@@ -211,9 +229,12 @@ async function runPage(stub: "allow" | "deny", source?: string) {
     open: () => {},
     pickFile: () => Promise.resolve("C:\\x.csv"),
     toast: (s: string) => log.toasts.push(s),
+    flashCheck: (b: unknown) => log.flashed.push(b),
+    chromeWindow: () => ({}),
   });
   set("HuneLibraryCore", core);
   set("HuneI18n", { lang: "en" });
+  set("HunePrimaryPassword", { isSet: () => primary, ask: () => {} });
   set("document", {
     getElementById: () => new FakeEl(),
     createElement: () => made(new FakeEl()),
@@ -230,8 +251,17 @@ async function runPage(stub: "allow" | "deny", source?: string) {
     nsITransferable: {},
     nsISupportsString: {},
     nsIClipboard: { kGlobalClipboard: 0 },
+    nsIOSReauthenticator: {},
   });
   set("Cc", {
+    "@mozilla.org/security/osreauthenticator;1": {
+      getService: () => ({
+        asyncReauthenticateUser: () => {
+          log.prompts++;
+          return Promise.resolve(windows);
+        },
+      }),
+    },
     "@mozilla.org/widget/clipboardhelper;1": {
       getService: () => ({
         copyString: (s: string) => {
@@ -251,17 +281,14 @@ async function runPage(stub: "allow" | "deny", source?: string) {
     },
   });
   set("ChromeUtils", {
-    importESModule: (url: string) => {
-      if (url.includes("OSKeyStore")) throw new Error("not available");
-      return {
-        LoginExport: {
-          exportAsCSV: () => {
-            log.exported++;
-            return Promise.resolve();
-          },
+    importESModule: () => ({
+      LoginExport: {
+        exportAsCSV: () => {
+          log.exported++;
+          return Promise.resolve();
         },
-      };
-    },
+      },
+    }),
   });
   set("Services", {
     prefs: {
@@ -275,8 +302,31 @@ async function runPage(stub: "allow" | "deny", source?: string) {
         log.board = "";
       },
     },
-    logins: { getAllLogins: () => Promise.resolve([login]) },
-    obs: { addObserver() {}, removeObserver() {} },
+    // Only what Firefox 162's LoginManager.sys.mjs has: removeLogin and
+    // modifyLogin are gone.
+    logins: {
+      getAllLogins: () => Promise.resolve([login]),
+      searchLoginsAsync: ({ guid }: { guid: string }) =>
+        Promise.resolve(
+          guid === login.guid
+            ? [{ ...login, clone: () => ({ ...login }) }]
+            : [],
+        ),
+      removeLoginAsync: (l: { guid: string }) => {
+        log.removed.push(l.guid);
+        return Promise.resolve();
+      },
+      modifyLoginAsync: (_old: unknown, next: { password: string }) => {
+        log.modified.push(next.password);
+        return Promise.resolve();
+      },
+    },
+    obs: {
+      addObserver: (o: { observe: Observe }, topic: string) => {
+        topics.set(topic, () => o.observe(null, topic));
+      },
+      removeObserver() {},
+    },
   });
   const src = (source ??
     Deno.readTextFileSync(path.join(pagesDir, "passwords.js")))
@@ -289,6 +339,7 @@ async function runPage(stub: "allow" | "deny", source?: string) {
     all,
     timers,
     events,
+    topics,
     restore: () => {
       for (const [k, v] of Object.entries(saved)) g[k] = v;
     },
@@ -339,6 +390,25 @@ Deno.test("CA-01 : passwords page, sign-in accepted: reveal, copy, edit and expo
     await tick();
     assertEquals(page.log.copied, ["s3cret"]);
     assertEquals(page.log.exported, 1);
+  } finally {
+    page.restore();
+  }
+});
+
+Deno.test("UX 06-3 : a copy shows its check on the button, not a note at the bottom", async () => {
+  const page = await runPage("allow");
+  try {
+    const button = { id: "the clicked button" };
+    await (page.buttons.get("Copy the password") as (
+      e: unknown,
+      b: unknown,
+    ) => Promise<void>)(undefined, button);
+    assertEquals(
+      page.log.flashed,
+      [button],
+      "the clicked button shows the check",
+    );
+    assertEquals(page.log.toasts, [], "no note at the bottom for a success");
   } finally {
     page.restore();
   }
@@ -425,10 +495,80 @@ Deno.test("CA-01 : in a release build the stub pref changes nothing", async () =
     await page.buttons.get("Show")!();
     await page.buttons.get("Copy the password")!();
     await tick();
-    // No stub, no OS key store in this fake: the prompt call itself fails,
-    // which refuses.
+    // The Windows prompt is asked for real, and it was cancelled.
+    assertEquals(page.log.prompts, 2);
     assertEquals(page.log.copied, []);
     assertEquals(plain(page.all).length, 0);
+  } finally {
+    page.restore();
+  }
+});
+
+Deno.test("passwords page: a primary password is offered, not when there is one", async () => {
+  for (const primary of [false, true]) {
+    const page = await runPage("allow", undefined, undefined, primary);
+    try {
+      assertEquals(page.items.has("Lock these passwords"), !primary);
+    } finally {
+      page.restore();
+    }
+  }
+});
+
+Deno.test("passwords page: once locked, nothing typed or shown stays and the sign-in is asked again", async () => {
+  const page = await runPage("allow", undefined, undefined, true);
+  try {
+    await page.buttons.get("Edit")!();
+    await tick();
+    assertEquals(plain(page.all).length, 1, "the edit form holds it");
+    page.topics.get("hune-passwords-locked")!();
+    assertEquals(plain(page.all).length, 0, "emptied");
+    assertEquals(page.items.has("Your passwords are locked"), true);
+    assertEquals(page.items.has("Unlock"), true);
+  } finally {
+    page.restore();
+  }
+});
+
+Deno.test("release build: the answer of the Windows prompt decides, not the fact it closed", async () => {
+  const release = Deno.readTextFileSync(path.join(pagesDir, "passwords.js"))
+    .replace("const TEST_BUILD = true;", "const TEST_BUILD = false;");
+  const yes = await runPage("deny", release, [true, false]);
+  try {
+    await yes.buttons.get("Copy the password")!();
+    assertEquals(yes.log.copied, ["s3cret"], "confirmed: copied");
+    assertEquals(yes.log.prompts, 1);
+  } finally {
+    yes.restore();
+  }
+  const no = await runPage("allow", release, [false, false]);
+  try {
+    await no.buttons.get("Copy the password")!();
+    assertEquals(no.log.copied, [], "cancelled: nothing");
+  } finally {
+    no.restore();
+  }
+});
+
+Deno.test("passwords page: delete goes through Gecko's login manager", async () => {
+  const page = await runPage("allow");
+  try {
+    await page.buttons.get("Delete")!();
+    assertEquals(page.log.removed, ["g1"]);
+  } finally {
+    page.restore();
+  }
+});
+
+Deno.test("passwords page: a saved edit goes through Gecko's login manager", async () => {
+  const page = await runPage("allow");
+  try {
+    await page.buttons.get("Edit")!();
+    await tick();
+    page.all.find((e) => e.value === "s3cret")!.value = "n3w";
+    const form = page.all.find((e) => e.handlers.submit)!;
+    await form.handlers.submit({ preventDefault() {} });
+    assertEquals(page.log.modified, ["n3w"]);
   } finally {
     page.restore();
   }

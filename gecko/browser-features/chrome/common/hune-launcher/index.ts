@@ -15,7 +15,21 @@
 import { noraComponent, NoraComponentBase } from "#features-chrome/utils/base";
 import { onCleanup } from "solid-js";
 import { isNewTabKey } from "./keys.ts";
-import { BACKDROP_ID, LAUNCHER_ATTR, LAUNCHER_PREF } from "./types.ts";
+import { launcherLinks } from "./links.ts";
+import {
+  type FullScreenWindow,
+  inFullScreen,
+  leaveFullScreen,
+} from "../hune-theme/fullscreen.ts";
+import { tr } from "../hune-theme/locale.ts";
+import {
+  BACKDROP_ID,
+  FIELD_AWAY_ATTR,
+  HERE,
+  HINT_ID,
+  LAUNCHER_ATTR,
+  LAUNCHER_PREF,
+} from "./types.ts";
 
 interface UrlbarController {
   whereToOpen(event?: Event): string;
@@ -31,10 +45,15 @@ interface BrowserWindow {
     focus(): void;
     select(): void;
     value: string;
+    getAttribute(name: string): string | null;
     inputField?: HTMLInputElement;
     view?: { isOpen: boolean; close(): void };
+    startQuery?(
+      options: { searchString?: string; allowAutofill?: boolean },
+    ): void;
     controller?: UrlbarController;
     handleRevert?(): void;
+    setURI?(...args: unknown[]): void;
   };
 }
 
@@ -44,9 +63,14 @@ export default class HuneLauncher extends NoraComponentBase {
     const win = globalThis as unknown as BrowserWindow & Window;
     const doc = document;
     const root = doc.documentElement;
-    const mac = Services.appinfo.OS === "Darwin";
 
     let tabsBefore = 0;
+    const links = launcherLinks();
+    const isPrivate = () =>
+      (ChromeUtils.importESModule(
+        "resource://gre/modules/PrivateBrowsingUtils.sys.mjs",
+      ) as { PrivateBrowsingUtils: { isWindowPrivate(w: Window): boolean } })
+        .PrivateBrowsingUtils.isWindowPrivate(win);
 
     const backdrop = doc.createElementNS(
       "http://www.w3.org/1999/xhtml",
@@ -56,15 +80,54 @@ export default class HuneLauncher extends NoraComponentBase {
     doc.body?.append(backdrop);
 
     const isOpen = () => root.hasAttribute(LAUNCHER_ATTR);
+    /** Open over the page, the field emptied: not Ctrl+L's (HERE), which keeps the address. */
+    const floating = () =>
+      isOpen() && root.getAttribute(LAUNCHER_ATTR) !== HERE;
+    // #436: a page loading behind would write its address in the floating
+    // field: Firefox's own writing waits until the launcher ends.
+    const urlbar = win.gURLBar;
+    const setURI = urlbar?.setURI;
+    if (urlbar && setURI) {
+      urlbar.setURI = (...args: unknown[]) => {
+        if (!floating()) setURI.apply(urlbar, args);
+      };
+    }
     /** Enter was pressed in the launcher; the address bar may defer it until its first result is ready. */
     let going = false;
     let goingTimer = 0;
+
+    // #391: the floating field leaves its row, which would shrink and move
+    // everything under it: the row keeps its height while the launcher is up.
+    const row = () => doc.getElementById("urlbar-container");
+    const up = (mode: string) => {
+      const box = row();
+      if (box) box.style.minHeight = `${box.getBoundingClientRect().height}px`;
+      root.setAttribute(LAUNCHER_ATTR, mode);
+    };
+
+    // In compact mode the sidebar stands, unseen, where the field floats: it
+    // goes back at once, or its contents would be seen sliding out (#391).
+    let stillTimer = 0;
+    const holdSidebar = () => {
+      const side = doc.getElementById("sidebar-container");
+      if (!side) return;
+      side.style.transition = "none";
+      win.clearTimeout(stillTimer);
+      stillTimer = win.setTimeout(
+        () => side.style.removeProperty("transition"),
+        200,
+      );
+    };
 
     /** Ends the launcher; what was chosen in it is already going its way. */
     const finish = () => {
       going = false;
       win.clearTimeout(goingTimer);
+      if (isOpen()) holdSidebar();
+      const wasFloating = floating();
       root.removeAttribute(LAUNCHER_ATTR);
+      row()?.style.removeProperty("min-height");
+      if (wasFloating) win.gURLBar?.setURI?.();
     };
 
     // What the field validates opens in a new tab while the launcher is up
@@ -76,8 +139,9 @@ export default class HuneLauncher extends NoraComponentBase {
       controller.whereToOpen = (event?: Event) => {
         const where = askedWhere(event);
         if (!isOpen() && !going) return where;
+        const here = root.getAttribute(LAUNCHER_ATTR) === HERE;
         win.setTimeout(finish, 0);
-        return where === "current" ? "tab" : where;
+        return where === "current" && !here ? "tab" : where;
       };
     }
 
@@ -95,12 +159,42 @@ export default class HuneLauncher extends NoraComponentBase {
       win.gBrowser?.selectedBrowser.focus();
     };
 
-    const open = () => {
+    /** The line of keys at the foot of the results, drawn only while the launcher is up (topbar.css hides it elsewhere). */
+    const ensureHint = () => {
+      const view = doc.querySelector("#urlbar .urlbarView");
+      if (!view || doc.getElementById(HINT_ID)) return;
+      const hint = doc.createElementNS("http://www.w3.org/1999/xhtml", "div");
+      hint.id = HINT_ID;
+      hint.textContent = tr("↑ ↓ choose · Enter open · Esc close");
+      view.append(hint);
+    };
+
+    const show = () => {
       if (!win.gURLBar || !win.gBrowser) return;
+      ensureHint();
       tabsBefore = win.gBrowser.tabs.length;
-      root.setAttribute(LAUNCHER_ATTR, "true");
+      up("true");
       win.gURLBar.value = "";
       win.gURLBar.focus();
+      // Firefox opens the results on a focus only when the field was
+      // clicked (focusedViaMousedown), and its list of links came from the
+      // activity stream, which Hune does not run: the links showed only
+      // sometimes (#190). They are read from the history now (links.ts) and
+      // the empty query is asked for here, every time.
+      if (isPrivate()) return;
+      void links.refresh().then(() => {
+        if (isOpen() && !win.gURLBar?.value) {
+          win.gURLBar?.startQuery?.({ searchString: "", allowAutofill: false });
+        }
+      });
+    };
+
+    // In full screen the toolbars are collapsed and the field would not
+    // show: the window comes back first, then the field takes focus (#137).
+    const open = () => {
+      const fsWin = win as unknown as FullScreenWindow;
+      if (!inFullScreen(fsWin, document)) return show();
+      void leaveFullScreen(fsWin, document).then(show);
     };
 
     const onKey = (e: KeyboardEvent) => {
@@ -122,7 +216,7 @@ export default class HuneLauncher extends NoraComponentBase {
         goingTimer = win.setTimeout(finish, 1500);
         return;
       }
-      if (!isNewTabKey(e, mac)) return;
+      if (!isNewTabKey(e)) return;
       if (!Services.prefs.getBoolPref(LAUNCHER_PREF, true)) return;
       e.preventDefault();
       e.stopImmediatePropagation();
@@ -150,6 +244,17 @@ export default class HuneLauncher extends NoraComponentBase {
     const field = win.gURLBar?.inputField;
     field?.addEventListener("blur", onBlur);
 
+    // UX page 15: with the address in the sidebar and the sidebar icons only
+    // or hidden, the field is away (hune-theme/layout.ts). Ctrl+L or the
+    // search button standing for it opens it centred, as Ctrl+T does, but
+    // what is chosen there loads in this tab (Ctrl+L's meaning).
+    const onFocus = () => {
+      if (isOpen() || !root.hasAttribute(FIELD_AWAY_ATTR)) return;
+      tabsBefore = win.gBrowser?.tabs.length ?? 0;
+      up(HERE);
+    };
+    field?.addEventListener("focus", onFocus);
+
     // Another tab chosen (Ctrl+Tab, a click), or the one the pick opened.
     const onSelect = () => {
       if (!isOpen()) return;
@@ -158,12 +263,35 @@ export default class HuneLauncher extends NoraComponentBase {
     };
     win.gBrowser?.tabContainer.addEventListener("TabSelect", onSelect);
 
+    // The first click in an empty field lists the usual sites too, not only
+    // after a Ctrl+T (#408's follow-up). Read on the click, never at
+    // start-up; a private window reads nothing. A right click, or a click in
+    // a field that already has the focus, opens no list.
+    const onClick = (e: MouseEvent) => {
+      if (e.button !== 0 || doc.activeElement === field) return;
+      if (isOpen() || isPrivate()) return;
+      void links.refresh().then((changed) => {
+        const bar = win.gURLBar;
+        if (!changed || isOpen() || !bar?.inputField) return;
+        if (doc.activeElement !== bar.inputField) return;
+        // Nothing typed: the field is empty or shows the page's address.
+        if (bar.value && bar.getAttribute("pageproxystate") !== "valid") return;
+        bar.startQuery?.({ searchString: "", allowAutofill: false });
+      });
+    };
+    field?.addEventListener("mousedown", onClick);
+
     onCleanup(() => {
       finish();
+      links.restore();
+      if (urlbar && setURI) urlbar.setURI = setURI;
       if (controller && askedWhere) controller.whereToOpen = askedWhere;
       win.removeEventListener("keydown", onKey, true);
       field?.removeEventListener("blur", onBlur);
+      field?.removeEventListener("focus", onFocus);
+      field?.removeEventListener("mousedown", onClick);
       win.gBrowser?.tabContainer.removeEventListener("TabSelect", onSelect);
+      doc.getElementById(HINT_ID)?.remove();
       backdrop.remove();
     });
   }

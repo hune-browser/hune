@@ -15,9 +15,30 @@ import {
   amoApiUrl,
   amoEquivalent,
   amoPackageUrl,
+  ARC_DEFAULT_PROFILE,
+  ARC_PACKAGE_PREFIX,
+  arcBookmarksSkipped,
+  arcImportPlan,
+  arcKeyDigest,
+  arcSidebarBeside,
+  arcSpacesOutcome,
+  arcTabKey,
+  arcUserDataCandidates,
   bestIcon,
+  browserKeyOfProgId,
+  chooseJars,
+  chromiumAesKey,
+  chromiumCipher,
+  chromiumCookieValue,
   chromiumExtension,
   chromiumExtensionName,
+  chromiumPasswordsViaCsv,
+  chromiumSameSite,
+  chromiumSchemeMap,
+  chromiumSessionTabs,
+  chromiumTabsOutcome,
+  chromiumTimeMs,
+  containerName,
   createIconTally,
   createPasswordStep,
   dataUrlOf,
@@ -40,9 +61,12 @@ import {
   iconRowPhase,
   iconRowState,
   iconTargets,
+  IMPORT_CAPABILITIES,
+  importCapabilities,
   importedNames,
   importHistory,
   importStepAction,
+  inBackground,
   installOne,
   installQuietly,
   isAmoUrl,
@@ -50,15 +74,55 @@ import {
   isLoopbackHost,
   isPublicAddress,
   isPublicHost,
+  isSigninPermission,
+  jarKept,
+  linkSpacesRows,
+  mapArcSidebar,
   MAX_VISITS_PER_PAGE,
+  mergeArcSeen,
+  newArcSalt,
+  newestSessionFiles,
+  normalizePasswordCsv,
+  operaBookmarks,
+  parseArcSidebar,
   parseIconLinks,
+  rankSources,
   readBounded,
+  readSnss,
+  RECENT_USE_DAYS,
   rowState,
+  rowToUntick,
   sameSiteRedirect,
+  secondJars,
+  skippedForSpaces,
+  snappyUncompress,
   sniffImage,
+  SNSS_MAX_BYTES,
+  SNSS_MAX_COMMANDS,
+  SNSS_MAX_FILES,
+  snssTabs,
+  storageOrigin,
+  storageValue,
+  storedJar,
   summarize,
+  toMs,
+  topFolder,
   uniqueNames,
+  unseenArcTabs,
+  vivaldiSpaces,
+  vivaldiWorkspaces,
 } from "./chrome/modules/HuneImportCore.mjs";
+import { MAX_TABS } from "./chrome/modules/HuneFirstRun.sys.mjs";
+import {
+  chromiumSession,
+  chromiumSessionTabs as expectedChromiumTabs,
+  GROUP,
+  OTHER_GROUP,
+  Snss,
+  vivaldiPreferences,
+  vivaldiSession,
+  vivaldiSpacesTabs,
+} from "./snss_fixture.ts";
 
 const NOW = Date.UTC(2026, 11, 5, 12);
 const DAY = 864e5;
@@ -1717,4 +1781,1882 @@ Deno.test("RC16: the tour imports only a chosen browser not yet imported, with s
     "Firefox, Zen",
   );
   assertEquals(importedNames([]), "");
+});
+
+Deno.test("Arc Step A: Arc is a Chromium source and matches the Packages prefix without a hard-coded hash", () => {
+  const importJs = Deno.readTextFileSync(
+    new URL("./chrome/pages/import.js", import.meta.url),
+  );
+  const namesBlock =
+    importJs.match(/const CHROMIUM_NAMES = \{([^}]*)\}/)?.[1] ??
+      "";
+  assert(/\barc:\s*"Arc"/.test(namesBlock), "arc is in CHROMIUM_NAMES");
+  const dataBlock =
+    importJs.match(/const CHROMIUM_DATA = \{([\s\S]*?)\n {2}\};/)?.[1] ??
+      "";
+  assert(/\barc:\s*\{/.test(dataBlock), "arc is in CHROMIUM_DATA");
+  assert(
+    importJs.includes("arcUserDataCandidates("),
+    "chromiumProfileDir uses arcUserDataCandidates",
+  );
+  assertEquals(ARC_PACKAGE_PREFIX, "TheBrowserCompany.Arc_");
+  assertEquals(
+    arcUserDataCandidates("C:\\Users\\test\\AppData\\Local", [
+      "Microsoft.WindowsTerminal_8wekyb3d8bbwe",
+      "TheBrowserCompany.Arc_examplehash01",
+      "TheBrowserCompany.Arc_examplehash02",
+    ]),
+    [
+      "C:\\Users\\test\\AppData\\Local\\Packages\\TheBrowserCompany.Arc_examplehash01\\LocalCache\\Local\\Arc\\User Data",
+      "C:\\Users\\test\\AppData\\Local\\Packages\\TheBrowserCompany.Arc_examplehash02\\LocalCache\\Local\\Arc\\User Data",
+      "C:\\Users\\test\\AppData\\Local\\Arc\\User Data",
+    ],
+  );
+  assertEquals(
+    arcUserDataCandidates("C:\\Users\\test\\AppData\\Local", []),
+    ["C:\\Users\\test\\AppData\\Local\\Arc\\User Data"],
+  );
+  assertEquals(arcUserDataCandidates("", ["TheBrowserCompany.Arc_x"]), []);
+  // The sidebar sits next to User Data, on Windows as on macOS.
+  assertEquals(
+    arcSidebarBeside(
+      "C:\\Users\\test\\AppData\\Local\\Packages\\TheBrowserCompany.Arc_x\\LocalCache\\Local\\Arc\\User Data",
+    ),
+    "C:\\Users\\test\\AppData\\Local\\Packages\\TheBrowserCompany.Arc_x\\LocalCache\\Local\\Arc\\StorableSidebar.json",
+  );
+  assertEquals(
+    arcSidebarBeside("/Users/test/Library/Application Support/Arc/User Data"),
+    "/Users/test/Library/Application Support/Arc/StorableSidebar.json",
+  );
+  assertEquals(arcSidebarBeside(""), "");
+  assertEquals(arcSidebarBeside("User Data"), "");
+});
+
+Deno.test("Arc Step C: what is kept about a tab already brought is a digest, never its address", async () => {
+  const tab = {
+    url: "https://secret.example/path?q=1",
+    title: "Secret",
+    space: "Alpha",
+    folder: [],
+  };
+  const key = arcTabKey(tab);
+  assert(
+    key.includes("secret.example"),
+    "the plain key is only used in memory",
+  );
+  const digest = await arcKeyDigest(key);
+  assertEquals(digest.length, 32);
+  assert(/^[0-9a-f]{32}$/.test(digest));
+  assert(!digest.includes("secret"));
+  assertEquals(
+    await arcKeyDigest(key),
+    digest,
+    "the same tab gives the same digest",
+  );
+  assertNotEquals(
+    await arcKeyDigest(arcTabKey({ ...tab, url: "https://other.example/" })),
+    digest,
+  );
+  // A second import compares the digests.
+  const first = unseenArcTabs([{ ...tab, key: digest }], []);
+  assertEquals(first.fresh.length, 1);
+  assertEquals(first.freshKeys, [digest]);
+  assertEquals(unseenArcTabs([{ ...tab, key: digest }], first.keys).fresh, []);
+  assertEquals(
+    unseenArcTabs([{
+      ...tab,
+      key: await arcKeyDigest(arcTabKey({ ...tab, folder: ["Work"] })),
+    }], first.keys)
+      .fresh.length,
+    1,
+    "the same address in another folder is another tab",
+  );
+});
+
+const arcFixture = () => ({
+  sidebar: {
+    containers: [
+      { global: {} },
+      {
+        items: [
+          "fav",
+          {
+            id: "fav",
+            parentID: null,
+            childrenIds: ["t0"],
+            data: { list: {} },
+          },
+          "t0",
+          {
+            id: "t0",
+            parentID: "fav",
+            data: {
+              tab: { savedURL: "https://fav.example/", savedTitle: "Fav" },
+            },
+          },
+          "pinA",
+          {
+            id: "pinA",
+            parentID: null,
+            childrenIds: ["t1", "f1", "t2", "x1"],
+            data: { list: {} },
+          },
+          "t1",
+          {
+            id: "t1",
+            parentID: "pinA",
+            data: { tab: { savedURL: "https://a.example/", savedTitle: "A" } },
+          },
+          "f1",
+          {
+            id: "f1",
+            parentID: "pinA",
+            title: "Work",
+            childrenIds: ["t3", "f2", "loop"],
+            data: { list: {} },
+          },
+          "t2",
+          {
+            id: "t2",
+            parentID: "pinA",
+            data: { tab: { savedURL: "", savedTitle: "No url" } },
+          },
+          "x1",
+          { id: "x1", parentID: "pinA", data: { easel: {} } },
+          "t3",
+          {
+            id: "t3",
+            parentID: "f1",
+            data: { tab: { savedURL: "https://b.example/", savedTitle: "B" } },
+          },
+          "f2",
+          {
+            id: "f2",
+            parentID: "f1",
+            title: "Deep",
+            childrenIds: ["t4"],
+            data: { list: {} },
+          },
+          "t4",
+          {
+            id: "t4",
+            parentID: "f2",
+            data: { tab: { savedURL: "https://c.example/", savedTitle: "C" } },
+          },
+          "loop",
+          {
+            id: "loop",
+            parentID: "f1",
+            title: "Loop",
+            childrenIds: ["f1"],
+            data: { list: {} },
+          },
+          "pinB",
+          { id: "pinB", parentID: null, data: { list: {} } },
+          "t5",
+          {
+            id: "t5",
+            parentID: "pinB",
+            data: { tab: { savedURL: "https://d.example/", savedTitle: "D" } },
+          },
+        ],
+        topAppsContainerIDs: [{ default: true }, "fav"],
+        spaces: [
+          "sA",
+          {
+            id: "sA",
+            title: "Alpha",
+            containerIDs: ["unpinned", "uA", "pinned", "pinA"],
+            customInfo: {
+              windowTheme: { color: { red: 1, green: 0, blue: 0.5 } },
+            },
+          },
+          "sB",
+          { id: "sB", title: "Beta", containerIDs: ["pinned", "pinB"] },
+          "sC",
+          { id: "sC", title: "  ", containerIDs: [] },
+        ],
+      },
+    ],
+  },
+});
+
+Deno.test("Arc Step B: the sidebar parser reads spaces, nested folders and Favorites, skipping what it cannot place", () => {
+  const p = parseArcSidebar(arcFixture());
+  assertEquals(p.favorites, [{
+    url: "https://fav.example/",
+    title: "Fav",
+    profile: ARC_DEFAULT_PROFILE,
+  }]);
+  assertEquals(p.spaces.map((s) => s.name), ["Alpha", "Beta"]);
+  assertEquals(p.spaces[0].color, "#ff0080");
+  assertEquals(p.spaces[1].color, null);
+  assertEquals(p.spaces[0].items, [
+    { url: "https://a.example/", title: "A" },
+    {
+      folder: "Work",
+      items: [
+        { url: "https://b.example/", title: "B" },
+        { folder: "Deep", items: [{ url: "https://c.example/", title: "C" }] },
+      ],
+    },
+  ]);
+  assertEquals(p.spaces[1].items, [{ url: "https://d.example/", title: "D" }]);
+});
+
+Deno.test("Arc Step B: the parser never throws on a wrong shape", () => {
+  for (
+    const bad of [null, 1, "x", [], {}, { sidebar: 3 }, {
+      sidebar: { containers: [{ global: 1 }, 5] },
+    }]
+  ) {
+    assertEquals(parseArcSidebar(bad), { spaces: [], favorites: [] });
+  }
+});
+
+Deno.test("Arc Step B: the mapping puts Favorites in the first space and keeps folder paths", () => {
+  const m = mapArcSidebar(parseArcSidebar(arcFixture()));
+  assertEquals(m.spaces, [{ name: "Alpha", color: "#ff0080" }, {
+    name: "Beta",
+  }]);
+  assertEquals(m.tabs.map((t) => [t.space, t.folder.join("/"), t.url]), [
+    ["Alpha", "", "https://fav.example/"],
+    ["Alpha", "", "https://a.example/"],
+    ["Alpha", "Work", "https://b.example/"],
+    ["Alpha", "Work/Deep", "https://c.example/"],
+    ["Beta", "", "https://d.example/"],
+  ]);
+  assertEquals(
+    mapArcSidebar({
+      spaces: [],
+      favorites: [{ url: "https://x.example/", title: "" }],
+    }),
+    { spaces: [], tabs: [] },
+  );
+});
+
+Deno.test("Arc Step C: a second import brings only the tabs the first did not", () => {
+  const tabs = [
+    { url: "https://a.example/", title: "A", space: "Alpha", folder: [] },
+    { url: "https://a.example/", title: "A", space: "Alpha", folder: ["Work"] },
+  ];
+  const first = unseenArcTabs(tabs, []);
+  assertEquals(first.fresh.length, 2);
+  const again = unseenArcTabs(tabs, first.keys);
+  assertEquals(again.fresh, []);
+  assertEquals(again.keys, first.keys);
+  const more = unseenArcTabs([...tabs, {
+    url: "https://n.example/",
+    title: "",
+    space: "Alpha",
+    folder: [],
+  }], first.keys);
+  assertEquals(more.fresh.map((t) => t.url), ["https://n.example/"]);
+  assertEquals(more.freshKeys.length, 1);
+  assertEquals(more.freshKeys[0], more.keys.at(-1));
+  assertEquals(unseenArcTabs(tabs, "garbage").fresh.length, 2);
+  assertEquals(
+    mergeArcSeen(["a", "b"], ["b", "c", "a", 3]),
+    ["a", "b", "c"],
+  );
+  assertEquals(mergeArcSeen([], ["x"]), ["x"]);
+});
+
+Deno.test("Arc Step B: the layout the community exporters read also parses (newContainerIDs, no global marker, titled folders)", () => {
+  const json = {
+    sidebar: {
+      containers: [
+        { other: 1 },
+        {
+          items: [
+            { id: "pin", parentID: "sp", title: null },
+            { id: "f", parentID: "pin", title: "Docs" },
+            {
+              id: "t",
+              parentID: "f",
+              data: {
+                tab: { savedURL: "https://a.example/", savedTitle: "A" },
+              },
+            },
+            {
+              id: "t2",
+              parentID: "pin",
+              title: "Own title",
+              data: {
+                tab: { savedURL: "https://b.example/", savedTitle: "B" },
+              },
+            },
+          ],
+          spaces: [{
+            title: "One",
+            newContainerIDs: [{ unpinned: 1 }, "un", { pinned: 1 }, "pin"],
+          }],
+        },
+      ],
+    },
+  };
+  const p = parseArcSidebar(json);
+  assertEquals(p.spaces[0].name, "One");
+  assertEquals(p.spaces[0].items.length, 2);
+  assertEquals(p.spaces[0].items[0], {
+    folder: "Docs",
+    items: [{ url: "https://a.example/", title: "A" }],
+  });
+});
+
+Deno.test("Arc Step B: spaces and Favorites are filtered by Arc profile", () => {
+  const json = {
+    sidebar: {
+      containers: [
+        { global: {} },
+        {
+          items: [
+            "tf",
+            {
+              id: "tf",
+              parentID: null,
+              childrenIds: ["fav"],
+              data: { list: {} },
+            },
+            "fav",
+            {
+              id: "fav",
+              parentID: "tf",
+              data: {
+                tab: {
+                  savedURL: "https://fav.example/",
+                  savedTitle: "Fav",
+                },
+              },
+            },
+            "pinD",
+            {
+              id: "pinD",
+              parentID: null,
+              childrenIds: ["td"],
+              data: { list: {} },
+            },
+            "td",
+            {
+              id: "td",
+              parentID: "pinD",
+              data: {
+                tab: { savedURL: "https://d.example/", savedTitle: "D" },
+              },
+            },
+            "pinP",
+            {
+              id: "pinP",
+              parentID: null,
+              childrenIds: ["tp"],
+              data: { list: {} },
+            },
+            "tp",
+            {
+              id: "tp",
+              parentID: "pinP",
+              data: {
+                tab: { savedURL: "https://p.example/", savedTitle: "P" },
+              },
+            },
+          ],
+          topAppsContainerIDs: [
+            { custom: { _0: { directoryBasename: "Profile 1" } } },
+            "tf",
+            { custom: { _0: { directoryBasename: "Default" } } },
+            "tf",
+          ],
+          spaces: [
+            "sP",
+            {
+              id: "sP",
+              title: "Perso",
+              profile: {
+                custom: { _0: { directoryBasename: "Profile 1" } },
+              },
+              containerIDs: ["pinned", "pinP"],
+            },
+            "sD",
+            {
+              id: "sD",
+              title: "Default space",
+              containerIDs: ["pinned", "pinD"],
+            },
+          ],
+        },
+      ],
+    },
+  };
+  const one = parseArcSidebar(json, "Profile 1");
+  assertEquals(one.spaces.map((s) => s.name), ["Perso"]);
+  assertEquals(one.favorites.map((f) => f.profile), ["Profile 1"]);
+  const def = parseArcSidebar(json, "Default");
+  assertEquals(def.spaces.map((s) => s.name), ["Default space"]);
+  assertEquals(def.favorites.map((f) => f.profile), ["Default"]);
+  const mapped = mapArcSidebar(one, "Profile 1");
+  assertEquals(mapped.spaces, [{ name: "Perso" }]);
+  assertEquals(mapped.tabs.map((t) => t.url), [
+    "https://fav.example/",
+    "https://p.example/",
+  ]);
+  assertEquals(
+    mapArcSidebar(parseArcSidebar(json, "Default"), "Default").tabs.map((t) =>
+      t.url
+    ),
+    ["https://fav.example/", "https://d.example/"],
+  );
+  assertEquals(parseArcSidebar(json, "Missing"), {
+    spaces: [],
+    favorites: [],
+  });
+});
+
+Deno.test("Arc Step B: empty childrenIds fall back to parentID children; an empty title takes the other one", () => {
+  const json = {
+    sidebar: {
+      containers: [
+        {
+          items: [
+            "pin",
+            { id: "pin", childrenIds: [], data: { list: {} } },
+            "t",
+            {
+              id: "t",
+              parentID: "pin",
+              title: "Item title",
+              data: { tab: { savedURL: "https://a.example/", savedTitle: "" } },
+            },
+          ],
+          spaces: [{
+            id: "s",
+            title: "S",
+            containerIDs: ["pinned", "pin"],
+          }],
+        },
+      ],
+    },
+  };
+  const p = parseArcSidebar(json);
+  assertEquals(p.spaces[0].items, [{
+    url: "https://a.example/",
+    title: "Item title",
+  }]);
+});
+
+Deno.test("Arc Step B: a marker that is not an object with custom._0.directoryBasename belongs to Default", () => {
+  const json = {
+    sidebar: {
+      containers: [
+        {
+          items: [
+            "pin",
+            { id: "pin", childrenIds: ["t"], data: { list: {} } },
+            "t",
+            {
+              id: "t",
+              parentID: "pin",
+              data: {
+                tab: { savedURL: "https://a.example/", savedTitle: "A" },
+              },
+            },
+          ],
+          topAppsContainerIDs: ["default", "pin"],
+          spaces: [
+            {
+              id: "s1",
+              title: "Plain",
+              profile: "default",
+              containerIDs: ["pinned", "pin"],
+            },
+            {
+              id: "s2",
+              title: "Other",
+              profile: { custom: {} },
+              containerIDs: [],
+            },
+          ],
+        },
+      ],
+    },
+  };
+  // Firefox's ArcProfileMigrator reads custom._0.directoryBasename and
+  // falls back to "Default" for anything else, a plain string included.
+  const def = parseArcSidebar(json, "Default");
+  assertEquals(def.spaces.map((s) => s.name), ["Plain", "Other"]);
+  assertEquals(def.favorites.map((f) => f.profile), ["Default"]);
+  assertEquals(parseArcSidebar(json, "default").spaces, []);
+});
+
+Deno.test("Arc Step C: the bookmarks and spaces rows of Arc exclude each other", () => {
+  const both = ["bookmarks", "history", "spaces"];
+  assertEquals(arcBookmarksSkipped("arc", both), true);
+  assertEquals(arcBookmarksSkipped("arc", ["bookmarks", "history"]), false);
+  assertEquals(arcBookmarksSkipped("arc", ["spaces"]), false);
+  assertEquals(arcBookmarksSkipped("chrome", both), false);
+  assertEquals(arcBookmarksSkipped("arc", "spaces"), false);
+});
+
+Deno.test("Arc Step B: one level of folders, a nested folder goes into its top-level folder (#169)", () => {
+  const m = mapArcSidebar(parseArcSidebar(arcFixture()));
+  assertEquals(m.tabs.map((t) => [t.url, topFolder(t.folder)]), [
+    ["https://fav.example/", ""],
+    ["https://a.example/", ""],
+    ["https://b.example/", "Work"],
+    ["https://c.example/", "Work"],
+    ["https://d.example/", ""],
+  ]);
+  assertEquals(topFolder(["  Work ", "Deep"]), "Work");
+  assertEquals(topFolder([]), "");
+  assertEquals(topFolder("Solo"), "Solo");
+  assertEquals(topFolder(undefined), "");
+  assertEquals(topFolder([3]), "");
+});
+
+Deno.test("Arc Step B: profile markers in other Swift encodings, and what stays Default", () => {
+  const sidebar = (profiles: unknown[]) => ({
+    sidebar: {
+      containers: [{
+        items: profiles.flatMap((_, i) => [
+          `p${i}`,
+          { id: `p${i}`, childrenIds: [`t${i}`], data: { list: {} } },
+          `t${i}`,
+          {
+            id: `t${i}`,
+            parentID: `p${i}`,
+            data: {
+              tab: { savedURL: `https://s${i}.example/`, savedTitle: "" },
+            },
+          },
+        ]),
+        spaces: profiles.map((profile, i) => ({
+          id: `s${i}`,
+          title: `S${i}`,
+          profile,
+          containerIDs: ["pinned", `p${i}`],
+        })),
+      }],
+    },
+  });
+  const json = sidebar([
+    { custom: { _0: { directoryBasename: "Profile 1" } } },
+    { custom: { directoryBasename: "Profile 2" } },
+    { directoryBasename: " Profile 3 " },
+    "Profile 4",
+    { custom: { _0: { directoryBasename: "" } } },
+    null,
+  ]);
+  assertEquals(parseArcSidebar(json, "Profile 1").spaces.map((s) => s.name), [
+    "S0",
+  ]);
+  assertEquals(parseArcSidebar(json, "Profile 2").spaces.map((s) => s.name), [
+    "S1",
+  ]);
+  assertEquals(parseArcSidebar(json, "Profile 3").spaces.map((s) => s.name), [
+    "S2",
+  ]);
+  // A plain string, an empty name or nothing: Default (as Firefox reads it).
+  assertEquals(parseArcSidebar(json, "Default").spaces.map((s) => s.name), [
+    "S3",
+    "S4",
+    "S5",
+  ]);
+  assertEquals(parseArcSidebar(json, "Profile 4").spaces, []);
+});
+
+Deno.test("Arc Step B: fields missing or of another type never stop the parser", () => {
+  const base = arcFixture();
+  const container = base.sidebar.containers[1] as Record<string, unknown>;
+  const variants: unknown[] = [
+    {
+      sidebar: {
+        containers: [{}, { ...container, topAppsContainerIDs: undefined }],
+      },
+    },
+    {
+      sidebar: { containers: [{}, { ...container, topAppsContainerIDs: "x" }] },
+    },
+    {
+      sidebar: {
+        containers: [{}, {
+          ...container,
+          spaces: [null, 3, "sX", { title: 5 }],
+        }],
+      },
+    },
+    {
+      sidebar: {
+        containers: [{}, { ...container, items: ["a", null, 7, { id: 3 }] }],
+      },
+    },
+    {
+      sidebar: {
+        containers: [{}, {
+          ...container,
+          spaces: [{ title: "T", containerIDs: "pinned" }],
+        }],
+      },
+    },
+    { version: 99, sidebar: { containers: [{ ...container }] } },
+  ];
+  for (const v of variants) {
+    const p = parseArcSidebar(v);
+    assert(Array.isArray(p.spaces) && Array.isArray(p.favorites));
+    mapArcSidebar(p);
+  }
+  // No Favorites list: the spaces still come.
+  assertEquals(parseArcSidebar(variants[0]).spaces.map((s) => s.name), [
+    "Alpha",
+    "Beta",
+  ]);
+  // A space without containers keeps its name, with no tab.
+  assertEquals(parseArcSidebar(variants[4]).spaces, [{
+    name: "T",
+    profile: "Default",
+    color: null,
+    items: [],
+  }]);
+});
+
+Deno.test("import: the spaces row replaces Arc's bookmarks and Zen's open tabs", () => {
+  const zen = ["bookmarks", "history", "tabs", "spaces"];
+  assertEquals(skippedForSpaces("zen", zen), "tabs");
+  assertEquals(skippedForSpaces("zen", ["tabs"]), "");
+  assertEquals(skippedForSpaces("arc", ["bookmarks", "spaces"]), "bookmarks");
+  assertEquals(skippedForSpaces("firefox", zen), "");
+  assertEquals(skippedForSpaces("toString", zen), "");
+  assertEquals(skippedForSpaces("vivaldi", zen), "tabs");
+  assertEquals(rowToUntick("zen", zen, "spaces"), "tabs");
+  assertEquals(rowToUntick("zen", zen, "tabs"), "spaces");
+  assertEquals(rowToUntick("zen", zen, "bookmarks"), "");
+  assertEquals(arcBookmarksSkipped("zen", zen), false);
+});
+
+Deno.test("import: the default browser from its Windows ProgId", () => {
+  assertEquals(browserKeyOfProgId("ChromeHTML"), "chrome");
+  assertEquals(browserKeyOfProgId("MSEdgeHTM"), "chromium-edge");
+  assertEquals(browserKeyOfProgId("BraveHTML"), "brave");
+  assertEquals(browserKeyOfProgId("VivaldiHTM.ABCDEF"), "vivaldi");
+  assertEquals(browserKeyOfProgId("OperaStable"), "opera");
+  assertEquals(browserKeyOfProgId("Opera GXStable"), "opera-gx");
+  assertEquals(browserKeyOfProgId("FirefoxURL-308046B0AF4A39CB"), "firefox");
+  assertEquals(browserKeyOfProgId("zenURL-F0DC299D809B9700"), "zen");
+  assertEquals(browserKeyOfProgId("LibreWolfHTML-1234"), "librewolf");
+  assertEquals(
+    browserKeyOfProgId("AppXabc123", "TheBrowserCompany.Arc_ttt1ap7aakyb4!Arc"),
+    "arc",
+  );
+  assertEquals(browserKeyOfProgId("AppXabc123", "Something.Else!App"), "");
+  assertEquals(browserKeyOfProgId("HuneURL-1"), "");
+  assertEquals(browserKeyOfProgId(""), "");
+  assertEquals(browserKeyOfProgId(undefined), "");
+});
+
+Deno.test("import: the default browser first, then the recent ones; the others behind Show all", () => {
+  const now = Date.UTC(2026, 11, 16);
+  const day = 864e5;
+  const src = (key: string, ...used: number[]) => ({
+    key,
+    name: key,
+    profiles: used.map((u, i) => ({ id: `p${i}`, used: u })),
+  });
+  // Thomas's onboarding (2026-12-16): Zen his main browser, Firefox just
+  // installed, an old Chrome, an Edge never opened.
+  const sources = [
+    src("firefox", now - 1 * day),
+    src("zen", now - 2 * 3600e3),
+    src("chrome", now - 400 * day),
+    src("chromium-edge", 0),
+  ];
+  const r = rankSources(sources, { defaultKey: "zen", now });
+  assertEquals(r.shown.map((s) => s.key), ["zen", "firefox"]);
+  assertEquals(r.hidden.map((s) => s.key), ["chrome", "chromium-edge"]);
+  assertEquals(r.shown[0].isDefault, true);
+  // No default known: the most recent first.
+  assertEquals(rankSources(sources, { now }).shown.map((s) => s.key), [
+    "zen",
+    "firefox",
+  ]);
+  // An old default stays in front.
+  assertEquals(
+    rankSources(sources, { defaultKey: "chrome", now }).shown.map((s) => s.key),
+    ["chrome", "zen", "firefox"],
+  );
+  // Nothing recent: everything shown, newest first, never an empty list.
+  const old = rankSources([
+    src("a", now - 200 * day),
+    src("b", now - 100 * day),
+  ], { now });
+  assertEquals(old.shown.map((s) => s.key), ["b", "a"]);
+  assertEquals(old.hidden, []);
+  // The threshold, and a source's date is its newest profile's, profiles newest first.
+  const edge = rankSources([
+    src("x", now - (RECENT_USE_DAYS - 1) * day),
+    src("y", now - (RECENT_USE_DAYS + 1) * day),
+  ], { now });
+  assertEquals([edge.shown.map((s) => s.key), edge.hidden.map((s) => s.key)], [[
+    "x",
+  ], ["y"]]);
+  const multi = rankSources([src("m", now - 300 * day, now - day)], { now });
+  assertEquals(multi.shown[0].profiles.map((p: { id: string }) => p.id), [
+    "p1",
+    "p0",
+  ]);
+  // No date to read (Safari, Chrome Beta...): unknown, so shown, after the dated ones.
+  const unknown = rankSources([
+    src("old", now - 400 * day),
+    { key: "safari", name: "safari", profiles: [{ id: "p0" }] },
+    {
+      key: "chrome-beta",
+      name: "chrome-beta",
+      profiles: [{ id: "p0", used: undefined }],
+    },
+    src("recent", now - day),
+  ], { now });
+  assertEquals(unknown.shown.map((s) => s.key), [
+    "recent",
+    "safari",
+    "chrome-beta",
+  ]);
+  assertEquals(unknown.hidden.map((s) => s.key), ["old"]);
+  assertEquals(rankSources([], { now }), { shown: [], hidden: [] });
+  assertEquals(rankSources(undefined as unknown as [], { now }), {
+    shown: [],
+    hidden: [],
+  });
+});
+
+Deno.test("Arc Step B: eight spaces, the tabs of the seventh and eighth land in folders of the first space", () => {
+  const n = 8;
+  const json = {
+    sidebar: {
+      containers: [{
+        items: Array.from({ length: n }, (_, i) => [
+          `p${i}`,
+          { id: `p${i}`, childrenIds: [`t${i}`, `f${i}`], data: { list: {} } },
+          `t${i}`,
+          {
+            id: `t${i}`,
+            parentID: `p${i}`,
+            data: {
+              tab: { savedURL: `https://s${i}.example/`, savedTitle: "" },
+            },
+          },
+          `f${i}`,
+          {
+            id: `f${i}`,
+            parentID: `p${i}`,
+            title: "Inner",
+            childrenIds: [`u${i}`],
+            data: { list: {} },
+          },
+          `u${i}`,
+          {
+            id: `u${i}`,
+            parentID: `f${i}`,
+            data: {
+              tab: { savedURL: `https://in${i}.example/`, savedTitle: "" },
+            },
+          },
+        ]).flat(),
+        spaces: Array.from({ length: n }, (_, i) => ({
+          id: `s${i}`,
+          title: `S${i}`,
+          containerIDs: ["pinned", `p${i}`],
+        })),
+      }],
+    },
+  };
+  const parsed = parseArcSidebar(json);
+  assertEquals(parsed.spaces.length, 8, "every space is read");
+  const m = mapArcSidebar(parsed);
+  assertEquals(m.spaces.map((s) => s.name), [
+    "S0",
+    "S1",
+    "S2",
+    "S3",
+    "S4",
+    "S5",
+  ]);
+  const where = (url: string) => {
+    const t = m.tabs.find((x) => x.url === url)!;
+    return [t.space, topFolder(t.folder)];
+  };
+  assertEquals(where("https://s5.example/"), ["S5", ""]);
+  assertEquals(where("https://s6.example/"), ["S0", "S6"]);
+  assertEquals(
+    where("https://in7.example/"),
+    ["S0", "S7"],
+    "its own folder flattens into the space's",
+  );
+  assertEquals(m.tabs.length, 16, "no tab dropped");
+});
+
+Deno.test("Arc import plan: this profile's spaces, top-level folders, digests only, nothing brought twice", async () => {
+  const first = await arcImportPlan(arcFixture(), "Default");
+  assertEquals(first.spaces.map((x) => x.name), ["Alpha", "Beta"]);
+  assertEquals(first.tabs.map((t) => [t.url, t.space, t.pinned, t.folder]), [
+    ["https://fav.example/", "Alpha", true, ""],
+    ["https://a.example/", "Alpha", true, ""],
+    ["https://b.example/", "Alpha", false, "Work"],
+    ["https://c.example/", "Alpha", false, "Work"],
+    ["https://d.example/", "Beta", true, ""],
+  ]);
+  for (const t of first.tabs) {
+    assert(/^[0-9a-f]{32}$/.test(t.key), "a 128-bit digest");
+    assert(!t.key.includes("example"), "never the address");
+  }
+  // The keys kept after a first import: a second brings nothing, a new tab only.
+  const kept = JSON.stringify(first.tabs.map((t) => t.key));
+  assertEquals((await arcImportPlan(arcFixture(), "Default", kept)).tabs, []);
+  // Another profile: none of Default's spaces.
+  assertEquals(await arcImportPlan(arcFixture(), "Profile 9"), {
+    spaces: [],
+    tabs: [],
+  });
+  // A broken seen list counts as none.
+  assertEquals(
+    (await arcImportPlan(arcFixture(), "Default", "{oops")).tabs.length,
+    5,
+  );
+});
+
+Deno.test("import rows: the spaces row and the row it replaces untick each other, in both pages", () => {
+  const box = (checked: boolean) => {
+    const listeners: Array<() => void> = [];
+    return {
+      checked,
+      addEventListener: (_: string, f: () => void) => listeners.push(f),
+      tick(on: boolean) {
+        this.checked = on;
+        for (const f of listeners) f();
+      },
+    };
+  };
+  for (
+    const [key, kinds, other] of [
+      ["arc", ["bookmarks", "history", "spaces"], "bookmarks"],
+      ["zen", ["bookmarks", "tabs", "spaces", "cookies"], "tabs"],
+    ] as const
+  ) {
+    const rows: Record<string, ReturnType<typeof box>> = {};
+    for (const k of kinds) rows[k] = box(true);
+    let changes = 0;
+    assertEquals(linkSpacesRows(key, [...kinds], rows, () => changes++), true);
+    assertEquals(
+      [rows.spaces.checked, rows[other].checked],
+      [true, false],
+      `${key}: spaces first`,
+    );
+    rows[other].tick(true);
+    assertEquals([rows.spaces.checked, rows[other].checked], [false, true]);
+    rows.spaces.tick(true);
+    assertEquals([rows.spaces.checked, rows[other].checked], [true, false]);
+    rows.spaces.tick(false);
+    assertEquals(rows[other].checked, false, "unticking never ticks the other");
+    assertEquals(changes, 3);
+    assertEquals(
+      rows.history?.checked ?? rows.cookies.checked,
+      true,
+      "other rows untouched",
+    );
+  }
+  // Firefox, or Arc without its sidebar: nothing linked.
+  const plain = { bookmarks: box(true), tabs: box(true) };
+  assertEquals(linkSpacesRows("firefox", ["bookmarks", "tabs"], plain), false);
+  assertEquals([plain.bookmarks.checked, plain.tabs.checked], [true, true]);
+  assertEquals(
+    linkSpacesRows("arc", ["bookmarks", "history"], { bookmarks: box(true) }),
+    false,
+  );
+});
+
+Deno.test("import: a slow frecency recompute runs in the background, its errors are logged", async () => {
+  let release = () => {};
+  const gate = new Promise<void>((r) => (release = r));
+  let finished = false;
+  const errors: unknown[] = [];
+  const p = inBackground(async () => {
+    await gate;
+    finished = true;
+  }, (e: unknown) => errors.push(e));
+  assertEquals(finished, false, "the caller is not made to wait");
+  release();
+  await p;
+  assertEquals([finished, errors.length], [true, 0]);
+  const failing = inBackground(() => {
+    throw new Error("places busy");
+  }, (e: unknown) => errors.push((e as Error).message));
+  await failing;
+  assertEquals(errors, ["places busy"]);
+  await inBackground(() => Promise.reject(new Error("x")), () => {
+    throw new Error("log failed");
+  });
+});
+
+Deno.test("import: both import pages start the frecency recompute after the import, never waiting for it", () => {
+  const importJs = Deno.readTextFileSync(
+    new URL("./chrome/pages/import.js", import.meta.url),
+  );
+  assertEquals(importJs.includes("await refreshFrecency"), false);
+  assertEquals(importJs.includes("await recalculator"), true);
+  // Settings (go handler) and the tour (run): one call each.
+  assertEquals(
+    importJs.split("recalculateFrecencyInBackground();").length - 1,
+    2,
+  );
+});
+
+Deno.test("Arc: digests are salted per profile, still match from one import to the next", async () => {
+  const salt = newArcSalt();
+  assert(/^[0-9a-f]{32}$/.test(salt));
+  assertNotEquals(salt, newArcSalt());
+  const key = arcTabKey({
+    space: "Home",
+    folder: [],
+    url: "https://mail.example/",
+  });
+  const plain = await arcKeyDigest(key);
+  const salted = await arcKeyDigest(key, salt);
+  assertNotEquals(salted, plain, "a table of plain digests does not match");
+  assertNotEquals(salted, await arcKeyDigest(key, newArcSalt()));
+  assertEquals(salted, await arcKeyDigest(key, salt));
+  assert(/^[0-9a-f]{32}$/.test(salted));
+  const first = await arcImportPlan(arcFixture(), "Default", "[]", salt);
+  assert(first.tabs.length > 0);
+  const kept = JSON.stringify(first.tabs.map((t) => t.key));
+  assertEquals(
+    (await arcImportPlan(arcFixture(), "Default", kept, salt)).tabs,
+    [],
+  );
+  assertEquals(
+    (await arcImportPlan(arcFixture(), "Default", kept, newArcSalt())).tabs
+      .length,
+    first.tabs.length,
+    "another salt does not recognise the kept digests",
+  );
+});
+
+Deno.test("Arc: no space for the profile falls back to the bookmarks, or says there is nothing, never done with 0", async () => {
+  const none = await arcImportPlan(arcFixture(), "Profile 9");
+  assertEquals(none.spaces, []);
+  const spaces = ["spaces", "history"];
+  // The sidebar has no space and the migrator finds bookmarks: they come in.
+  assertEquals(
+    arcSpacesOutcome(null, ["bookmarks", "history", "spaces"], spaces),
+    {
+      row: "skipped",
+      kinds: ["history", "bookmarks"],
+    },
+  );
+  assertEquals(
+    arcSpacesOutcome(null, ["bookmarks"], ["spaces", "bookmarks"]).kinds,
+    ["bookmarks"],
+  );
+  // Nothing else to bring: the row says so.
+  assertEquals(arcSpacesOutcome(null, ["history"], spaces), {
+    row: "nothing",
+    kinds: spaces,
+  });
+  assertEquals(arcSpacesOutcome(null, undefined, spaces).row, "nothing");
+  // Spaces found, or the step failed.
+  assertEquals(arcSpacesOutcome(0, ["bookmarks"], spaces), {
+    row: "done",
+    kinds: spaces,
+  });
+  assertEquals(arcSpacesOutcome(3, [], spaces).row, "done");
+  assertEquals(arcSpacesOutcome(undefined, [], spaces).row, "failed");
+});
+
+Deno.test("Arc: the no-spaces message is in every language", () => {
+  const key = "Nothing to import: Arc has no spaces for this profile.";
+  for (
+    const l of [
+      "ar",
+      "de",
+      "es",
+      "fr",
+      "hi",
+      "it",
+      "ja",
+      "ko",
+      "pt",
+      "ru",
+      "zh",
+    ]
+  ) {
+    const text = Deno.readTextFileSync(
+      new URL(`./chrome/pages/locales/${l}.js`, import.meta.url),
+    );
+    assert(text.includes(`"${key}": "`), l);
+  }
+});
+
+Deno.test("import: every browser the importer can list has a capability entry, and the note says what is true", () => {
+  const src = Deno.readTextFileSync(
+    new URL("./chrome/pages/import.js", import.meta.url),
+  );
+  const chromium = /const CHROMIUM_NAMES = {([^}]*)}/.exec(src)![1];
+  const keys = [
+    ...[...chromium.matchAll(/^\s*"?([\w-]+)"?:/gm)].map((m) => m[1]),
+    ...[...src.matchAll(/^\s{6}key: "([\w-]+)",/gm)].map((m) => m[1]),
+  ];
+  assert(keys.length >= 18, keys.join());
+  for (const k of keys) {
+    assert(
+      Object.hasOwn(IMPORT_CAPABILITIES, k),
+      `no capability entry for ${k}`,
+    );
+  }
+  // Chromium without a session file: bookmarks, history and a password
+  // file; no cookies, no open tabs.
+  assertEquals(
+    importCapabilities("chrome", ["bookmarks", "history", "passwords"], true),
+    {
+      experimental: false,
+      topFolders: false,
+      can: ["bookmarks", "history", "passwords"],
+      cannot: ["tabs", "cookies"],
+      csv: true,
+      notes: ["visits", "groups", "unnamedGroups", "lockedSignins"],
+    },
+  );
+  // With one, the open tabs come in, and only the cookies cannot.
+  const withTabs = importCapabilities("chrome", ["bookmarks", "tabs"], false);
+  assertEquals([withTabs.can, withTabs.cannot], [["bookmarks", "tabs"], [
+    "cookies",
+  ]]);
+  // What each browser keeps that Hune does not (#171): Edge's workspaces
+  // and collections, Opera's workspaces, Firefox's containers.
+  assert(IMPORT_CAPABILITIES["chromium-edge"].notes.includes("edgeWorkspaces"));
+  assert(IMPORT_CAPABILITIES.opera.notes.includes("operaWorkspaces"));
+  assert(IMPORT_CAPABILITIES["opera-gx"].notes.includes("operaWorkspaces"));
+  for (const k of ["firefox", "librewolf", "waterfox", "zen"] as const) {
+    assert(IMPORT_CAPABILITIES[k].notes.includes("containers"), k);
+  }
+  // Arc's tabs are its sidebar: no note about Chromium's tab groups.
+  assertEquals(IMPORT_CAPABILITIES.arc.notes, ["visits", "lockedSignins"]);
+  // Arc: experimental, one level of folders.
+  const arc = importCapabilities("arc", ["spaces", "history"], false);
+  assertEquals([arc.experimental, arc.topFolders, arc.csv], [
+    true,
+    true,
+    false,
+  ]);
+  // Zen and Firefox: nothing they hold is left out.
+  const zen = importCapabilities("zen", [
+    "bookmarks",
+    "history",
+    "tabs",
+    "spaces",
+    "cookies",
+    "passwords",
+  ], true);
+  assertEquals(zen.cannot, []);
+  assertEquals(zen.can.includes("spaces"), true);
+  assertEquals(importCapabilities("firefox", ["bookmarks"], true).csv, false);
+  // An unknown key says nothing is left out rather than throwing.
+  assertEquals(importCapabilities("toString", ["bookmarks"], false).cannot, []);
+});
+
+Deno.test("import: the capability note strings are in every language", () => {
+  const keys = [
+    "Pages without visits are not imported.",
+    "Sign-ins come in from every container; a second account of a site goes to a space with its own cookies.",
+    "Sign-ins the browser locks to itself stay behind: sign in again on those sites.",
+    "The browser's own default bookmarks are not imported.",
+    "Experimental.",
+    "Can come in: {list}.",
+    "Cannot come in: {list}.",
+    "Passwords come in through a file you export from the browser.",
+    "Folders keep only their top level.",
+    "Tab group colours and saved groups are not kept.",
+    "Tab groups without a name open as ordinary tabs.",
+    "Containers are not kept: their tabs open as ordinary tabs.",
+    "Workspaces and collections are not kept.",
+    "Workspaces are not kept.",
+    "Nothing to import: no web page was open.",
+    "The browser encrypts its open tabs: they cannot be read.",
+  ];
+  for (
+    const l of [
+      "ar",
+      "de",
+      "es",
+      "fr",
+      "hi",
+      "it",
+      "ja",
+      "ko",
+      "pt",
+      "ru",
+      "zh",
+    ]
+  ) {
+    const text = Deno.readTextFileSync(
+      new URL(`./chrome/pages/locales/${l}.js`, import.meta.url),
+    );
+    for (const k of keys) assert(text.includes(`"${k}": "`), `${l}: ${k}`);
+  }
+});
+
+Deno.test("import: on Windows every Chromium-family browser gives its passwords through a file, never the migrator", () => {
+  // Chrome and Edge 127+ use app-bound encryption: the migrator imports none
+  // and still says it succeeded.
+  assertEquals(chromiumPasswordsViaCsv("WINNT", false), true);
+  assertEquals(chromiumPasswordsViaCsv("WINNT", true), true);
+  assertEquals(chromiumPasswordsViaCsv("Darwin", false), false);
+  assertEquals(chromiumPasswordsViaCsv("Darwin", true), true);
+  const src = Deno.readTextFileSync(
+    new URL("./chrome/pages/import.js", import.meta.url),
+  );
+  assert(
+    src.includes(
+      "core.chromiumPasswordsViaCsv(OS, migrator.showsManualPasswordImport)",
+    ),
+  );
+  // A passwords row on the file path is never sent to the migrator.
+  assert(src.includes('!(k === "passwords" && profile.csvPasswords)'));
+});
+
+Deno.test("import: a passwords file with a byte-order mark or semicolons is put in the form LoginCSVImport reads (fake data)", () => {
+  const comma =
+    "name,url,username,password,note\r\nex,https://ex.example/,ann,s3cret,\r\n";
+  const same = normalizePasswordCsv(comma);
+  assertEquals([same.changed, same.rows, same.text], [false, 1, comma]);
+  const bom = normalizePasswordCsv("﻿" + comma);
+  assertEquals([bom.changed, bom.text, bom.rows], [true, comma, 1]);
+  const semi = normalizePasswordCsv(
+    '﻿name;url;username;password;note\r\nex;https://ex.example/;ann;pa,ss;\r\nq;https://q.example/;bo;"a;b""c";mémo\r\n',
+  );
+  assertEquals(semi.rows, 2);
+  assertEquals(
+    semi.text,
+    'name,url,username,password,note\r\nex,https://ex.example/,ann,"pa,ss",\r\nq,https://q.example/,bo,"a;b""c",mémo\r\n',
+  );
+  // A site marked "never save" has no password: not an entry.
+  const never = normalizePasswordCsv(
+    "name,url,username,password\nnever,https://never.example/,,\nok,https://ok.example/,u,p\n",
+  );
+  assertEquals(never.rows, 1);
+  assertEquals(never.text.includes("never.example"), false);
+  // Tab-separated, LF endings.
+  const tabs = normalizePasswordCsv(
+    "name\turl\tusername\tpassword\nex\thttps://ex.example/\tann\tpw\n",
+  );
+  assertEquals(
+    tabs.text,
+    "name,url,username,password\r\nex,https://ex.example/,ann,pw\r\n",
+  );
+  assertEquals(normalizePasswordCsv("").rows, 0);
+  assertEquals(normalizePasswordCsv(undefined).changed, false);
+});
+
+// ------------------------------------------- Chromium session files (#171)
+
+const ok = (bytes: Uint8Array) => chromiumSessionTabs([{ bytes }], MAX_TABS);
+
+Deno.test("CA-01 chromium tabs: two windows, six open tabs, pinned, a collapsed group, a tab and a window closed: exactly the open tabs, in order, at the right address", () => {
+  const got = ok(chromiumSession());
+  assertEquals(got.status, "ok");
+  assertEquals(got.tabs, expectedChromiumTabs());
+  // The tab gone back in its history opens where it was, not forward.
+  assert(!got.tabs.some((t) => t.url.includes("forward")));
+  // Closed tab, closed window and pop-up left out.
+  for (const gone of ["closed-tab", "closed-window", "popup"]) {
+    assert(!got.tabs.some((t) => t.url.includes(gone)), gone);
+  }
+});
+
+const vivaldi = (bytes: Uint8Array) =>
+  chromiumSessionTabs([{ bytes }], MAX_TABS, true);
+
+Deno.test("Vivaldi (#171): its workspaces come in as spaces, their tabs in them, named stacks as folders; no web panel", () => {
+  const got = vivaldi(vivaldiSession());
+  assertEquals(got.status, "ok");
+  const { spaces, tabs } = vivaldiSpaces(
+    vivaldiWorkspaces(vivaldiPreferences()),
+    got.tabs,
+  );
+  assertEquals(spaces, [{ name: "QA Desk" }, { name: "QA Home" }]);
+  assertEquals(tabs, vivaldiSpacesTabs());
+});
+
+Deno.test("Vivaldi (#171): Chromium's tab groups at Vivaldi's command ids; a Chromium file is not read with them", () => {
+  const session = (forVivaldi: boolean) =>
+    new Snss(3, forVivaldi).windowType(1)
+      .tab(1, 1, 0, "https://a.example/").group(1, GROUP)
+      .groupMeta(GROUP, "QA Work").marker().bytes();
+  assertEquals(vivaldi(session(true)).tabs[0].folder, "QA Work");
+  assertEquals(ok(session(false)).tabs[0].folder, "QA Work");
+  assertEquals(vivaldi(session(false)).tabs[0].folder, "");
+});
+
+Deno.test("Vivaldi (#171): more than six workspaces, a deleted one, data that cannot be read: no tab is lost", () => {
+  const names = ["A", "B", "C", "D", "E", "F", "G"];
+  const id = (i: number) => 1700000000001 + i;
+  const s = new Snss(3, true).windowType(1)
+    .tab(1, 1, 0, "https://seventh.example/").pinned(1)
+    .vivaldiTab(1, { workspaceId: id(6) })
+    .tab(1, 2, 1, "https://deleted.example/")
+    .vivaldiTab(2, { workspaceId: 5 })
+    .tab(1, 3, 2, "https://broken.example/")
+    .raw(21, new Uint8Array(3))
+    .marker().bytes();
+  const { spaces, tabs } = vivaldiSpaces(
+    vivaldiWorkspaces(vivaldiPreferences(names)),
+    vivaldi(s).tabs,
+  );
+  assertEquals(spaces.map((x) => x.name), names.slice(0, 6));
+  type Placed = { space: string; folder: string; pinned: boolean };
+  assertEquals(tabs.map((x: Placed) => [x.space, x.folder, x.pinned]), [
+    ["", "G", false],
+    ["", "", false],
+    ["", "", false],
+  ]);
+  for (const none of [null, {}, { vivaldi: { workspaces: { list: [{}] } } }]) {
+    assertEquals(vivaldiWorkspaces(none), []);
+  }
+});
+
+Deno.test("CA-01 chromium tabs: a window without a type (not restored by Chromium) and a tab without an address are left out; a group without a name gives plain tabs", () => {
+  const bytes = new Snss()
+    .windowType(1)
+    .tab(1, 1, 0, "https://a.example/")
+    .tab(9, 2, 0, "https://no-type.example/")
+    .tabWindow(1, 3).tabIndex(3, 1)
+    .tab(1, 4, 2, "https://unnamed.example/").group(4, OTHER_GROUP)
+    .tab(1, 5, 3, "https://ungrouped.example/").group(5, GROUP).group(5, null)
+    .groupMeta(GROUP, "  Named  ")
+    .marker().bytes();
+  assertEquals(ok(bytes).tabs, [
+    {
+      url: "https://a.example/",
+      title: "https://a.example/",
+      pinned: false,
+      folder: "",
+    },
+    {
+      url: "https://unnamed.example/",
+      title: "https://unnamed.example/",
+      pinned: false,
+      folder: "",
+    },
+    {
+      url: "https://ungrouped.example/",
+      title: "https://ungrouped.example/",
+      pinned: false,
+      folder: "",
+    },
+  ]);
+});
+
+Deno.test("CA-02 chromium tabs: only http(s), ftp and file addresses; at most MAX_TABS", () => {
+  const urls = [
+    "https://web.example/",
+    "http://plain.example/",
+    "ftp://files.example/a.txt",
+    "file:///C:/Users/test/page.html",
+    "chrome://settings/",
+    "edge://favorites/",
+    "javascript:alert(1)",
+    "data:text/html,x",
+    "about:blank",
+    "chrome-extension://abc/page.html",
+  ];
+  const s = new Snss().windowType(1);
+  urls.forEach((u, i) => s.tab(1, i + 1, i, u, "T" + i));
+  assertEquals(ok(s.marker().bytes()).tabs.map((t) => t.url), urls.slice(0, 4));
+  const many = new Snss().windowType(1);
+  for (let i = 0; i < MAX_TABS + 5; i++) {
+    many.tab(1, i + 1, i, `https://m.example/${i}`);
+  }
+  const got = ok(many.marker().bytes()).tabs;
+  assertEquals(got.length, MAX_TABS);
+  assertEquals(got[MAX_TABS - 1].url, `https://m.example/${MAX_TABS - 1}`);
+  assertEquals(snssTabs(readSnss(many.marker().bytes()).commands, 3).length, 3);
+});
+
+Deno.test("CA-03 chromium tabs: a file cut anywhere never throws, and keeps the tabs read before the cut", () => {
+  const full = chromiumSession();
+  for (let n = 0; n <= full.length; n++) {
+    const got = ok(full.subarray(0, n));
+    assert(["ok", "unreadable"].includes(got.status), `${n}: ${got.status}`);
+    assert(got.tabs.length <= 6);
+  }
+  // Commands written after the marker and cut short (here the address of
+  // the last tab): the tabs before stay.
+  const s = new Snss().windowType(1).tab(1, 1, 0, "https://kept.example/")
+    .marker()
+    .tabWindow(1, 2).tabIndex(2, 1).nav(2, 0, "https://cut.example/");
+  const bytes = s.bytes();
+  const cut = ok(bytes.subarray(0, bytes.length - 3));
+  assertEquals([cut.status, cut.tabs.map((t) => t.url)], ["ok", [
+    "https://kept.example/",
+  ]]);
+  // Garbage in a command (a size past the end, a broken pickle) is skipped.
+  const broken = new Snss().windowType(1)
+    .command(6, new Uint8Array([0xff, 0xff, 0xff, 0x7f, 1, 2]))
+    .tab(1, 1, 0, "https://after.example/").marker().bytes();
+  assertEquals(ok(broken).tabs.map((t) => t.url), ["https://after.example/"]);
+  // Not arrays, not session files.
+  for (
+    const bad of [
+      undefined,
+      null,
+      "SNSS",
+      new Uint8Array(3),
+      new Uint8Array(64),
+    ]
+  ) {
+    assertEquals(
+      chromiumSessionTabs([{ bytes: bad as Uint8Array }], MAX_TABS).status,
+      "unreadable",
+    );
+  }
+  assertEquals(
+    chromiumSessionTabs(undefined as unknown as [], MAX_TABS).status,
+    "none",
+  );
+});
+
+Deno.test("CA-03 chromium tabs: only Session_ files are listed, newest first; Tabs_ and Apps_ never", () => {
+  const names = [
+    "Tabs_13399999999999999",
+    "Session_13300000000000001",
+    "Apps_13399999999999999",
+    "Session_13300000000000010",
+    "Session_13300000000000002.tmp",
+    "Session_",
+    "session_13300000000000011",
+    "Session_9",
+  ];
+  // Timestamps past 2^53 still sort right (BigInt).
+  assertEquals(newestSessionFiles(names), [
+    "Session_13300000000000010",
+    "Session_13300000000000001",
+    "Session_9",
+  ]);
+  const objects = newestSessionFiles([{ name: "Tabs_2" }, {
+    name: "Session_1",
+    x: 1,
+  }]);
+  assertEquals(objects, [{ name: "Session_1", x: 1 }]);
+  assertEquals(newestSessionFiles(undefined as unknown as []), []);
+  // import.js lists the folder through newestSessionFiles only, and reads
+  // nothing else of it.
+  const src = Deno.readTextFileSync(
+    new URL("./chrome/pages/import.js", import.meta.url),
+  );
+  assert(
+    src.includes("core.newestSessionFiles(all).slice(0, core.SNSS_MAX_FILES)"),
+  );
+  assert(
+    !/Tabs_|Apps_|"Current Session"|"Last Session"/.test(
+      src.replace(/\/\/.*$/gm, ""),
+    ),
+  );
+});
+
+Deno.test("CA-03 chromium tabs: the newest complete file decides; one without its marker is passed over, as Chromium does", () => {
+  const old = new Snss().windowType(1).tab(1, 1, 0, "https://old.example/")
+    .marker().bytes();
+  const half = new Snss().windowType(1).tab(1, 1, 0, "https://half.example/")
+    .bytes();
+  const fresh = new Snss().windowType(1).tab(1, 1, 0, "https://new.example/")
+    .marker().bytes();
+  const urls = (files: Array<{ bytes: Uint8Array | null }>) =>
+    chromiumSessionTabs(files, MAX_TABS).tabs.map((t) => t.url);
+  assertEquals(urls([{ bytes: fresh }, { bytes: old }]), [
+    "https://new.example/",
+  ]);
+  assertEquals(urls([{ bytes: half }, { bytes: old }]), [
+    "https://old.example/",
+  ]);
+  // The newest file could not be copied or is too large: an older one
+  // would bring back tabs closed since, so nothing is read.
+  assertEquals(
+    chromiumSessionTabs([{ bytes: null }, { bytes: old }], MAX_TABS).status,
+    "unreadable",
+  );
+  assertEquals(
+    chromiumSessionTabs([{ bytes: half }], MAX_TABS).status,
+    "unreadable",
+  );
+  // At most SNSS_MAX_FILES files are tried.
+  const files = [...Array(SNSS_MAX_FILES).fill({ bytes: half }), {
+    bytes: old,
+  }];
+  assertEquals(chromiumSessionTabs(files, MAX_TABS).status, "unreadable");
+});
+
+Deno.test("CA-04 chromium tabs: an encrypted session says so, an unreadable one too, never an import of 0", () => {
+  // command_storage_backend.cc reads 3 (clear) and 5 (encrypted with
+  // OSCrypt); 1, 2 and 4 it refuses, and so does Hune.
+  assertEquals(ok(new Snss(5).bytes()).status, "encrypted");
+  for (const version of [1, 2, 4, 6]) {
+    assertEquals(
+      ok(new Snss(version).bytes()).status,
+      "unreadable",
+      String(version),
+    );
+  }
+  assertEquals(
+    chromiumSessionTabs([{ encrypted: true }], MAX_TABS).status,
+    "encrypted",
+  );
+  // The newest file encrypted: an older clear one would bring closed tabs back.
+  const old = new Snss().windowType(1).tab(1, 1, 0, "https://old.example/")
+    .marker().bytes();
+  assertEquals(
+    chromiumSessionTabs([{ encrypted: true }, { bytes: old }], MAX_TABS).status,
+    "encrypted",
+  );
+  assertEquals(chromiumTabsOutcome("encrypted", 0, 0).row, "encrypted");
+  assertEquals(chromiumTabsOutcome("unreadable", 0, 0).row, "unreadable");
+  assertEquals(chromiumTabsOutcome("none", 0, 0).row, "unreadable");
+  assertEquals(chromiumTabsOutcome("ok", 0, 0).row, "nothing");
+  assertEquals(chromiumTabsOutcome("ok", 3, 0).row, "failed");
+  assertEquals(chromiumTabsOutcome("ok", 3, 3), { row: "done", count: 3 });
+  // The row of each outcome says what happened in words; "done" only with
+  // tabs opened.
+  const src = Deno.readTextFileSync(
+    new URL("./chrome/pages/import.js", import.meta.url),
+  );
+  const body = src.slice(
+    src.indexOf("async function chromiumTabs("),
+    src.indexOf("async function runChromium("),
+  );
+  assert(body.includes("report(row, true, outcome.count)"));
+  assert(
+    body.includes(
+      't("The browser encrypts its open tabs: they cannot be read.")',
+    ),
+  );
+  assert(body.includes('t("Nothing to import: no web page was open.")'));
+  assert(!/report\(row, true, 0\)/.test(body));
+});
+
+// CA-05 (copies removed, nothing logged) is a behaviour of the page's file
+// access: the Windows QA check import-chromium-tabs measures it (no
+// hune-import-* folder left after the import).
+
+Deno.test("chromium tabs: a history cut by Chromium (from the back, from the front past 50 entries, or in the middle) opens the right entry", () => {
+  const u = (p: string) => `https://${p}.example/`;
+  const one = (s: Snss) => ok(s.marker().bytes()).tabs.map((t) => t.url);
+  const navs = (s: Snss, n: number) => {
+    for (let i = 0; i < n; i++) s.nav(1, i, u("a" + i));
+    return s;
+  };
+  const base = () => new Snss().windowType(1).tabWindow(1, 1).tabIndex(1, 0);
+  // From the front: a0..a4, the oldest two dropped (a2..a4 now 0..2), a new
+  // page b at 3, then back one: a4, not the stale a2.
+  assertEquals(
+    one(
+      navs(base(), 5).selected(1, 4).prunedFromFront(1, 2)
+        .prunedFromBack(1, 3).nav(1, 3, u("b")).selected(1, 3).selected(1, 2),
+    ),
+    [u("a4")],
+  );
+  // From the back: a0..a2 on a2, the entries from 1 cut: the closest left
+  // is a0 (Chromium keeps the current index, then takes the last entry).
+  assertEquals(
+    one(navs(base(), 3).selected(1, 2).prunedFromBack(1, 1)),
+    [u("a0")],
+  );
+  // In the middle: a1 and a2 removed from a0..a4; a3 moves to 1.
+  assertEquals(
+    one(navs(base(), 5).selected(1, 4).pruned(1, 1, 2).selected(1, 1)),
+    [u("a3")],
+  );
+  // The current entry removed: the one before it.
+  assertEquals(
+    one(navs(base(), 5).selected(1, 2).pruned(1, 1, 3)),
+    [u("a0")],
+  );
+  // Commands Chromium refuses change nothing.
+  assertEquals(
+    one(
+      navs(base(), 3).selected(1, 2).prunedFromFront(1, 0).pruned(1, -1, 2)
+        .pruned(1, 0, 0),
+    ),
+    [u("a2")],
+  );
+});
+
+Deno.test("chromium tabs: memory stays bounded: unused commands are not kept, and a file with too many commands is not read", () => {
+  // Commands snssTabs never reads (21: last active time) are skipped.
+  const noise = new Snss().windowType(1).tab(1, 1, 0, "https://a.example/");
+  for (let i = 0; i < 1000; i++) noise.command(21, new Uint8Array(12));
+  const read = readSnss(noise.marker().bytes());
+  assertEquals([read.status, read.commands.length], ["ok", 5]);
+  const many = new Snss().windowType(1);
+  for (let i = 0; i < SNSS_MAX_COMMANDS; i++) many.tabIndex(1, i);
+  assertEquals(readSnss(many.marker().bytes()).status, "unreadable");
+  assert(SNSS_MAX_BYTES <= 16 * 1024 * 1024);
+});
+
+Deno.test("zen import (#171): an older Zen's spaces are read from the copy of its places.sqlite", () => {
+  const src = Deno.readTextFileSync(
+    new URL("./chrome/pages/import.js", import.meta.url),
+  );
+  // Offered with any session file, not only zen-sessions.jsonlz4.
+  assert(
+    src.includes('if (browser.key === "zen" && session) kinds.push("spaces");'),
+  );
+  // The table Zen's own migration reads, from the copy runGecko opens.
+  assert(
+    src.includes(
+      'db.execute("SELECT * FROM zen_workspaces ORDER BY created_at ASC")',
+    ),
+  );
+  assert(
+    src.includes("if (zenSpacesRow) placesSpaces = await zenPlacesSpaces(db);"),
+  );
+  assert(
+    src.includes(
+      "zenSpaces(await sessionFiles(profile.dir) ?? profile.session, win, containers, placesSpaces)",
+    ),
+  );
+  assert(
+    src.includes(
+      "firstRun.spacesFromSessions({ firefox, zen, places }, MAX_TABS)",
+    ),
+  );
+});
+
+Deno.test("qa-import-history: the three fixture states are what they claim (#76)", async () => {
+  const { DatabaseSync } = await import("node:sqlite");
+  const { buildHistory, FIXTURE_PAGES } = await import(
+    "./qa-import-history.ts"
+  );
+  const count = (file: string, immutable: boolean) => {
+    const url = "file:" + file.replaceAll("\\", "/") +
+      (immutable ? "?immutable=1" : "");
+    const db = new DatabaseSync(url, { readOnly: true });
+    try {
+      return Number(
+        (db.prepare("SELECT count(*) AS n FROM urls").get() as { n: number }).n,
+      );
+    } finally {
+      db.close();
+    }
+  };
+  const root = Deno.makeTempDirSync({ prefix: "hune-history-test-" });
+  const built: Awaited<ReturnType<typeof buildHistory>>[] = [];
+  try {
+    for (const kind of ["journal", "wal", "locked"] as const) {
+      const sub = path.join(root, kind);
+      const b = await buildHistory(sub, kind);
+      built.push(b);
+      const file = path.join(b.dir, "History");
+      assertEquals(count(file, true), kind === "wal" ? 0 : FIXTURE_PAGES, kind);
+      if (kind === "wal") {
+        assert(
+          Deno.statSync(file + "-wal").size > 0,
+          "the rows are in History-wal",
+        );
+        assertEquals(
+          count(file, false),
+          FIXTURE_PAGES,
+          "a reader that reads the WAL sees them",
+        );
+      }
+      if (kind === "locked") {
+        const other = new DatabaseSync(file, { timeout: 0 });
+        let busy = false;
+        try {
+          other.exec("INSERT INTO meta(key, value) VALUES ('x', 'y')");
+        } catch {
+          busy = true;
+        } finally {
+          other.close();
+        }
+        assert(busy, "another process holds the lock");
+      }
+    }
+  } finally {
+    for (const b of built) await b.release();
+    try {
+      Deno.removeSync(root, { recursive: true });
+    } catch { /* a handle may linger on Windows */ }
+  }
+});
+
+// #174: the sign-ins of a Firefox-family profile.
+Deno.test("import: stored origin attributes give a container and a partition, or nothing", () => {
+  assertEquals(storedJar({ userContextId: 0, partitionKey: "" }), {
+    jar: 0,
+    partitionKey: "",
+  });
+  assertEquals(storedJar({ userContextId: 2 }), { jar: 2, partitionKey: "" });
+  assertEquals(
+    storedJar({ userContextId: 0, partitionKey: "(https,example.com)" }),
+    { jar: 0, partitionKey: "(https,example.com)" },
+  );
+  // A private window's, first-party isolation's: Hune never holds them.
+  assertEquals(storedJar({ privateBrowsingId: 1 }), null);
+  assertEquals(storedJar({ firstPartyDomain: "example.com" }), null);
+  assertEquals(storedJar({ userContextId: -1 }), null);
+  assertEquals(storedJar(null as unknown as object), null);
+});
+
+Deno.test("import: one container per site, the default one first, else the one used last", () => {
+  const chosen = chooseJars([
+    // In both: the default container wins, whatever was used last.
+    { site: "both.example", jar: 0, last: 1 },
+    { site: "both.example", jar: 2, last: 9 },
+    // Only in containers: the one used last.
+    { site: "work.example", jar: 2, last: 5 },
+    { site: "work.example", jar: 3, last: 7 },
+    { site: "work.example", jar: 2, last: 6 },
+    // Embedded in the default container, signed in in a container: the
+    // partitioned cookie does not hide the sign-in.
+    { site: "video.example", jar: 0, partitioned: true, last: 9 },
+    { site: "video.example", jar: 4, last: 1 },
+    // Only partitioned: nothing chosen, the default container stays.
+    { site: "embed.example", jar: 2, partitioned: true, last: 3 },
+  ]);
+  // The containers with a second account (#332): "both" in 2, "work" in 2;
+  // an embed's partitioned cookie is no account.
+  assertEquals(
+    secondJars([
+      { site: "both.example", jar: 0 },
+      { site: "both.example", jar: 2 },
+      { site: "work.example", jar: 2 },
+      { site: "work.example", jar: 3 },
+      { site: "both.example", jar: 5, partitioned: true },
+    ], chosen),
+    [2],
+  );
+  assertEquals(secondJars([{ site: "work.example", jar: 3 }], chosen), []);
+  assertEquals(chosen.get("both.example"), 0);
+  assertEquals(chosen.get("work.example"), 3);
+  assertEquals(chosen.get("video.example"), 4);
+  assertEquals(chosen.has("embed.example"), false);
+  assert(jarKept(chosen, "both.example", 0));
+  assert(!jarKept(chosen, "both.example", 2));
+  assert(jarKept(chosen, "video.example", 4));
+  assert(!jarKept(chosen, "video.example", 0));
+  assert(jarKept(chosen, "embed.example", 0));
+  assert(!jarKept(chosen, "embed.example", 2));
+  // A visit without an account in the default container (cookies the page
+  // reads) does not hide a sign-in kept in a container.
+  const anonymous = { site: "s", jar: 0, last: 9 };
+  const signedIn = { site: "s", jar: 2, last: 1, httpOnly: true };
+  assertEquals(chooseJars([anonymous, signedIn]).get("s"), 2);
+  assertEquals(
+    chooseJars([anonymous, { site: "s", jar: 3, last: 5 }, signedIn]).get("s"),
+    2,
+    "not a container without a sign-in either",
+  );
+  // The default container stays when it may hold a sign-in itself.
+  assertEquals(
+    chooseJars([{ ...anonymous, httpOnly: true }, signedIn]).get("s"),
+    0,
+  );
+  assertEquals(
+    chooseJars([anonymous, { site: "s", jar: 0, storage: true }, signedIn])
+      .get("s"),
+    0,
+    "a sign-in kept in local storage",
+  );
+  // A tie goes to the lower container.
+  assertEquals(
+    chooseJars([{ site: "t", jar: 5, last: 1 }, { site: "t", jar: 3, last: 1 }])
+      .get("t"),
+    3,
+  );
+});
+
+Deno.test("import: times in microseconds or milliseconds", () => {
+  assertEquals(toMs(1_765_000_000_000_000), 1_765_000_000_000);
+  assertEquals(toMs(1_765_000_000_000), 1_765_000_000_000);
+  assertEquals(toMs(null), 0);
+});
+
+Deno.test("import: the origin of a storage folder", () => {
+  assertEquals(storageOrigin("https+++www.example.com"), {
+    origin: "https://www.example.com",
+    suffix: "",
+  });
+  assertEquals(storageOrigin("http+++qa.test+8080^userContextId=2"), {
+    origin: "http://qa.test:8080",
+    suffix: "^userContextId=2",
+  });
+  assertEquals(
+    storageOrigin("https+++a.example^partitionKey=%28https%2Cb.example%29")
+      ?.suffix,
+    "^partitionKey=%28https%2Cb.example%29",
+  );
+  for (
+    const other of [
+      "file++++C++x",
+      "moz-extension+++abc",
+      "http+++[++1]+80",
+      "chrome",
+    ]
+  ) {
+    assertEquals(storageOrigin(other), null, other);
+  }
+});
+
+Deno.test("import: local storage values, plain or Snappy-compressed", () => {
+  // "abc" then a copy of 9 bytes 3 back: "abcabcabcabc".
+  const packed = Uint8Array.of(0x0c, 0x08, 0x61, 0x62, 0x63, 0x15, 0x03);
+  assertEquals(
+    new TextDecoder().decode(snappyUncompress(packed)),
+    "abcabcabcabc",
+  );
+  assertEquals(storageValue(packed, 1), "abcabcabcabc");
+  assertEquals(storageValue(new TextEncoder().encode("jeton é"), 0), "jeton é");
+  assertEquals(storageValue([0x6f, 0x6b], 0), "ok");
+  assertEquals(storageValue("older text column", 0), "older text column");
+  // conversion_type 0: UTF-16 code units, for a text with no UTF-8 form.
+  const units = () => Uint8Array.of(0x61, 0, 0, 0xd8, 0x62, 0);
+  assertEquals(storageValue(units(), 0, 0), "a\ud800b");
+  assertEquals(
+    storageValue(Uint8Array.of(6, 5 << 2, ...units()), 1, 0),
+    "a\ud800b",
+    "compressed too",
+  );
+  // The bytes are wiped, the row's and the uncompressed ones.
+  const row = [0x6f, 0x6b];
+  const typed = new TextEncoder().encode("secret");
+  storageValue(row, 0);
+  storageValue(typed, 0);
+  assertEquals([...row, ...typed].some(Boolean), false);
+  // A literal of 61 bytes takes one more length byte.
+  const long = "y".repeat(61);
+  const lit = Uint8Array.of(61, 60 << 2, 60, ...new TextEncoder().encode(long));
+  assertEquals(storageValue(lit, 1), long);
+  let threw = false;
+  try {
+    snappyUncompress(Uint8Array.of(0x05, 0x05, 0x09));
+  } catch {
+    threw = true;
+  }
+  assert(threw, "a copy before any byte is refused");
+});
+
+Deno.test("import: only the permissions that keep a sign-in come in", () => {
+  assert(isSigninPermission("cookie"));
+  assert(isSigninPermission("3rdPartyStorage^https://accounts.example"));
+  assert(isSigninPermission("3rdPartyFrameStorage^https://accounts.example"));
+  for (
+    const t of [
+      "camera",
+      "desktop-notification",
+      "geo",
+      "3rdPartyStorage^chrome://x",
+    ]
+  ) {
+    assert(!isSigninPermission(t), t);
+  }
+});
+
+Deno.test("import: a Chromium cookie opened with its key; the key's bytes and the opened ones are wiped", async () => {
+  const text = new TextEncoder();
+  const raw = Uint8Array.from({ length: 32 }, (_, i) => i + 1);
+  const iv = Uint8Array.from({ length: 12 }, (_, i) => i + 1);
+  const seal = async (plain: Uint8Array) => {
+    const key = await crypto.subtle.importKey("raw", raw, "AES-GCM", false, [
+      "encrypt",
+    ]);
+    const sealed = new Uint8Array(
+      await crypto.subtle.encrypt(
+        { name: "AES-GCM", iv },
+        key,
+        plain as BufferSource,
+      ),
+    );
+    return Uint8Array.of(...text.encode("v10"), ...iv, ...sealed);
+  };
+  // Keeps the buffer the cipher gives back, to look at it afterwards.
+  let opened = new Uint8Array(0);
+  const subtle = {
+    importKey: crypto.subtle.importKey.bind(crypto.subtle),
+    decrypt: async (...a: Parameters<SubtleCrypto["decrypt"]>) => {
+      const buffer = await crypto.subtle.decrypt(...a);
+      opened = new Uint8Array(buffer);
+      return buffer;
+    },
+  } as unknown as SubtleCrypto;
+  const v23 = await seal(text.encode("value-é"));
+  const v24 = await seal(
+    Uint8Array.of(...new Uint8Array(32).fill(7), ...text.encode("newer")),
+  );
+  const bytes = raw.slice();
+  const key = await chromiumAesKey(bytes, subtle);
+  assertEquals(bytes.some(Boolean), false, "the key's bytes");
+  assertEquals(await chromiumCookieValue(v23, key, 23, subtle), "value-é");
+  assertEquals([opened.length > 0, opened.some(Boolean)], [true, false]);
+  assertEquals(await chromiumCookieValue(v24, key, 24, subtle), "newer");
+  assertEquals([opened.length > 0, opened.some(Boolean)], [true, false]);
+});
+
+Deno.test("import: a Chromium cookie's time, cipher, SameSite and scheme", () => {
+  // 2026-12-23T00:00:00Z in microseconds since 1601.
+  const ms = Date.UTC(2026, 11, 23);
+  assertEquals(chromiumTimeMs((ms + 11644473600000) * 1000), ms);
+  assertEquals(chromiumTimeMs(0), 0);
+  assertEquals(chromiumCipher(new TextEncoder().encode("v10xxxx")), "v10");
+  assertEquals(chromiumCipher(new TextEncoder().encode("v20xxxx")), "v20");
+  assertEquals(chromiumCipher(new TextEncoder().encode("v11xxxx")), "other");
+  assertEquals(chromiumCipher(Uint8Array.of(1, 0, 0, 0)), "other");
+  assertEquals([-1, 0, 1, 2, 7].map(chromiumSameSite), [256, 0, 1, 2, 256]);
+  assertEquals([0, 1, 2].map(chromiumSchemeMap), [3, 1, 2]);
+});
+
+Deno.test("#332: a container's name: the user's, or Firefox's own four by number", () => {
+  const label = (id: number) => `<${id}>`;
+  const file = [{ userContextId: 2 }, { userContextId: 7, name: " Boulot " }];
+  assertEquals(containerName(file, 7, label), "Boulot");
+  assertEquals(containerName(file, 2, label), "<2>");
+  assertEquals(containerName([], 4, label), "<4>");
+  assertEquals(containerName(file, 9, label), "");
+});
+
+Deno.test("opera bookmarks: custom_root is read in order, the speed dial as a folder, never the trash", () => {
+  const url = (name: string, at: string) => ({ type: "url", name, url: at });
+  const folder = (name: string, children: unknown[]) => ({
+    type: "folder",
+    name,
+    children,
+  });
+  const json = {
+    roots: {
+      bookmark_bar: folder("Bar", [url("bar", "https://bar.example/")]),
+      custom_root: {
+        userRoot: folder("All", [
+          folder("F", [url("in", "https://in.example/"), folder("Empty", [])]),
+          url("top", " https://top.example/ "),
+          url("page", "opera://settings/"),
+          url("broken", "not an address"),
+        ]),
+        unsorted: folder("Unsorted", [url("loose", "https://loose.example/")]),
+        speedDial: folder("Speed Dial", [url("dial", "https://dial.example/")]),
+        trash: folder("Trash", [url("gone", "https://gone.example/")]),
+      },
+    },
+  };
+  assertEquals(operaBookmarks(json, 2), [
+    {
+      type: 2,
+      title: "F",
+      children: [
+        { url: "https://in.example/", title: "in" },
+        { type: 2, title: "Empty", children: [] },
+      ],
+    },
+    { url: "https://top.example/", title: "top" },
+    { url: "https://loose.example/", title: "loose" },
+    {
+      type: 2,
+      title: "Speed Dial",
+      children: [{ url: "https://dial.example/", title: "dial" }],
+    },
+  ]);
+  // A Chrome file, or a damaged one, brings nothing more.
+  assertEquals(operaBookmarks({ roots: { bookmark_bar: {} } }, 2), []);
+  assertEquals(operaBookmarks(null, 2), []);
 });

@@ -4,9 +4,9 @@
 // breathing room ("a hair more space between the things").
 //   rc17-spacing   the full sidebar with three pinned sites, six loose tabs,
 //                  an open folder of two tabs and a folded folder, night and
-//                  day: two loose pills stand --hune-row-space (4 px) apart,
+//                  day: two loose pills stand --hune-row-space (6 px) apart,
 //                  a folder's plate as far from the pill next to it, "New
-//                  tab" 6 px from the pinned sites and 9 px from the next
+//                  tab" 6 px from the pinned sites and 10 px from the next
 //                  pill when there is none (RC16: 5 and 7); every pill stays 32 px, and inside the open
 //                  folder's plate the rows keep RC16's 2 px (one piece).
 //                  Icons only keeps its 40 px pitch (8 px between pills).
@@ -34,15 +34,15 @@ const QUIET = {
 };
 
 /** The gap between two loose rows of the full sidebar (tokens.css). */
-export const ROW_SPACE = 4;
+export const ROW_SPACE = 6;
 /** Inside a folder's plate: RC16's rhythm, unchanged. */
 export const PLATE_ROW_SPACE = 2;
 /**
  * "New tab" to the first pill under it with no pinned site: its 6 px margin
- * (5 in RC16), the empty pinned box's 1 px and the row's half gap, 2 px (1
- * in RC16): RC16 read 7 on CI.
+ * (5 in RC16), the empty pinned box's 1 px and the row's half gap, 3 px (1
+ * in RC16, 2 in RC17): RC16 read 7 on CI, RC17 9.
  */
-export const NEWTAB_SPACE = 9;
+export const NEWTAB_SPACE = 10;
 /** "New tab" to the pinned sites' box (5 px in RC16). */
 export const NEWTAB_PINNED = 6;
 /** Icons only: one row is a 32 px pill and 8 px. */

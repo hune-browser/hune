@@ -21,7 +21,7 @@ import {
   sleep,
   start,
 } from "./qa-core.ts";
-import { realPointer } from "./qa-sidebar.ts";
+import { activate, realPointer } from "./qa-sidebar.ts";
 import { decodePng, type Image } from "./visual-diff.ts";
 
 const QUIET = {
@@ -80,7 +80,9 @@ export type Toggle =
  * changes (the sidebar folds or unfolds, compact mode goes on or off) or,
  * with `fromPeek`, from the moment the sidebar peeks. `window.__rc13Labels`
  * resolves to when the sidebar's words and icons were all drawn, and what
- * it held at the end.
+ * it held at the end. It gives up 4 s after SENT: before that the switch
+ * was not asked yet (moving the real cursor starts a PowerShell first, which
+ * a busy runner can hold for seconds).
  */
 const WATCH = `
   const [fromPeek] = arguments;
@@ -119,8 +121,8 @@ const WATCH = `
   };
   const good = (s) => !s.iconsMotion && !s.layoutMotion && s.icon >= 0.99 && s.plus >= 0.99 &&
     (!s.expanded || (s.label >= 0.99 && s.newtab >= 0.99));
+  window.__rc13Sent = null;
   window.__rc13Labels = new Promise((ok) => {
-    const begun = performance.now();
     const before = sign();
     let t0 = null;
     let at = null;
@@ -129,7 +131,7 @@ const WATCH = `
       const s = state();
       if (t0 === null && (fromPeek ? s.peek : sign() !== before)) t0 = now;
       if (t0 === null) {
-        if (now - begun > 4000) { ok({ at: null, end: s, why: fromPeek ? "the sidebar never peeked" : "the layout did not change" }); return; }
+        if (window.__rc13Sent !== null && now - window.__rc13Sent > 4000) { ok({ at: null, end: s, why: fromPeek ? "the sidebar never peeked" : "the layout did not change" }); return; }
         requestAnimationFrame(step);
         return;
       }
@@ -141,6 +143,9 @@ const WATCH = `
     requestAnimationFrame(step);
   });
   return true;`;
+
+/** The switch, or the cursor to the edge, is done: WATCH's 4 s start. */
+const SENT = `window.__rc13Sent = performance.now(); return true;`;
 
 /** What a step saw (WATCH). */
 interface Seen {
@@ -236,7 +241,12 @@ export async function checkLabelsAfterToggle(
     const live = real && reduce === 0;
     const s = await start(bin, {
       headed: live,
-      prefs: { ...QUIET, "ui.prefersReducedMotion": reduce },
+      prefs: {
+        ...QUIET,
+        "ui.prefersReducedMotion": reduce,
+        // activate() presses Alt: no menu bar.
+        "ui.key.menuAccessKeyFocuses": false,
+      },
     });
     const m = s.m;
     try {
@@ -247,6 +257,7 @@ export async function checkLabelsAfterToggle(
         `for (let i = 0; i < 3; i++) gBrowser.addTab("about:robots", { triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal() });`,
       );
       await sleep(1000);
+      if (live) await activate();
       const steps: unknown[] = [];
       for (const [i, how] of LABEL_WALK.entries()) {
         const tag = `${reduce ? "reduced" : "motion"} ${i} ${how}`;
@@ -283,6 +294,7 @@ export async function checkLabelsAfterToggle(
         } else {
           await run(m, ACT, [how]);
         }
+        await run(m, SENT);
         let r = await run<{ at: number | null; end: Seen; why?: string }>(
           m,
           "return window.__rc13Labels;",
@@ -305,6 +317,7 @@ export async function checkLabelsAfterToggle(
               `document.documentElement.setAttribute("hune-sidebar-peek", "");`,
             );
           }
+          await run(m, SENT);
           r = await run(m, "return window.__rc13Labels;");
         }
         steps.push({ tag, ...r });

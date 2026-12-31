@@ -73,12 +73,6 @@ export const SHORTCUT_LIST: ShortcutEntry[] = [
   },
   {
     section: "Tabs and windows",
-    keys: "Ctrl+Shift+N",
-    action: "Reopen the last closed window",
-    ids: ["key_undoCloseWindow"],
-  },
-  {
-    section: "Tabs and windows",
     keys: "Ctrl+Shift+P",
     action: "New private window",
     ids: ["key_privatebrowsing"],
@@ -324,10 +318,9 @@ export const SHORTCUT_LIST: ShortcutEntry[] = [
     action: "Downloads",
     ids: ["key_openDownloads"],
   },
-  { section: "Library", keys: "Ctrl+Shift+Y", action: "Downloads", ids: [] },
   {
     section: "Library",
-    keys: "Ctrl+Shift+A",
+    keys: "Ctrl+Shift+F",
     action: "Extensions",
     ids: ["key_openAddons"],
   },
@@ -398,6 +391,8 @@ export const SHORTCUT_LIST: ShortcutEntry[] = [
  * window turns off, and sidebars Hune does not have.
  */
 export const UNLISTED: Record<string, string> = {
+  key_undoCloseWindow:
+    "a window closed while another is open gives it its tabs and is forgotten (#303)",
   ...Object.fromEntries(
     [
       "key_toggleToolbox",

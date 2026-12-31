@@ -17,6 +17,10 @@ import {
   shorten,
   THEME_CHOICES,
 } from "../browser-features/chrome/common/hune-theme/appmenu.ts";
+import {
+  LANG_CODES,
+  tr,
+} from "../browser-features/chrome/common/hune-theme/locale.ts";
 import { HUNE_ROUTES } from "../browser-features/chrome/common/hune-pages/url.ts";
 
 const root = path.fromFileUrl(new URL("../", import.meta.url));
@@ -53,6 +57,7 @@ Deno.test("CA-01 : the menu follows the mock-up's order", () => {
   assertEq(groups[2], [
     "appMenu-find-button2",
     "appMenu-print-button2",
+    "hune-appmenu-translate",
     "appMenu-more-button2",
   ], "this page");
   assertEq(groups[3], [
@@ -60,6 +65,7 @@ Deno.test("CA-01 : the menu follows the mock-up's order", () => {
     "hune-appmenu-memory",
     "hune-appmenu-settings",
     "hune-appmenu-help",
+    "hune-appmenu-report",
   ], "Hune");
   assertEq(groups[4], ["appMenu-quit-button2"], "quit");
 });
@@ -83,6 +89,38 @@ Deno.test("CA-01 : every entry of the order is allowed by the stylesheet", () =>
   for (const id of MENU_ORDER.filter((i) => i !== "-")) {
     assertEq(list.includes(`#${id}`), true, `${id} is allowed`);
   }
+});
+
+// Every entry draws an icon of its own (#369): without a rule the engine's
+// empty icon shows as a grey square. The update line is tinted text, without
+// one on purpose.
+Deno.test("#369 : every entry of the menus has an icon", () => {
+  const drawn = (selector: string) =>
+    new RegExp(`${selector}(::before)?\\s*\\{[^}]*(--hune-mi|mask):`).test(css);
+  const bare = MENU_ORDER.filter((id) =>
+    id !== "-" && id !== "hune-appmenu-update" && !drawn(`#${id}`)
+  );
+  assertEq(bare, [], "main menu entries without an icon");
+  const tools = Deno.readTextFileSync(
+    path.join(root, "browser-features/chrome/common/hune-tools/index.ts"),
+  );
+  const topbar = Deno.readTextFileSync(
+    path.join(root, "hune/chrome/theme/topbar.css"),
+  );
+  const items = [
+    ...tools.matchAll(
+      /"(hune-tools-[a-z]+)(?: hune-tools-danger)?",\s*(?:\(\) =>)/g,
+    ),
+  ]
+    .map((m) => m[1]);
+  assertEq(items.length, 4, "the site tools menu's entries");
+  assertEq(
+    items.filter((c) =>
+      !topbar.includes(`#hune-site-tools-more > .${c} { list-style-image:`)
+    ),
+    [],
+    "site tools menu entries without an icon",
+  );
 });
 
 Deno.test("CA-01 : the pages of the menu are routes of Hune's pages", () => {
@@ -139,4 +177,37 @@ Deno.test("CA-01 : history submenu lines, closed tabs and recent pages", () => {
     "the recent pages, none already above",
   );
   assertEq(shorten("x".repeat(60)).length, 44, "long titles are cut");
+});
+
+// The page's menu entry is built in the browser (hune-menus/index.ts): its
+// presence and its place above Translate selection are checked there by the
+// QA check translate-page (qa-small104.ts), with the main menu's entry too.
+Deno.test("#101 : Translate page sits between Print and More tools in the main menu, in 12 languages", () => {
+  const at = MENU_ORDER.indexOf("hune-appmenu-translate");
+  assertEq(
+    [MENU_ORDER[at - 1], MENU_ORDER[at + 1]],
+    ["appMenu-print-button2", "appMenu-more-button2"],
+    "between Print and More tools",
+  );
+  assertEq(
+    LANG_CODES.length,
+    12,
+    "English and eleven languages",
+  );
+  for (const lang of LANG_CODES) {
+    const label = tr("Translate page", lang);
+    assertEq(
+      lang === "en" ? label === "Translate page" : label !== "Translate page",
+      true,
+      `Translate page is translated in ${lang}`,
+    );
+  }
+  const menus = Deno.readTextFileSync(
+    path.join(root, "browser-features/chrome/common/hune-menus/types.ts"),
+  );
+  assertEq(
+    menus.includes("hune-context-translate-page"),
+    true,
+    "the page's menu entry has its id",
+  );
 });

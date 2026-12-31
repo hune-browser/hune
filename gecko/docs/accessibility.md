@@ -49,7 +49,7 @@ Windows: `TESTER.md`.
   at night (6.58:1 or more).
 - Grey text on tinted cards (mods, memory meters) was 3.93 to 4.15:1 by
   day; now the second text colour.
-- Reduced motion: the copy toast, zoom pill and space card slid in
+- Reduced motion: the toast, zoom pill and space card slid in
   regardless.
 - Right to left: the switch knob, the folder counts, the welcome steps,
   the welcome sketch, padding of history rows and of the city field, and

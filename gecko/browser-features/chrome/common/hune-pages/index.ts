@@ -17,6 +17,7 @@ import {
   HUNE_ROUTES,
   huneToAbout,
   pageFor,
+  panelPage,
   settingsSection,
   shownAddress,
   trustedHuneTarget,
@@ -34,6 +35,7 @@ interface UrlbarResult {
 
 interface LoadRequest {
   name?: string;
+  originalURI?: { spec: string };
   cancel?(status: number): void;
   loadInfo?: { triggeringPrincipal?: { isSystemPrincipal?: boolean } };
 }
@@ -47,9 +49,27 @@ interface XULBrowserLike {
   loadURI?(uri: { spec: string } | null, params?: LoadParams): void;
 }
 
+/** A tab, as far as these hooks go: reading `linkedBrowser` of a sleeping (pending) tab builds its browser and starts its process. */
+interface SleepingTabLike {
+  hasAttribute(name: string): boolean;
+  linkedBrowser?: XULBrowserLike;
+}
+
+type SidebarShow = (id?: string, node?: unknown) => Promise<boolean>;
+
+interface SidebarControllerLike {
+  show?: SidebarShow;
+  toggle?: SidebarShow;
+  showInitially?: (id?: string) => unknown;
+  hide?: () => void;
+  isOpen?: boolean;
+  currentID?: string | null;
+}
+
 type TabsListener = Record<string, (...args: never[]) => void>;
 
 interface BrowserWindow {
+  SidebarController?: SidebarControllerLike;
   PlacesCommandHook?: { showPlacesOrganizer?: ShowOrganizer };
   gURLBar?: {
     inputField?: HTMLInputElement;
@@ -68,7 +88,7 @@ interface BrowserWindow {
   setTimeout?: (fn: () => void, ms: number) => number;
   gBrowser?: {
     selectedBrowser?: { focus(): void };
-    browsers?: XULBrowserLike[];
+    tabs?: SleepingTabLike[];
     addTabsProgressListener?(listener: TabsListener): void;
     removeTabsProgressListener?(listener: TabsListener): void;
   };
@@ -215,11 +235,19 @@ export default class HunePages extends NoraComponentBase {
         wasLoad: load,
       };
     };
-    for (const browser of win.gBrowser?.browsers ?? []) hookBrowser(browser);
-    const onBrowserInserted = (e: Event) =>
-      hookBrowser(
-        (e.target as { linkedBrowser?: Hookable } | null)?.linkedBrowser,
-      );
+    // A sleeping tab is hooked when its browser is inserted (TabBrowserInserted,
+    // below), not here: reading its linkedBrowser would build the browser and
+    // start a content process for every tab the session restores (#203).
+    for (const tab of win.gBrowser?.tabs ?? []) {
+      if (!tab.hasAttribute("pending")) hookBrowser(tab.linkedBrowser);
+    }
+    const onBrowserInserted = (e: Event) => {
+      const tab = e.target as
+        | { hasAttribute?(name: string): boolean; linkedBrowser?: Hookable }
+        | null;
+      if (e.type === "TabOpen" && tab?.hasAttribute?.("pending")) return;
+      hookBrowser(tab?.linkedBrowser);
+    };
     // Both bubble from the tab, wherever it sits (a folder, a split view).
     globalThis.addEventListener("TabBrowserInserted", onBrowserInserted, true);
     globalThis.addEventListener("TabOpen", onBrowserInserted, true);
@@ -244,6 +272,15 @@ export default class HunePages extends NoraComponentBase {
         flags: number,
       ) {
         if (!(flags & STATE_START) || !(flags & STATE_IS_DOCUMENT)) return;
+        // about:rights leads to Firefox's Terms of Use, which are not Hune's:
+        // the licences instead (#412).
+        if (request?.originalURI?.spec === "about:rights") {
+          try {
+            request.cancel?.(NS_BINDING_ABORTED);
+          } catch { /* already done */ }
+          loadIn(browser, "about:license");
+          return;
+        }
         const target = trustedHuneTarget(
           request?.name,
           request?.loadInfo?.triggeringPrincipal,
@@ -305,12 +342,73 @@ export default class HunePages extends NoraComponentBase {
     // Ctrl+H: Hune's history page, in place of the history sidebar. The
     // page has the key first (find and replace in editors; keys.ts).
     // Ctrl+Shift+H and Ctrl+Shift+O go through showPlacesOrganizer below.
-    const openHistory = () =>
-      win.switchToTabHavingURI?.(pageFor("history"), true);
+    // Ctrl+J and Ctrl+Shift+F: the downloads and extensions pages. Ctrl+Alt+Z
+    // (sidebar), the open tabs and the chatbot panels have no Hune page: off.
+    // `hune.sidebar.upstreamPanels` gives every one of them back to Firefox (#281).
+    const UPSTREAM_PREF = "hune.sidebar.upstreamPanels";
+    const upstream = () => Services.prefs.getBoolPref(UPSTREAM_PREF, false);
+    const openPage = (name: string) => () => {
+      if (upstream()) return false;
+      win.switchToTabHavingURI?.(pageFor(name), true);
+    };
+    const off = () => upstream() ? false : undefined;
     const keysBack = takeKeyCommands(globalThis as unknown as Window, {
-      key_gotoHistory: openHistory,
-      "hune-key-history": openHistory, // changed in Settings (hune-theme/shortcuts.ts)
+      key_gotoHistory: openPage("history"),
+      "hune-key-history": () => {
+        win.switchToTabHavingURI?.(pageFor("history"), true);
+      }, // changed in Settings (hune-theme/shortcuts.ts)
+      key_openDownloads: openPage("downloads"),
+      key_openAddons: openPage("extensions"),
+      toggleSidebarKb: off,
+      viewOpenTabsSidebarKb: off,
+      viewGenaiChatSidebarKb: off,
     });
+
+    // The side panels of History and Bookmarks (View menu, the sidebar
+    // picker, the palette, a key Hune does not know, an extension calling
+    // SidebarController): a tab on Hune's page instead, never both. Other
+    // panels (extensions') go through. A panel restored at start (or left
+    // open when the setting turns off) is shown by Firefox's own code, then
+    // hidden, so its saved state (sidebarcommand, box) is cleared too.
+    // SidebarController exists when features start (firefox-sidebar relies
+    // on the same).
+    const sidebar = win.SidebarController;
+    const sidebarWas = sidebar
+      ? {
+        show: sidebar.show,
+        toggle: sidebar.toggle,
+        first: sidebar.showInitially,
+      }
+      : null;
+    if (sidebar && sidebarWas) {
+      const redirect = (
+        was: SidebarShow | undefined,
+      ): SidebarShow | undefined =>
+        was && function (this: unknown, id, node) {
+          const page = upstream() ? null : panelPage(id);
+          if (!page) return was.call(this, id, node);
+          // toggle() on a panel that is already open (the setting just
+          // turned off): close it, the tab replaces it.
+          if (sidebar.isOpen && panelPage(sidebar.currentID)) sidebar.hide?.();
+          win.switchToTabHavingURI?.(page, true);
+          return Promise.resolve(false);
+        };
+      sidebar.show = redirect(sidebarWas.show) ?? sidebar.show;
+      sidebar.toggle = redirect(sidebarWas.toggle) ?? sidebar.toggle;
+      const first = sidebarWas.first;
+      if (first) {
+        sidebar.showInitially = function (this: unknown, id?: string) {
+          const shown = first.call(this, id);
+          if (upstream() || !panelPage(id)) return shown;
+          return Promise.resolve(shown).then(() => {
+            if (panelPage(sidebar.currentID)) sidebar.hide?.();
+          });
+        };
+      }
+      if (!upstream() && sidebar.isOpen && panelPage(sidebar.currentID)) {
+        sidebar.hide?.();
+      }
+    }
 
     // Menus that open the Library window ("Manage history", "Manage
     // bookmarks", "Show all downloads").
@@ -363,8 +461,10 @@ export default class HunePages extends NoraComponentBase {
         true,
       );
       globalThis.removeEventListener("TabOpen", onBrowserInserted, true);
-      for (const browser of win.gBrowser?.browsers ?? []) {
-        const b = browser as Hookable;
+      for (const tab of win.gBrowser?.tabs ?? []) {
+        if (tab.hasAttribute("pending")) continue;
+        const b = tab.linkedBrowser as Hookable | undefined;
+        if (!b) continue;
         const mine = b[HOOKED];
         if (!mine) continue;
         if (b.fixupAndLoadURIString === mine.fixup) {
@@ -375,6 +475,11 @@ export default class HunePages extends NoraComponentBase {
       }
       globalThis.removeEventListener("SetURI", onSetURI, true);
       keysBack();
+      if (sidebar && sidebarWas) {
+        sidebar.show = sidebarWas.show;
+        sidebar.toggle = sidebarWas.toggle;
+        sidebar.showInitially = sidebarWas.first;
+      }
       if (hook && organizer) hook.showPlacesOrganizer = organizer;
       if (original) win.openPreferences = original;
     });

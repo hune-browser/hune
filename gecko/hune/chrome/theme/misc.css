@@ -43,7 +43,7 @@
   --panel-background: var(--hune-popup) !important;
   --panel-border-color: var(--hune-popup-line) !important;
   --panel-border-radius: var(--hune-r-panel) !important;
-  --focus-outline-color: var(--hune-dusk) !important;
+  --focus-outline-color: var(--focus) !important;
   color: var(--hune-text) !important;
 }
 
@@ -93,17 +93,24 @@
   margin-top: 0 !important;
 }
 
+/* The keyboard's only mark here: a fill a step deeper than a menu's hover
+   (1.43:1 by day, 1.66 at night; 10 % was 1.22) and the page's name in bold,
+   still no line around it. */
 :root[hune-theme] .ctrlTab-preview:is(:focus, [selected]) > .ctrlTab-preview-inner {
-  background: var(--hune-menu-hover) !important;
+  background: color-mix(in srgb, var(--hune-text) 18%, var(--hune-panel)) !important;
   color: var(--hune-text) !important;
   outline: none !important;
   box-shadow: none !important;
 }
 
+:root[hune-theme] .ctrlTab-preview:is(:focus, [selected]) .ctrlTab-label {
+  font-weight: 700 !important;
+}
+
 :root[hune-theme] #ctrlTab-panel,
 :root[hune-theme] #ctrlTab-panel * {
-  --focus-outline-color: var(--hune-dusk) !important;
-  outline-color: var(--hune-dusk) !important;
+  --focus-outline-color: var(--focus) !important;
+  outline-color: var(--focus) !important;
 }
 
 /* Firefox draws the selected preview and "Show all" with a 2px blue
@@ -222,6 +229,12 @@
 }
 
 :root[hune-theme][hune-launcher] #urlbar {
+  /* #190: one shadow, the same on both halves of the open surface (the
+     field's box and the results' box, each clipped to its half by Firefox
+     and meeting at the seam). The results' box is clipped 32 px past its
+     edge, so the shadow stays inside that: a wider one (it was 24px down, 64px blur)
+     stopped at a hard rounded edge, the pale frame round the panel. */
+  --hune-launcher-shadow: 0 12px 32px -12px var(--hune-card-shadow);
   /* A large field, 42 % of the window wide (440 px at least), centred, its
      middle a third of the way down (RC4 test: it was too small; RC10, C4:
      46 % and 52 px were a little too big). */
@@ -241,7 +254,7 @@
   /* Opaque: the blurred page and greeting must not read through the field
      at night (v0.9 RC2 test, shot 31; QA chrome-align). */
   background: var(--hune-panel) !important;
-  box-shadow: 0 24px 64px var(--hune-card-shadow), 0 2px 8px var(--hune-card-shadow) !important;
+  box-shadow: var(--hune-launcher-shadow) !important;
 }
 
 /* RC10 (C4): the field alone holds the focus here; the popups' quiet line
@@ -253,13 +266,10 @@
   border: 1px solid var(--hune-popup-line) !important;
 }
 
-:root[hune-theme][hune-launcher] #urlbar[open] > :is(#urlbar-background, .urlbar-background) {
-  box-shadow: none !important;
-}
-
+:root[hune-theme][hune-launcher] #urlbar[open] > :is(#urlbar-background, .urlbar-background),
 :root[hune-theme][hune-launcher] #urlbar[open] .urlbarView-background {
   background: var(--hune-panel) !important;
-  box-shadow: 0 24px 64px var(--hune-card-shadow), 0 2px 8px var(--hune-card-shadow) !important;
+  box-shadow: var(--hune-launcher-shadow) !important;
 }
 
 :root[hune-theme][hune-launcher] #urlbar-input {
@@ -271,7 +281,7 @@
   height: var(--urlbar-height) !important;
 }
 
-:root[hune-theme][hune-launcher] #urlbar :is(#unified-extensions-button, #page-action-buttons, #identity-box, #tracking-protection-icon-container, #trust-icon-container) {
+:root[hune-theme][hune-launcher] #urlbar :is(#unified-extensions-button, #hune-site-tools-button, #page-action-buttons, #identity-box, #tracking-protection-icon-container, #trust-icon-container) {
   display: none !important;
 }
 
@@ -279,9 +289,32 @@
   padding-inline: 14px !important;
 }
 
+/* UX page 15: opened by Ctrl+L or the search button while the address
+   field is away, the centred field is the address field of this page: its
+   shield on the left and its buttons on the right stay. */
+:root[hune-theme][hune-launcher="here"] #urlbar :is(#trust-icon-container, #page-action-buttons, #hune-site-tools-button) {
+  display: flex !important;
+}
+
 :root[hune-theme][hune-launcher] .urlbarView-row {
   font-size: 16px !important;
   min-height: 40px !important;
+}
+
+/* UX 02-5: the keys, once, at the foot of the launcher's results; never in
+   the top bar's own list (hune-launcher/index.ts). */
+#hune-launcher-hint {
+  display: none;
+}
+
+:root[hune-theme][hune-launcher] #urlbar[open] #hune-launcher-hint {
+  display: block;
+  position: relative;
+  padding: 8px 14px 10px;
+  font: 500 12px/1.3 var(--hune-font, sans-serif);
+  color: var(--hune-muted);
+  text-align: center;
+  pointer-events: none;
 }
 
 @keyframes hune-launcher-in {
@@ -447,10 +480,6 @@
   --hune-pane-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9.5 2.5h4v4M6.5 13.5h-4v-4M13.5 2.5l-4.5 4.5M2.5 13.5 7 9'/%3E%3C/svg%3E");
 }
 
-:root[hune-theme] .hune-pane-fill[aria-pressed] {
-  --hune-pane-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M13.5 6.5h-4v-4M2.5 9.5h4v4M9.5 6.5 14 2M6.5 9.5 2 14'/%3E%3C/svg%3E");
-}
-
 :root[hune-theme] .hune-pane-out {
   --hune-pane-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round'%3E%3Cpath d='M4 4l8 8M12 4l-8 8'/%3E%3C/svg%3E");
 }
@@ -482,20 +511,28 @@
   margin-inline-start: 6px;
 }
 
-/* One pane fills the split; the others and the dividers wait. */
-:root[hune-theme] #tabbrowser-tabpanels[hune-pane-maximized] > .split-view-panel:not([hune-max]),
-:root[hune-theme] #tabbrowser-tabpanels[hune-pane-maximized] > :is(.floorp-split-handle, splitter) {
+/* Full screen (#185): the selected pane alone fills the page card, without the
+   split's tools, grips or dividers. Only CSS (the class names of the
+   engine's split view are matched by a part, not spelled out: hune/residue
+   counts every name): the split itself is left as it
+   is, so leaving full screen brings every pane back and nothing in the
+   session changes. */
+:root[hune-theme]:is([sizemode="fullscreen"], [inDOMFullscreen]) #tabbrowser-tabpanels > .split-view-panel:not([hune-active]),
+:root[hune-theme]:is([sizemode="fullscreen"], [inDOMFullscreen]) #tabbrowser-tabpanels > :is([class*="split-handle"], [class*="grid-handle"], splitter),
+:root[hune-theme]:is([sizemode="fullscreen"], [inDOMFullscreen]) #tabbrowser-tabpanels > .split-view-panel > :is(.hune-pane-tools, [class*="drag-grip"]) {
   visibility: collapse !important;
   display: none !important;
 }
 
-:root[hune-theme] #tabbrowser-tabpanels[hune-pane-maximized] > .split-view-panel[hune-max] {
+:root[hune-theme]:is([sizemode="fullscreen"], [inDOMFullscreen]) #tabbrowser-tabpanels > .split-view-panel[hune-active] {
   flex: 1 1 auto !important;
   width: auto !important;
   max-width: none !important;
   height: auto !important;
   max-height: none !important;
   grid-area: 1 / 1 / -1 / -1 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
 }
 
 /* ------------------------------------------------------------ glance */
@@ -686,6 +723,14 @@
    window's first paint: the fades in start once the window has started
    (hune-fades, hune-theme/index.ts). Reduced motion: compact.css cuts
    every transition. */
+/* #372: nor does a button, a tab or the frame ease from Firefox's colours to
+   Hune's under the first visible frame (hune-ready, hune-theme/topbar.ts):
+   the sidebar button showed as if pressed. */
+:root[hune-theme]:not([hune-ready]) body,
+:root[hune-theme]:not([hune-ready]) :is(toolbarbutton :is(.toolbarbutton-icon, .toolbarbutton-badge-stack), .tab-background, .tab-close-button, #reload-button, #stop-button) {
+  transition: none !important;
+}
+
 /* RC18 (Thomas: "the icons still appear all at once"): copy, the star,
    the field's reload, back and forward now fold to no width instead of
    display: none (topbar.css), so they fade and open or give back their
@@ -721,7 +766,7 @@
 }
 
 @starting-style {
-  :root[hune-theme][hune-fades] #urlbar :is(#hune-copy-button, #star-button-box, #hune-urlbar-reload, #hune-zoom-indicator, .urlbar-go-button) {
+  :root[hune-theme][hune-fades] #urlbar :is(#hune-urlbar-reload, #hune-zoom-indicator, .urlbar-go-button) {
     opacity: 0;
   }
 
@@ -740,20 +785,32 @@
   transition: opacity 140ms var(--hune-ease-fade);
 }
 
-:root[hune-theme] #nav-bar :is(#back-button, #forward-button) {
+/* Not on the window's start either (#260): back and forward folding while
+   the top bar was first laid out slid the address field at every launch. */
+:root[hune-theme][hune-fades] #nav-bar :is(#back-button, #forward-button) {
   transition: opacity 140ms var(--hune-ease-fade), max-width 140ms var(--hune-ease-fade),
     padding 140ms var(--hune-ease-fade), margin 140ms var(--hune-ease-fade),
     visibility 0s linear 0s;
 }
 
-:root[hune-theme] #nav-bar :is(#back-button, #forward-button)[disabled="true"] {
+:root[hune-theme][hune-fades] #nav-bar :is(#back-button, #forward-button)[disabled="true"] {
   transition: opacity 140ms var(--hune-ease-fade), max-width 140ms var(--hune-ease-fade),
     padding 140ms var(--hune-ease-fade), margin 140ms var(--hune-ease-fade),
     visibility 0s linear 140ms;
 }
 
-:root[hune-theme] #vertical-tabs .tabbrowser-tab .tab-close-button {
-  transition: opacity 140ms var(--hune-ease-fade), visibility 140ms var(--hune-ease-fade);
+:root[hune-theme][hune-fades] #vertical-tabs .tabbrowser-tab .tab-close-button {
+  /* Leaving the row: the x fades out, then stops being a target (sidebar.css
+     hides it with visibility, which must wait for the fade). Not on the
+     window's first frames (hune-fades): the selected tab came without its x. */
+  transition: opacity 140ms var(--hune-ease-fade), visibility 0s linear 140ms;
+}
+
+/* Hovered: the x shows after --hune-close-delay-row, so a click meant for
+   the row cannot land on it (#138). */
+:root[hune-theme] #vertical-tabs .tabbrowser-tab:hover .tab-close-button {
+  transition: opacity 140ms var(--hune-ease-fade) var(--hune-close-delay-row),
+    visibility 0s linear var(--hune-close-delay-row);
 }
 
 :root[hune-theme] #vertical-tabs .tabbrowser-tab:not([selected], :hover) .tab-close-button {
@@ -914,10 +971,6 @@
   display: none !important;
 }
 
-:root[hune-theme] #star-button-box[starred] > #star-button {
-  fill: var(--hune-dusk) !important;
-}
-
 /* Pressing a button gives a little. */
 :root[hune-theme] :is(#nav-bar, #urlbar, #hune-spaces) :is(toolbarbutton, .urlbar-page-action, button):not([disabled]) :is(.toolbarbutton-icon, .urlbar-icon, svg) {
   transition: transform .12s var(--hune-ease-soft);
@@ -953,7 +1006,7 @@
   initial-value: #E0763A;
 }
 
-:root[hune-theme] {
+:root[hune-theme][hune-fades] {
   transition: --hune-space var(--hune-anim) var(--hune-ease-soft);
 }
 

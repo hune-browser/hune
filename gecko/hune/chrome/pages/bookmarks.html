@@ -15,7 +15,11 @@
     <nav class="folders" id="folders" aria-label="Folders"></nav>
     <div class="items" id="items"></div>
   </div>
-  <p id="nothing" class="empty-note" hidden>No bookmarks here.</p>
+  <div id="nothing" class="empty" hidden>
+    <p class="empty-note">No bookmarks here.</p>
+    <p class="empty-help" id="nothing-help" hidden>Add the page you are on with Ctrl+D, or bring your bookmarks from another browser.</p>
+    <button type="button" class="btn primary" id="nothing-import" hidden>Import from another browser</button>
+  </div>
 </main>
 <script src="chrome://hune-pages/content/i18n.js"></script>
 <script src="chrome://hune-pages/content/ui-select.js"></script>

@@ -147,6 +147,8 @@ export function sidebarSlot(doc: Document): Element | null {
   return doc.getElementById(SIDEBAR_SLOT_ID);
 }
 
+export { openInSpace, signedInElsewhere } from "./signin-ui.ts";
+
 export {
   addSidebarAction,
   SIDEBAR_ACTIONS_ID,

@@ -147,9 +147,11 @@
     passwords: "about:hune-passwords",
     extensions: "about:hune-extensions",
     memory: "about:usage",
+    feedback: "about:hune-feedback",
     config: "about:config",
     translations: "about:translations",
     test: "about:hune-test",
+    whatsnew: "about:whatsnew",
     newtab: "about:newtab",
     welcome: "about:welcome",
     hub: "about:settings",
@@ -235,8 +237,11 @@
   }
   // RC10 (E4): the tabs' rule for icons at night (hune-tabs/icons.ts, the
   // same formula and threshold; icon_plate_test.ts keeps them equal): a
-  // light plate only under an icon too dark to read.
+  // light plate only under an icon too dark to read and with no light glyph
+  // (#159: a dark disc with a white triangle needs none).
   const DARK_ICON = 0.22;
+  const LIGHT_PIXEL = 0.5;
+  const LIGHT_SHARE = 0.06;
   function iconLightness(data) {
     let sum = 0;
     let weight = 0;
@@ -250,6 +255,30 @@
     }
     return weight ? sum / weight : null;
   }
+  function iconLightShare(data) {
+    let light = 0;
+    let weight = 0;
+    for (let i = 0; i + 3 < data.length; i += 4) {
+      const a = data[i + 3] / 255;
+      if (a < 0.2) continue;
+      const l = (0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2]) /
+        255;
+      if (l >= LIGHT_PIXEL) light += a;
+      weight += a;
+    }
+    return weight ? light / weight : 0;
+  }
+  function darkIcon(data) {
+    const l = iconLightness(data);
+    return l !== null && l < DARK_ICON && iconLightShare(data) < LIGHT_SHARE;
+  }
+  // #408: and by day an ink plate under an icon too light to read.
+  const LIGHT_ICON = 0.8;
+  function lightIcon(data) {
+    const l = iconLightness(data);
+    return l !== null && l > LIGHT_ICON &&
+      iconLightShare(data) > 1 - LIGHT_SHARE;
+  }
   async function markDark(img, url) {
     try {
       // No icon stored: page-icon: draws Firefox's globe, in the text
@@ -258,17 +287,39 @@
         const { PlacesUtils } = ChromeUtils.importESModule(
           "resource://gre/modules/PlacesUtils.sys.mjs",
         );
-        const stored = await PlacesUtils.favicons.getFaviconForPage(
-          Services.io.newURI(url),
-        );
-        if (!stored) return;
+        const stored = (page) =>
+          PlacesUtils.favicons.getFaviconForPage(Services.io.newURI(page));
+        if (!await stored(url)) {
+          // page-icon: does not look under the site's other addresses
+          // (www or not), where the address list does (#408).
+          if (!img.src.startsWith("page-icon:")) return mark(img);
+          const { siteForms } = ChromeUtils.importESModule(
+            "resource://hune-modules/HuneTopSiteIcons.sys.mjs",
+          );
+          for (const form of siteForms(url)) {
+            const found = await stored(form);
+            if (found) {
+              img.src = found.dataURI.spec;
+              return;
+            }
+          }
+          return;
+        }
       }
+      mark(img);
+    } catch (_) {
+      // An icon that cannot be read: no plate.
+    }
+  }
+  function mark(img) {
+    try {
       const canvas = document.createElement("canvas");
       canvas.width = canvas.height = 16;
       const ctx = canvas.getContext("2d", { willReadFrequently: true });
       ctx.drawImage(img, 0, 0, 16, 16);
-      const l = iconLightness(ctx.getImageData(0, 0, 16, 16).data);
-      img.toggleAttribute("hune-dark-icon", l !== null && l < DARK_ICON);
+      const data = ctx.getImageData(0, 0, 16, 16).data;
+      img.toggleAttribute("hune-dark-icon", darkIcon(data));
+      img.toggleAttribute("hune-light-icon", lightIcon(data));
     } catch (_) {
       // An icon that cannot be read: no plate.
     }
@@ -745,7 +796,13 @@
     // The pack is checked at most once a week, and only with an address set.
     wp.maybeRefreshPack();
   }
-  applyBackground();
+  // The buttons and fields ease between colours once the page has settled in
+  // its theme, never as it opens (#372): a wallpaper can turn it (its ink).
+  applyBackground().finally(() =>
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => root.setAttribute("hune-settled", ""))
+    )
+  );
 
   // ---------------------------------------------------------- what shows
 

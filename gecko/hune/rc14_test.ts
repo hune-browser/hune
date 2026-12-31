@@ -353,7 +353,7 @@ Deno.test("U4: the top bar pushing the page has no look of its own", () => {
   const css = read("hune/chrome/theme/compact.css");
   assert(
     css.includes(
-      ':root[hune-theme][hune-compact="true"]:not([hune-compact-mode="left"], [hune-compact-sidebar="float"]):is([hune-topbar-peek], :has(#navigator-toolbox:focus-within)) {',
+      ':root[hune-theme][hune-compact="true"]:not([hune-compact-mode="left"], [hune-compact-sidebar="float"]):is([hune-topbar-peek], :not([hune-launcher]):has(#navigator-toolbox:focus-within)) {',
     ),
   );
   // The RC11 card look stays, for the floating mode only.

@@ -40,16 +40,20 @@
 //
 // The update card (docs/auto-update.md; text in HuneUpdateCard.mjs): once
 // a signed, newer release is being downloaded, a small card at the bottom
-// right of every window says so, with the manifest's signed notes and the
-// progress; ready, it offers "Restart to update" and "Later". It never takes
-// the focus and never restarts Hune by itself; "Later" hides it until the
-// next launch (the dot and the menu entry stay). A failure after the card
-// showed turns it into a quiet "Update stopped"; a failure before (offline,
-// refused manifest) shows nothing.
+// right of every window says so, with the progress and no "Later" (the user
+// has accepted); ready, it offers "Restart to update" and "Later". It never
+// takes the focus and never restarts Hune by itself; "Later" hides it until
+// the next launch (the dot and the menu entry stay). A failure after the card
+// showed turns it into a quiet "Update stopped" with "Try again" and "Close";
+// a failure before (offline, refused manifest) shows nothing. The release
+// notes are not on the card: they are on the release page and in What's new.
 //
 // Nothing is offered without a valid signature and a matching file. A
 // failure is written to the browser console ("[hune-update]").
-// hune.update.enabled = false turns it all off.
+// hune.update.enabled = false turns off the check at launch. Settings'
+// "Check" still asks; a newer release is then offered, downloaded only
+// after "Download and update", and the pref stays off. An update accepted and
+// not installed yet is still finished at the next launch (acceptedWaits).
 
 import { PUBLIC_KEY, VERSION } from "resource://hune-modules/HuneBuild.mjs";
 import { readCapped } from "resource://hune-modules/HuneWallpaper.sys.mjs";
@@ -63,8 +67,8 @@ import {
   INDEX_MAX_BYTES,
   inRollout,
   INSTALL_SCRIPT,
+  isSecurityRelease,
   MANIFEST_MAX_BYTES,
-  notesFor,
   parseIndex,
   parseManifest,
   pickFile,
@@ -72,10 +76,15 @@ import {
   planUpdate,
   rolloutDraw,
   safeScriptArgument,
+  savedNotesFor,
   updateUrls,
   verifyManifest,
 } from "resource://hune-modules/HuneUpdateCore.mjs";
 import { cardModel } from "resource://hune-modules/HuneUpdateCard.mjs";
+import {
+  ENABLED_PREF as PREF_WHATS_NEW,
+  NOTES_PREF as PREF_NOTES,
+} from "resource://hune-modules/HuneWhatsNewCore.mjs";
 
 const lazy = {};
 ChromeUtils.defineESModuleGetters(lazy, {
@@ -84,6 +93,10 @@ ChromeUtils.defineESModuleGetters(lazy, {
 
 const TAG = "[hune-update]";
 const PREF_ENABLED = "hune.update.enabled";
+/** true: download at once; false (default): ask first ("offered"). */
+const PREF_AUTO = "hune.update.auto";
+/** The version the user said yes to: asked once, not again at each launch. */
+const PREF_ACCEPTED = "hune.update.accepted";
 const PREF_MANIFEST = "hune.update.manifest";
 const PREF_PAGE = "hune.update.page";
 const PREF_BASE = "hune.update.baseUrl";
@@ -125,15 +138,37 @@ const LABEL_AVAILABLE = {
   ar: "يتوفر تحديث، نزّل المثبّت",
 };
 
+// A newer release is found and waits for the user's yes (state "offered").
+const LABEL_OFFERED = {
+  en: "Update available, download it",
+  fr: "Mise à jour disponible, la télécharger",
+  es: "Actualización disponible, descárgala",
+  de: "Update verfügbar, herunterladen",
+  it: "Aggiornamento disponibile, scaricalo",
+  pt: "Atualização disponível, baixe-a",
+  ru: "Доступно обновление, скачайте его",
+  zh: "有可用更新，下载它",
+  ja: "アップデートがあります。ダウンロード",
+  ko: "업데이트가 있습니다. 다운로드",
+  hi: "अपडेट उपलब्ध है, डाउनलोड करें",
+  ar: "يتوفر تحديث، نزّله",
+};
+
 function label() {
   const lang = Services.locale.appLocaleAsBCP47.split("-")[0];
-  const labels = state.status === "available" ? LABEL_AVAILABLE : LABEL;
+  const labels = state.status === "available"
+    ? LABEL_AVAILABLE
+    : state.status === "offered"
+    ? LABEL_OFFERED
+    : LABEL;
   return labels[lang] ?? labels.en;
 }
 
-/** idle, checking, downloading, ready, available, failed */
+/** idle, checking, offered, downloading, ready, available, failed */
 const state = {
   status: "idle",
+  /** a security release (signed `changes`): the card and the entry say so */
+  security: false,
   /** "zip": the full zip; "files": only changed files, staged */
   mode: "zip",
   version: "",
@@ -152,8 +187,6 @@ const state = {
   changed: 0,
   removed: 0,
   bytes: 0,
-  /** the signed notes of the release being offered ({ en: [...], ... }) */
-  notes: undefined,
   /** bytes downloaded so far and in all (compressed; 0 if unknown) */
   done: 0,
   total: 0,
@@ -203,6 +236,7 @@ function fail(message) {
  */
 function unreachable(message) {
   state.status = "idle";
+  state.checked = "unreachable";
   console.warn(`${TAG} ${message}`);
   renderAll();
 }
@@ -224,6 +258,19 @@ function offerInstaller(version, why) {
   console.warn(`${TAG} Hune ${version}: ${why}; the release page is offered`);
   renderAll();
   return true;
+}
+
+/**
+ * Whether an update the user said yes to still waits: newer than this build,
+ * its folder still there (a release withdrawn since removes it). One whose
+ * install failed no longer waits: the launch that finds the failure offers
+ * the installer, the next ones ask nothing.
+ */
+async function acceptedWaits() {
+  const version = Services.prefs.getStringPref(PREF_ACCEPTED, "");
+  return !!version && compareVersions(version, VERSION) > 0 &&
+    version !== Services.prefs.getStringPref(PREF_FAILED, "") &&
+    await IOUtils.exists(updateDir());
 }
 
 /** Everything in hune-update/ but the install script's last report. */
@@ -547,7 +594,8 @@ function render(win) {
 
 function renderMenu(win) {
   const doc = win.document;
-  const ready = state.status === "ready" || state.status === "available";
+  const ready = state.status === "ready" || state.status === "available" ||
+    state.status === "offered";
   doc.getElementById(MENU_BUTTON)?.toggleAttribute("hune-update", ready);
   let item = doc.getElementById(MENU_ITEM);
   if (!item && ready) {
@@ -560,6 +608,9 @@ function renderMenu(win) {
       if (state.status === "available") {
         win.openTrustedLinkIn(state.page, "tab");
         win.PanelUI?.hide();
+      } else if (state.status === "offered") {
+        win.PanelUI?.hide();
+        HuneUpdate.accept();
       } else {
         HuneUpdate.restartToUpdate();
       }
@@ -579,7 +630,7 @@ function model() {
     {
       status: state.status,
       version: state.version,
-      notes: notesFor(state.notes, Services.locale.appLocaleAsBCP47),
+      security: state.security,
       done: state.done,
       total: state.total,
     },
@@ -595,9 +646,13 @@ function button(doc, action, text, win) {
   b.addEventListener("click", () => {
     if (action === "restart") {
       HuneUpdate.restartToUpdate();
+    } else if (action === "accept") {
+      HuneUpdate.accept();
     } else if (action === "download") {
       win.openTrustedLinkIn(state.page, "tab");
       HuneUpdate.later();
+    } else if (action === "retry") {
+      HuneUpdate.check();
     } else {
       HuneUpdate.later();
     }
@@ -626,24 +681,19 @@ function paintCard(win) {
       e.append(...children);
       return e;
     };
-    const mark = el("span", "hune-update-mark");
-    mark.setAttribute("aria-hidden", "true");
     const title = el("div", "hune-update-title");
     title.setAttribute("aria-live", "polite");
     const track = el("div", "hune-update-bar", el("span", ""));
     track.setAttribute("role", "progressbar");
     track.setAttribute("aria-valuemin", "0");
     track.setAttribute("aria-valuemax", "100");
+    const x = el("button", "hune-update-x");
+    x.addEventListener("click", () => HuneUpdate.later());
     card = el(
       "div",
       "",
-      el(
-        "div",
-        "hune-update-head",
-        mark,
-        el("div", "hune-update-words", title, el("div", "hune-update-text")),
-      ),
-      el("ul", "hune-update-notes"),
+      el("div", "hune-update-words", title, el("div", "hune-update-text")),
+      x,
       el(
         "div",
         "hune-update-progress",
@@ -670,17 +720,10 @@ function paintCard(win) {
   const text = card.querySelector(".hune-update-text");
   text.textContent = m.text;
   text.hidden = !m.text;
-  const notes = card.querySelector(".hune-update-notes");
-  if (notes.dataset.lines !== JSON.stringify(m.notes)) {
-    notes.dataset.lines = JSON.stringify(m.notes);
-    notes.replaceChildren(...m.notes.map((line) => {
-      const li = doc.createElementNS(HTML, "li");
-      li.textContent = line;
-      return li;
-    }));
-  }
-  notes.setAttribute("aria-label", m.notesLabel);
-  notes.hidden = !m.notes.length;
+  const x = card.querySelector(".hune-update-x");
+  x.hidden = !m.closeLabel;
+  x.setAttribute("aria-label", m.closeLabel);
+  x.title = m.closeLabel;
   const bar = card.querySelector(".hune-update-progress");
   bar.hidden = !m.progress;
   if (m.progress) {
@@ -693,6 +736,7 @@ function paintCard(win) {
     bar.querySelector(".hune-update-amount").textContent = m.progress.text;
   }
   const actions = card.querySelector(".hune-update-actions");
+  actions.hidden = !m.actions.length;
   const key = JSON.stringify(m.actions);
   if (actions.dataset.key !== key) {
     actions.dataset.key = key;
@@ -738,13 +782,30 @@ export const HuneUpdate = {
       { observe: renderAll },
       "intl:app-locales-changed",
     );
-    this.check().catch((e) => fail(`check failed: ${e}`));
+    this.check({ atLaunch: true });
   },
 
   /** "Later" (or "Close"): no card until the next check. */
   later() {
     dismissed = true;
     renderAll();
+  },
+
+  /**
+   * "Download and update": the user said yes to the release the card or the
+   * menu offers. Nothing was downloaded before this (state "offered"). The
+   * offer may be hours old: the whole check runs again, so a release
+   * withdrawn since is not installed and another one is offered in its turn.
+   */
+  accept() {
+    if (state.status !== "offered" || running) return Promise.resolve();
+    Services.prefs.setStringPref(PREF_ACCEPTED, state.version);
+    running = this._check({ asked: true }).catch((e) => fail(`update failed: ${e}`))
+      .finally(() => {
+        running = null;
+        renderAll();
+      });
+    return running;
   },
 
   /** "browser-window-delayed-startup" (hune.manifest): every window. */
@@ -764,20 +825,30 @@ export const HuneUpdate = {
    * release already downloaded and checked stays as it is until the
    * restart (a newer one is found at the next launch).
    */
-  check() {
-    if (state.status === "ready") return Promise.resolve();
-    running ??= this._check().finally(() => {
-      running = null;
-      renderAll();
-    });
+  check({ atLaunch = false } = {}) {
+    if (state.status === "ready" || state.status === "downloading") {
+      return running ?? Promise.resolve();
+    }
+    running ??= this._check({ atLaunch }).catch((e) => fail(`check failed: ${e}`))
+      .finally(() => {
+        running = null;
+        renderAll();
+      });
     return running;
   },
 
-  async _check() {
+  /**
+   * atLaunch: the check Hune makes by itself. asked: the user's yes to an
+   * offered release; the card stays, and says when it fails.
+   */
+  async _check({ atLaunch = false, asked = false } = {}) {
     dismissed = false;
-    cardShown = false;
-    Object.assign(state, { done: 0, total: 0, notes: undefined });
-    if (!Services.prefs.getBoolPref(PREF_ENABLED, true)) {
+    cardShown = asked;
+    // `checked`: what the last check got from the server, "ok",
+    // "unreachable" or "" (none made): Settings answers its button with it.
+    Object.assign(state, { done: 0, total: 0, security: false, checked: "" });
+    const automatic = Services.prefs.getBoolPref(PREF_ENABLED, true);
+    if (atLaunch && !automatic && !(await acceptedWaits())) {
       console.info(`${TAG} off (${PREF_ENABLED} = false)`);
       return;
     }
@@ -801,7 +872,8 @@ export const HuneUpdate = {
       return;
     }
     const url = urls.manifest;
-    state.status = "checking";
+    state.status = asked ? "downloading" : "checking";
+    if (asked) renderAll();
     let text;
     try {
       text = await fetchManifest(url);
@@ -811,6 +883,7 @@ export const HuneUpdate = {
           e.message ?? e
         }); will look again at the next launch`,
       );
+      if (asked) fail("not downloaded: the release cannot be checked again");
       return;
     }
     let manifest;
@@ -835,6 +908,7 @@ export const HuneUpdate = {
       return;
     }
     Services.prefs.setStringPref(PREF_SEQ, seq.saved);
+    state.checked = "ok";
     if (compareVersions(body.version, VERSION) <= 0) {
       console.info(`${TAG} Hune ${VERSION} is up to date (${body.version})`);
       await IOUtils.remove(updateDir(), {
@@ -864,7 +938,24 @@ export const HuneUpdate = {
         return;
       }
     }
-    state.notes = body.notes;
+    // Saved for the What's new page after the update restarts (#182); not
+    // when the user turned that page off.
+    try {
+      if (Services.prefs.getBoolPref(PREF_WHATS_NEW, true)) {
+        Services.prefs.setStringPref(
+          PREF_NOTES,
+          JSON.stringify({
+            version: body.version,
+            ...savedNotesFor(body, Services.locale.appLocaleAsBCP47),
+            date: body.date,
+          }),
+        );
+      } else {
+        Services.prefs.clearUserPref(PREF_NOTES);
+      }
+    } catch (e) {
+      console.warn(`${TAG} could not save the release notes: ${e}`);
+    }
     if (
       body.version === Services.prefs.getStringPref(PREF_FAILED, "") &&
       offerInstaller(body.version, "its automatic install failed last time")
@@ -905,6 +996,32 @@ export const HuneUpdate = {
       const h = await hashFile(zip);
       reason = checkDownload(file, h.size, h.sha256);
     }
+    const ctx = { body, urls, url, text, file, dir, zip, reason };
+    // Nothing is downloaded before the user says yes, unless they chose
+    // to download updates without asking (and automatic updates are on). A
+    // copy already downloaded and checked needs no download: it is ready.
+    const wanted =
+      (automatic && Services.prefs.getBoolPref(PREF_AUTO, false)) ||
+      Services.prefs.getStringPref(PREF_ACCEPTED, "") === body.version;
+    if (reason && !wanted) {
+      // A yes to another version is over: with automatic updates off, the
+      // next launch asks nothing.
+      Services.prefs.clearUserPref(PREF_ACCEPTED);
+      Object.assign(state, {
+        status: "offered",
+        security: isSecurityRelease(body),
+      });
+      console.info(
+        `${TAG} Hune ${body.version} is out; nothing is downloaded until the user accepts`,
+      );
+      renderAll();
+      return;
+    }
+    await this._install(ctx);
+  },
+
+  /** The download (or the files) of an accepted or automatic update. */
+  async _install({ body, urls, url, text, file, dir, zip, reason }) {
     // A zip already downloaded and checked is used as is; otherwise, with
     // an update server, only the changed files when that is smaller.
     const index = urls.files ? pickIndex(body, "windows") : null;
@@ -1126,6 +1243,8 @@ export const HuneUpdate = {
       observe() {
         Services.obs.removeObserver(observer, "quit-application-granted");
         Services.prefs.setStringPref(PREF_ATTEMPT, state.version);
+        // The next start runs this version: What's new opens there (#252).
+        Services.prefs.setStringPref("hune.update.pendingWhatsNew", state.version);
         try {
           launchScript(script, args);
         } catch (e) {

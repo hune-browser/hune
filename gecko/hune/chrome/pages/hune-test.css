@@ -211,4 +211,3 @@ body { display: block; height: auto; overflow: auto; }
 }
 .emptybox h3 { margin: 0; font: 600 var(--t-lg)/var(--l-lg) var(--font-sans); }
 .emptybox p { margin: 0 0 6px; color: var(--muted); }
-.emptybox .gust { width: 64px; height: 24px; color: var(--muted); }

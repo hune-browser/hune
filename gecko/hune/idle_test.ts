@@ -13,7 +13,6 @@ import {
 } from "./idle-probe.ts";
 import {
   hasSleepCandidate,
-  PRESSURE_MIN_INACTIVE_MS,
   type SleepCandidateTab,
 } from "../browser-features/chrome/common/tab-auto-unload/types.ts";
 
@@ -29,7 +28,7 @@ const tab = (t: Partial<SleepCandidateTab>): SleepCandidateTab => ({
 
 Deno.test("tab sleep: one tab in front leaves nothing to put to sleep", () => {
   assertEquals(
-    hasSleepCandidate([tab({ selected: true })], NOW, PRESSURE_MIN_INACTIVE_MS),
+    hasSleepCandidate([tab({ selected: true })], NOW, FLOOR_MS),
     false,
   );
 });
@@ -38,11 +37,12 @@ Deno.test("tab sleep: kept awake, not loaded or just used is no candidate", () =
   const none = [
     tab({ selected: true }),
     tab({ undiscardable: true }),
+    tab({ pinned: true }),
     tab({ linkedBrowser: { isConnected: false } }),
     tab({ linkedBrowser: null }),
-    tab({ lastAccessed: NOW - PRESSURE_MIN_INACTIVE_MS + 1 }),
+    tab({ lastAccessed: NOW - FLOOR_MS + 1 }),
   ];
-  assertEquals(hasSleepCandidate(none, NOW, PRESSURE_MIN_INACTIVE_MS), false);
+  assertEquals(hasSleepCandidate(none, NOW, FLOOR_MS), false);
 });
 
 Deno.test("tab sleep: a loaded background tab unused for the floor is one", () => {
@@ -50,10 +50,10 @@ Deno.test("tab sleep: a loaded background tab unused for the floor is one", () =
     hasSleepCandidate(
       [
         tab({ selected: true }),
-        tab({ lastAccessed: NOW - PRESSURE_MIN_INACTIVE_MS }),
+        tab({ lastAccessed: NOW - FLOOR_MS }),
       ],
       NOW,
-      PRESSURE_MIN_INACTIVE_MS,
+      FLOOR_MS,
     ),
   );
   // No known last use counts as unused, as in Firefox's TabUnloader.
@@ -61,12 +61,31 @@ Deno.test("tab sleep: a loaded background tab unused for the floor is one", () =
     hasSleepCandidate(
       [tab({ lastAccessed: undefined })],
       NOW,
-      PRESSURE_MIN_INACTIVE_MS,
+      FLOOR_MS,
     ),
   );
 });
 
-Deno.test("tab sleep: the pass reads memory only after the candidate check", async () => {
+Deno.test("tab sleep: the settings page and the feature read the same defaults", async () => {
+  const { DEFAULT_SETTINGS } = await import(
+    "../browser-features/chrome/common/tab-auto-unload/types.ts"
+  );
+  const prefs = await Deno.readTextFile(
+    new URL("./prefs/hune.js", import.meta.url),
+  );
+  const m = /pref\("hune\.tabs\.autoUnload", '([^']+)'\)/.exec(prefs);
+  assert(m, "the shipped hune.tabs.autoUnload pref");
+  assertEquals(JSON.parse(m[1]), DEFAULT_SETTINGS);
+  const floor =
+    /pref\("browser\.tabs\.min_inactive_duration_before_unload", (\d+)\)/
+      .exec(prefs);
+  assert(floor, "the shipped low-memory unload floor");
+  assertEquals(Number(floor[1]), DEFAULT_SETTINGS.minInactiveMinutes * 60_000);
+});
+
+const FLOOR_MS = 60_000;
+
+Deno.test("tab sleep: the pass reads no memory and skips itself with no candidate", async () => {
   const src = await Deno.readTextFile(
     new URL(
       "../browser-features/chrome/common/tab-auto-unload/index.ts",
@@ -75,11 +94,10 @@ Deno.test("tab sleep: the pass reads memory only after the candidate check", asy
   );
   const check = src.slice(src.indexOf("private async checkMemory"));
   const candidate = check.indexOf("hasSleepCandidate(");
-  const read = check.indexOf("this.readTotalResident()");
-  assert(candidate > 0 && read > candidate, "candidate check before the read");
-  // The floor is the memory rule's, the shortest wait: never skips a pass
-  // that would have put a tab to sleep.
-  assert(check.includes("inactivityFloorMs(this.settings, true)"));
+  assert(candidate > 0, "the candidate check is there");
+  assert(!src.includes("requestProcInfo"), "no memory reading (#259)");
+  // The floor is the delay: never skips a pass that would sleep a tab.
+  assert(check.includes("sleepDelayMs(this.settings)"));
 });
 
 Deno.test("idle probe: windows are seconds after the start page, in order", () => {

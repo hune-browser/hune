@@ -1,0 +1,119 @@
+# The ruleset requires "checks (windows)" and "checks (linux)". The checks
+# workflow skips changes outside gecko/ and .github/ (path filter), and a
+# required check that never starts stays pending: such a pull request could
+# not merge without a bypass (#257, AGENTS.md only). This twin starts on
+# pull requests that change at least one file outside those folders and
+# reports the same two names. Its jobs read the whole pull request:
+#
+# - no file of gecko/ or .github/: nothing for check.ts to read, green;
+# - otherwise the twin does not decide anything: it copies the result of the
+#   real job of "Hune Gecko: checks" on the same commit (green only when that
+#   one is green, red when it failed or never ran), so the twin can never turn
+#   a red check green.
+#
+# hune/workflows_test.ts keeps the paths and the names in step with
+# hune-gecko-checks.yml.
+name: "Hune Gecko: checks (docs only)"
+
+on:
+  pull_request:
+    branches: [main, "release/**"]
+    paths-ignore: ["gecko/**", ".github/**"]
+
+permissions:
+  actions: read
+  contents: read
+  pull-requests: read
+
+jobs:
+  windows:
+    name: checks (windows)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ github.token }}
+      CHECK: checks (windows)
+      PR: ${{ github.event.pull_request.number }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+    steps:
+      - name: Docs only, or the result of the real job
+        run: |
+          files="$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/files?per_page=100" --jq '.[].filename')"
+          if ! grep -qE '^(gecko|\.github)/' <<<"$files"; then
+            echo "No file of gecko/ or .github/ changed: nothing for check.ts to read."
+            exit 0
+          fi
+          deadline=$((SECONDS + 900))
+          while :; do
+            # A pull request from this repository has two runs on its head
+            # (push, and pull request with the job skipped): only the run
+            # that has a job of this name counts.
+            row=""
+            for run_id in $(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/hune-gecko-checks.yml/runs?head_sha=$HEAD_SHA" --jq '.workflow_runs[].id'); do
+              r="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run_id/jobs?per_page=100" \
+                --jq "[.jobs[] | select(.name == \"$CHECK\")] | (last // empty) | [.status, (.conclusion // \"-\")] | @tsv")"
+              if [ -n "$r" ]; then row="$r"; fi
+            done
+            echo "$CHECK on $HEAD_SHA: ${row:-none yet}"
+            case "$row" in
+              completed*success) exit 0 ;;
+              completed*)
+                echo "::error::$CHECK did not pass on $HEAD_SHA: see Hune Gecko: checks."
+                exit 1 ;;
+            esac
+            if [ -z "$row" ] && [ "$SECONDS" -gt 150 ]; then
+              echo "::error::No $CHECK on $HEAD_SHA: push a change under gecko/ or .github/ to run it."
+              exit 1
+            fi
+            if [ "$SECONDS" -gt "$deadline" ]; then
+              echo "::error::$CHECK still running after 15 minutes."
+              exit 1
+            fi
+            sleep 10
+          done
+
+  linux:
+    name: checks (linux)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ github.token }}
+      CHECK: checks (linux)
+      PR: ${{ github.event.pull_request.number }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+    steps:
+      - name: Docs only, or the result of the real job
+        run: |
+          files="$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/files?per_page=100" --jq '.[].filename')"
+          if ! grep -qE '^(gecko|\.github)/' <<<"$files"; then
+            echo "No file of gecko/ or .github/ changed: nothing for check.ts to read."
+            exit 0
+          fi
+          deadline=$((SECONDS + 900))
+          while :; do
+            # A pull request from this repository has two runs on its head
+            # (push, and pull request with the job skipped): only the run
+            # that has a job of this name counts.
+            row=""
+            for run_id in $(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/hune-gecko-checks.yml/runs?head_sha=$HEAD_SHA" --jq '.workflow_runs[].id'); do
+              r="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run_id/jobs?per_page=100" \
+                --jq "[.jobs[] | select(.name == \"$CHECK\")] | (last // empty) | [.status, (.conclusion // \"-\")] | @tsv")"
+              if [ -n "$r" ]; then row="$r"; fi
+            done
+            echo "$CHECK on $HEAD_SHA: ${row:-none yet}"
+            case "$row" in
+              completed*success) exit 0 ;;
+              completed*)
+                echo "::error::$CHECK did not pass on $HEAD_SHA: see Hune Gecko: checks."
+                exit 1 ;;
+            esac
+            if [ -z "$row" ] && [ "$SECONDS" -gt 150 ]; then
+              echo "::error::No $CHECK on $HEAD_SHA: push a change under gecko/ or .github/ to run it."
+              exit 1
+            fi
+            if [ "$SECONDS" -gt "$deadline" ]; then
+              echo "::error::$CHECK still running after 15 minutes."
+              exit 1
+            fi
+            sleep 10
+          done

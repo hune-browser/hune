@@ -24,6 +24,16 @@ Deno.test("every shortcut of the list reaches the page", () => {
   }
 });
 
+// An entry with no <key> behind it is run by Hune's own code or by Firefox's:
+// only these are. Ctrl+Shift+Y was listed for Downloads and did nothing on
+// Windows, where it redoes.
+Deno.test("a listed shortcut with no key id has a handler", () => {
+  assertEquals(
+    SHORTCUT_LIST.filter((e) => e.ids.length === 0).map((e) => e.keys),
+    ["Ctrl+Tab", "F2", "Ctrl+Alt+wheel", "F12", "Alt+click"],
+  );
+});
+
 Deno.test("the settings page reads the list, not a copy", () => {
   const page = Deno.readTextFileSync(
     new URL("./chrome/pages/settings.js", import.meta.url),

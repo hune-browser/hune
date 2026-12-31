@@ -15,6 +15,8 @@ const { AppConstants } = ChromeUtils.importESModule(
   "resource://gre/modules/AppConstants.sys.mjs",
 );
 
+const DISABLED_PREF = "UserCSSLoader.disabled_list";
+
 let instance: ChromeCSSService | null = null;
 
 export class ChromeCSSService {
@@ -120,16 +122,6 @@ export class ChromeCSSService {
       return;
     }
 
-    // Save list of disabled CSS entries
-    const disabledList = Object.keys(this.readCSS)
-      .filter((key) => !this.readCSS[key].enabled)
-      .join("|");
-
-    Services.prefs.setStringPref(
-      "UserCSSLoader.disabled_list",
-      encodeURIComponent(disabledList),
-    );
-
     // Dispose of reactive root
     if (this.dispose) {
       this.dispose();
@@ -158,6 +150,9 @@ export class ChromeCSSService {
   }
 
   async rebuild(): Promise<void> {
+    // Hune: read now, not once the files are listed. The first pass of a
+    // window ends after init() and said "rebuilt" at every launch.
+    const announce = this.initialized;
     const cssExtension = /\.css$/i;
     const excludeUcCss = /\.uc\.css/i;
 
@@ -204,7 +199,7 @@ export class ChromeCSSService {
       // Update the CSS files signal to trigger UI refresh
       this.updateCssFilesList();
 
-      if (this.initialized) {
+      if (announce) {
         try {
           const rebuildCompleteMsg = i18next.t("chrome_css.rebuild_complete") ??
             "CSS files rebuilt";
@@ -228,16 +223,28 @@ export class ChromeCSSService {
 
     if (!cssFile) {
       cssFile = this.readCSS[fileName] = new CSSEntry(fileName, folder);
-
-      const disabledList = decodeURIComponent(
-        Services.prefs.getStringPref("UserCSSLoader.disabled_list", ""),
-      );
-      cssFile.enabled = !disabledList.includes(fileName);
-    } else if (cssFile.enabled) {
-      cssFile.enabled = true;
     }
+    cssFile.enabled = !this.disabledList().includes(fileName);
 
     return cssFile;
+  }
+
+  // The pref is the only record of the mods turned off: each window has its
+  // own entries, so a list built from them would undo another window's choice.
+  private disabledList(): string[] {
+    return decodeURIComponent(
+      Services.prefs.getStringPref(DISABLED_PREF, ""),
+    ).split("|").filter(Boolean);
+  }
+
+  setDisabled(fileName: string, disabled: boolean): void {
+    const others = this.disabledList().filter((name) => name !== fileName);
+    Services.prefs.setStringPref(
+      DISABLED_PREF,
+      encodeURIComponent(
+        (disabled ? [...others, fileName] : others).join("|"),
+      ),
+    );
   }
 
   // Update the list of CSS files (will trigger UI refresh due to reactivity)
@@ -264,7 +271,9 @@ export class ChromeCSSService {
     if (!cssFile) return;
 
     try {
-      cssFile.enabled = !cssFile.enabled;
+      const enable = this.disabledList().includes(fileName);
+      cssFile.enabled = enable;
+      this.setDisabled(fileName, !enable);
       setTimeout(() => {
         this.updateCssFilesList();
       }, 50);

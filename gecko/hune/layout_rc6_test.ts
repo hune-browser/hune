@@ -28,8 +28,12 @@ import {
 import { isResponsiveNotice } from "../browser-features/chrome/common/hune-theme/devtools.ts";
 import { holdsPointer } from "../browser-features/chrome/common/hune-theme/popups.ts";
 import {
+  askFirstFonts,
+  fontsSettled,
+  opensLayoutMenu,
   parseUrlbarWidth,
   placeUrlbar,
+  sidebarButtonOf,
   URLBAR_MAX,
 } from "../browser-features/chrome/common/hune-theme/topbar.ts";
 import {
@@ -43,8 +47,80 @@ import {
 } from "./chrome/modules/HuneFaviconsCore.mjs";
 import { shouldMinify } from "./minify.ts";
 import { contrast } from "./qa-rc6layout.ts";
+import {
+  LAYOUT_PREF,
+  LAYOUT_VERSION,
+  LEAVING_ATTR,
+  SPACES_BUTTON_PREF,
+  SPACES_LEAVING_ATTR,
+} from "../browser-features/chrome/common/hune-theme/types.ts";
+import {
+  type Eased,
+  easing,
+  type Frame,
+  layoutShifts,
+  leavers,
+  overlaps,
+  recoloured,
+  strayGrounds,
+  unfinished,
+} from "./qa-startframes.ts";
 import { captionCombos } from "./qa-chrome.ts";
 import { SCRIM_MIN, scrimAlpha } from "./qa-rc6sidebar.ts";
+
+Deno.test("the top bar: only what a pending pass takes out is hidden (#372)", async () => {
+  const g = globalThis as Record<string, unknown>;
+  const saved = [g.ChromeUtils, g.Services];
+  let prefs: Record<string, number | boolean> = {};
+  g.ChromeUtils = {
+    importESModule: () => ({
+      CustomizableUI: {
+        getPlacementOfWidget: () => null,
+        removeWidgetFromArea() {},
+        addWidgetToArea() {},
+      },
+    }),
+  };
+  g.Services = {
+    prefs: {
+      getIntPref: (p: string, d: number) => prefs[p] ?? d,
+      getBoolPref: (p: string, d: boolean) => prefs[p] ?? d,
+      setIntPref: (p: string, v: number) => prefs[p] = v,
+      setBoolPref: (p: string, v: boolean) => prefs[p] = v,
+    },
+  };
+  try {
+    // Not a literal: the window code does not type-check against Deno's DOM.
+    const layout = "../browser-features/chrome/common/hune-theme/layout.ts";
+    const { clearTopBar } = await import(layout);
+    const run = async (start: Record<string, number | boolean>) => {
+      prefs = { ...start };
+      const set: string[] = [];
+      await clearTopBar(
+        {
+          setAttribute: (name: string) => set.push(name),
+          removeAttribute() {},
+        } as unknown as Element,
+        () => Promise.resolve(),
+      );
+      return set;
+    };
+    assertEquals(await run({}), [LEAVING_ATTR, SPACES_LEAVING_ATTR]);
+    // Spaces off: Floorp never places its button, at any start.
+    assertEquals(await run({ [LAYOUT_PREF]: LAYOUT_VERSION }), [
+      SPACES_LEAVING_ATTR,
+    ]);
+    assertEquals(
+      await run({
+        [LAYOUT_PREF]: LAYOUT_VERSION,
+        [SPACES_BUTTON_PREF]: true,
+      }),
+      [],
+    );
+  } finally {
+    [g.ChromeUtils, g.Services] = saved;
+  }
+});
 
 const css = (f: string) =>
   Deno.readTextFileSync(new URL(`./chrome/theme/${f}`, import.meta.url))
@@ -115,22 +191,6 @@ Deno.test("C1 (RC10): the floating compact top bar comes out of the window's top
   assert(!css("tokens.css").includes("--hune-float-inset"));
 });
 
-Deno.test("G1: a hidden top bar keeps the Windows buttons in a strip", () => {
-  const top = css("topbar.css");
-  const hidden = '[hune-urlbar-position="sidebar"][hune-topbar-mode="hidden"]';
-  const rules = top.split("\n}").filter((r) => r.includes(hidden)).join("}");
-  assert(rules.includes("height: var(--hune-caption-strip) !important;"));
-  assert(!/opacity:\s*0/.test(rules), "never faded out");
-  assert(!rules.includes("position: fixed"), "in the strip, not over the page");
-  assert(
-    rules.includes(
-      "#nav-bar > .titlebar-buttonbox-container {\n  margin-inline-start: auto",
-    ),
-    "at the strip's end",
-  );
-  assert(css("tokens.css").includes("--hune-caption-strip: 32px;"));
-});
-
 Deno.test("B3: position, address bar and top bar wait in a Layout submenu", () => {
   const src = Deno.readTextFileSync(
     new URL(
@@ -165,11 +225,11 @@ Deno.test("B3: position, address bar and top bar wait in a Layout submenu", () =
 
 Deno.test("G1: the caption check walks every layout of the menu", () => {
   const combos = captionCombos();
-  // Address on top: 2 sides x 4 compact; in the sidebar: 3 top bars more.
-  assertEquals(combos.length, 8 + 24);
+  // Address on top: 2 sides x 4 compact; in the sidebar: 2 top bars more.
+  assertEquals(combos.length, 8 + 16);
   assert(
     combos.some((c) =>
-      c.urlbar === "sidebar" && c.topbar === "hidden" && c.compact === "off"
+      c.urlbar === "sidebar" && c.topbar === "reduced" && c.compact === "off"
     ),
   );
 });
@@ -276,6 +336,15 @@ Deno.test("E1: Ctrl+wheel pinches, the field shows the level, no menu row", () =
   assertEquals(indicatorLabel(2, 1), "200 %");
   assertEquals(indicatorLabel(1, 1.1), "110 %");
   assertEquals(indicatorLabel(Number.NaN, 0), null);
+  // #226: the default zoom of Settings is the page's normal state.
+  assertEquals(indicatorLabel(1, 2, 2), null, "nothing at the default 200 %");
+  assertEquals(indicatorLabel(1, 1.9988, 2), null, "rounding noise");
+  assertEquals(indicatorLabel(1, 2.4, 2), "240 %", "above the default");
+  assertEquals(indicatorLabel(1, 1, 2), "100 %", "below the default");
+  assertEquals(indicatorLabel(1.25, 2, 2), "250 %", "pinched at the default");
+  assertEquals(indicatorLabel(1, 1.33, 1.33), null, "an odd default");
+  assertEquals(indicatorLabel(1, 2, 1), "200 %", "default 100 % unchanged");
+  assertEquals(indicatorLabel(1, 1, Number.NaN), null, "no usable default");
   assertEquals(zoomLabel(1.5), "150 %");
   assert(!MENU_ORDER.includes("appMenu-zoom-controls"), "no zoom row");
   const child = Deno.readTextFileSync(
@@ -393,4 +462,199 @@ Deno.test("RC11 B7: the address field is 1080 px wide by default", () => {
   );
   // Before the field is placed: the same width, no jump once it is.
   assert(css("topbar.css").includes("min(1080px, 60vw)"));
+});
+
+const frame = (over: Partial<Frame>): Frame => ({
+  t: 0,
+  opacity: 1,
+  sidebarOpacity: 1,
+  bookmarks: 0,
+  sidebar: 48,
+  sbw: "",
+  urlLeft: "",
+  expanded: false,
+  orient: "vertical",
+  boxes: {},
+  attrs: "hune-theme=day hune-urlbar-placed=true",
+  ...over,
+});
+
+Deno.test("startup-frames: a visible frame in another layout than the settled one is a shift (#260)", () => {
+  const settled = frame({ t: 900 });
+  const hidden = frame({ opacity: 0, sidebarOpacity: 0, sidebar: 243 });
+  assertEquals(layoutShifts([hidden, settled]).length, 0);
+  assertEquals(layoutShifts([frame({ sidebar: 251 }), settled]).length, 1);
+  assertEquals(layoutShifts([frame({ bookmarks: 32 }), settled]).length, 1);
+});
+
+Deno.test("a window waits for a font on its way, not for the set's own status (#357)", () => {
+  // What a FontFaceSet looks like while it announces a face from the cache.
+  const set = (...faces: string[]) =>
+    Object.assign(faces.map((status) => ({ status })), { status: "loading" });
+  assertEquals(fontsSettled(set("loaded", "loaded", "unloaded")), true);
+  assertEquals(fontsSettled(set("loaded", "error")), true);
+  assertEquals(fontsSettled(set("loaded", "loading")), false);
+  const topbar = Deno.readTextFileSync(
+    new URL(
+      "../browser-features/chrome/common/hune-theme/topbar.ts",
+      import.meta.url,
+    ),
+  );
+  assertEquals(/fonts\.status\b/.test(topbar), false);
+});
+
+Deno.test("startup-frames: the first visible frame has the texts and icons of the settled one (#357)", () => {
+  const settled = frame({ content: "font loaded" });
+  const bare = frame({ content: "font loading" });
+  const hidden = { ...bare, opacity: 0, sidebarOpacity: 0 };
+  assertEquals(unfinished([hidden, settled, settled], false), null);
+  assertEquals(unfinished([bare, settled], false), bare);
+  // Only a window with the bookmarks bar on waits for the tabs' icons.
+  const iconless = frame({ content: "font loaded, icons loading" });
+  const whole = frame({ content: "font loaded, icons loaded" });
+  assertEquals(unfinished([iconless, whole], false), null);
+  assertEquals(unfinished([iconless, whole], true), iconless);
+});
+
+Deno.test("startup-frames: a button that shows, then leaves, is caught (#372)", () => {
+  const settled = frame({ t: 900, parts: ["urlbar-container"] });
+  const early = frame({ t: 400, parts: ["urlbar-container", "spaces"] });
+  const hidden = { ...early, t: 100, opacity: 0, sidebarOpacity: 0 };
+  assertEquals(leavers([hidden, settled]), []);
+  assertEquals(leavers([hidden, early, { ...early, t: 700 }, settled]), [
+    "spaces 400-700 ms",
+  ]);
+});
+
+Deno.test("startup-frames: a colour that is not Hune's under the page is caught, before and after the theme (#372)", () => {
+  const early = {
+    t: 100,
+    attrs: "hune-early-layout",
+    frameColour: "rgb(241, 228, 209)",
+    pageColour: "rgb(241, 228, 209)",
+  };
+  const settled = { t: 900, pageColour: "rgb(251, 246, 238)" };
+  assertEquals(strayGrounds([frame(early), frame(settled)], "day"), []);
+  const grey = { ...early, t: 200, pageColour: "rgb(249, 249, 251)" };
+  assertEquals(
+    strayGrounds([frame(early), frame(grey), frame(settled)], "day"),
+    ["page area rgb(249, 249, 251) before the theme, 200-200 ms"],
+  );
+  // The first colour must not stay under the page once the theme is on.
+  assertEquals(
+    strayGrounds([frame({ ...settled, pageColour: early.pageColour })], "day"),
+    ["page area rgb(241, 228, 209) with the theme, 900-900 ms"],
+  );
+  assertEquals(strayGrounds([frame(early)], "night").length, 2);
+});
+
+Deno.test("startup-frames: a colour still easing at the first visible frame, or on the new tab page, is caught (#372)", () => {
+  const at = (
+    t: number,
+    type: string,
+    page: string,
+    what: string,
+    el = what,
+  ): Eased => ({
+    t,
+    type: `transition${type}`,
+    page,
+    what,
+    el,
+    property: "background-color",
+  });
+  const chrome = "chrome://browser/content/browser.xhtml";
+  const frames = [frame({ t: 400 })];
+  assertEquals(
+    easing(frames, [
+      at(200, "run", chrome, "done"),
+      at(350, "end", chrome, "done"),
+      at(200, "run", chrome, "urlbar-container::after"),
+      at(800, "run", chrome, "later"),
+    ]),
+    [],
+  );
+  assertEquals(
+    easing(frames, [
+      at(300, "run", chrome, "sidebar-button"),
+      at(450, "end", chrome, "sidebar-button"),
+      at(460, "run", "about:home", "tune"),
+      at(600, "end", "about:home", "tune"),
+    ]),
+    [
+      "new tab page: tune background-color",
+      "window: sidebar-button background-color",
+    ],
+  );
+  // Two elements of one name: the second that ends does not hide the first.
+  assertEquals(
+    easing(frames, [
+      at(200, "run", chrome, "tab.tab-background", "1"),
+      at(210, "run", chrome, "tab.tab-background", "2"),
+      at(350, "end", chrome, "tab.tab-background", "2"),
+    ]),
+    ["window: tab.tab-background background-color"],
+  );
+  // Only the field's loading line is meant to fade, no other pseudo-element.
+  assertEquals(
+    easing(frames, [
+      at(200, "run", chrome, "urlbar-container::after"),
+      at(200, "run", chrome, "sidebar-button::before"),
+    ]),
+    ["window: sidebar-button::before background-color"],
+  );
+});
+
+Deno.test("startup-frames: a new tab page painted in another theme than the settled one is caught (#372)", () => {
+  const look = (doc: number, t: number, theme: string, colour: string) => ({
+    doc,
+    t,
+    theme,
+    colour,
+  });
+  assertEquals(recoloured([look(1, 300, "night", "black")]), []);
+  assertEquals(
+    recoloured([
+      look(1, 300, "day", "white"),
+      look(2, 320, "night", "black"),
+      look(1, 340, "night", "black"),
+    ]),
+    ["day white at 300 ms, then night black at 340 ms"],
+  );
+});
+
+Deno.test("startup-frames: the field over Reload is an overlap, a folded button is not (#258)", () => {
+  const box = (l: number, r: number): [number, number, number] => [l, r, 44];
+  const boxes = (url: number) => ({
+    "back-button": box(8, 8),
+    "stop-reload-button": box(8, 44),
+    "urlbar-container": box(url, 1000),
+  });
+  assertEquals(overlaps([frame({ boxes: boxes(8) })]).length, 1);
+  assertEquals(overlaps([frame({ boxes: boxes(52) })]).length, 0);
+  // Not placed yet: the unplaced layout is not measured.
+  const unplaced = frame({ boxes: boxes(8), attrs: "hune-theme=day" });
+  assertEquals(overlaps([unplaced]).length, 0);
+});
+
+Deno.test("topbar: a window asks its bars' faces before it shows (#357)", () => {
+  const asked: string[] = [];
+  askFirstFonts({
+    load: (font) => Promise.resolve(void asked.push(font)),
+  });
+  assertEquals(asked, [
+    '300 1em "Red Hat Display"',
+    '500 1em "JetBrains Mono"',
+  ]);
+});
+
+Deno.test("layout menu: a right click on the document or on text does not throw (#467)", () => {
+  // What a Document and a Window are to closest: nothing to call.
+  for (const target of [{ parentElement: null }, {}]) {
+    assertEquals(sidebarButtonOf(target as never), null);
+    assertEquals(opensLayoutMenu(target as never), false);
+  }
+  // A text node answers for the element that holds it.
+  const bar = { closest: (s: string) => s.includes("#nav-bar") ? {} : null };
+  assertEquals(opensLayoutMenu({ parentElement: bar } as never), true);
 });

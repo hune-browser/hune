@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en" class="ui">
+  <head>
+    <meta charset="utf-8">
+    <meta http-equiv="Content-Security-Policy"
+      content="default-src chrome:; img-src chrome: data:; style-src chrome: 'unsafe-inline'">
+    <title>Hune</title>
+    <link rel="icon" href="chrome://hune-pages/content/favicon.svg">
+    <link rel="stylesheet" href="chrome://hune-pages/content/base.css">
+    <link rel="stylesheet" href="chrome://hune-pages/content/whatsnew.css">
+  </head>
+  <body class="wn-page">
+    <main class="wn-inner">
+      <header class="wn-head">
+        <div class="wn-head-main">
+          <h1 id="wn-title"></h1>
+          <nav id="wn-links" class="wn-links" hidden></nav>
+        </div>
+        <time id="wn-date" class="wn-date" hidden></time>
+      </header>
+      <p id="wn-report" class="wn-report"></p>
+      <div id="wn-rows" class="wn-rows" hidden></div>
+      <p id="wn-generic" class="wn-lead"
+        hidden>You're now on Hune {version}.</p>
+    </main>
+    <script src="chrome://hune-pages/content/i18n.js"></script>
+    <script src="chrome://hune-pages/content/whatsnew.js"></script>
+  </body>
+</html>

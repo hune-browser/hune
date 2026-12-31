@@ -12,16 +12,16 @@ Code, comments, commits and documentation are in English.
 
 ## Status
 
-Hune 1.0.0 is published (2026-12-12), unsigned: GitHub release `v1.0.0` and
+Hune 1.0.5 is the current release (2026-12-25; 1.0.0 was 2026-12-12), unsigned: GitHub release `v1.0.5` and
 the update server at `dl.hunebrowser.app`. `main` is the default branch and
 holds everything; the `gecko` branch stays a few days, then goes. `gecko/`
-holds Floorp v12.21.4 plus Hune's layer, packaged on Floorp's prebuilt Firefox
-161 runtime with no Gecko compile (milestones G0 to G15 of
+holds Floorp v12.21.6 plus Hune's layer, packaged on Floorp's prebuilt Firefox
+162.0.1 runtime with no Gecko compile (milestones G0 to G15 of
 `docs/plans/gecko.md`, results in `gecko/PROGRESS.md`, history in
 `gecko/JOURNAL.md`, state in `gecko/HANDOFF.md`, Windows checks in
 `gecko/TESTER.md`). Build instructions: `docs/building.md`. Releases are made
 with `deno task release <version>` (`gecko/docs/releases.md`: patch releases
-need no click, minor, major and security releases one approval); Hune 1.0.1 (Firefox 162, Floorp 12.21.5) is out. The installer is not
+need no click, minor, major and security releases one approval). The installer is not
 code-signed: the SignPath Foundation declined on 2026-12-13 (too little public
 visibility), so a paid certificate or a later reapplication is the way to sign. The
 site (`site` branch, built by Cloudflare; previews of other branches are off)
@@ -116,8 +116,7 @@ pictures) and `design/refonte/` the screen mock-ups.
 - **Shape:** soft rounding (12 / 16 / 24 / 28 px), subtle blur and gradients.
 - **Logo:** two mirrored flowing strokes next to the "Hune" wordmark
   (`design/brand/logo*.svg`). Check it at 16 and 32 px.
-- **Motif:** the gust line, used for loading, new tabs and empty states.
-  No mascot.
+- **Motif:** the gust line, used for loading only. No mascot.
 - **Day and night are equal:** every screen is designed in both.
 - **Original work only:** never reuse another product's assets, icons or
   wallpapers.
@@ -163,7 +162,7 @@ a pull request (human or agent) sets them before anything else:
   view <n> --json labels,milestone`). If it has no issue, set a type label
   (`bug`, `enhancement`, `documentation`), one `area:*`, a priority (`p1` for
   the next release, `p2` after, `p3` later) and a milestone.
-- Milestones (`gh api repos/hune-browser/hune/milestones`): `v1.0.x` for a
+- Milestones (`gh api repos/hune-browser/hune/milestones`): the next patch milestone (`v1.0.6`) for a
   patch that changes nothing a user must be told about (no approval click to
   release), `v1.1` for a feature or a platform, `v1.0 announcement` for the
   launch only.
@@ -173,6 +172,10 @@ a pull request (human or agent) sets them before anything else:
   waits for a maintainer to approve the workflows (Actions tab or
   `gh api -X POST repos/hune-browser/hune/actions/runs/<id>/approve`); do not
   approve the CI of a fork before its diff has been read.
+- Proof screenshots for a pull request live on the single branch `proofs`, in a
+  `pr-<n>/` folder (`pr-<n>-<name>/` for a variant); embed them with
+  `https://github.com/hune-browser/hune/blob/proofs/pr-<n>/<file>.png?raw=true`.
+  Never open a `proof/*` branch per pull request; `proofs` is kept forever.
 
 ## CI rules
 
@@ -186,3 +189,4 @@ a check. Full text: [`gecko/docs/ci-rules.md`](gecko/docs/ci-rules.md).
 - Never rerun a failing check hoping it passes (one retry is automatic);
   never hide an area with `qa_only`; never merge on a red tip.
 - One worktree and one short-lived branch per task, deleted once merged.
+- A pull request that touches only files outside `gecko/` and `.github/` still gets the two required checks, from `hune-gecko-checks-docs.yml`.

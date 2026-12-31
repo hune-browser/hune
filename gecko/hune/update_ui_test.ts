@@ -140,16 +140,16 @@ Deno.test("notes from the tag message, signed with the rest", async () => {
 });
 
 Deno.test("card: what it says in each state", () => {
-  const base = { version: "1.1.0", notes: ["Faster start"] };
+  const base = { version: "1.1.0" };
   assertEquals(cardModel({ ...base, status: "idle" }, "en", true), null);
   assertEquals(cardModel({ ...base, status: "checking" }, "en", true), null);
   // A failure is told only when the card was on screen.
   assertEquals(cardModel({ ...base, status: "failed" }, "en", false), null);
   const failed = cardModel({ ...base, status: "failed" }, "en", true)!;
   assertEquals(failed.kind, "failed");
-  assertEquals(failed.notes, []);
-  assertEquals(failed.actions.map((a: string[]) => a[0]), ["later"]);
-  assertEquals(failed.actions[0][1], "Close");
+  assertEquals(failed.title, "Update stopped");
+  assertEquals(failed.text, "Hune will try again the next time it starts.");
+  assertEquals(failed.actions, [["later", "Close"], ["retry", "Try again"]]);
 
   // Downloading: no version yet means no card.
   assertEquals(
@@ -170,7 +170,9 @@ Deno.test("card: what it says in each state", () => {
   )!;
   assertEquals(half.progress!.fraction, 0.5);
   assertEquals(half.progress!.text, "6.2 MB of 12.4 MB");
-  assertEquals(half.actions.map((a: string[]) => a[0]), ["later"]);
+  // The user has accepted: no "Later", only a close mark.
+  assertEquals(half.actions, []);
+  assertEquals(half.closeLabel, "Close");
   // Never past 100 %.
   assertEquals(
     cardModel(
@@ -183,11 +185,27 @@ Deno.test("card: what it says in each state", () => {
 
   const ready = cardModel({ ...base, status: "ready" }, "en", true)!;
   assertEquals(ready.title, "Hune 1.1.0 is ready");
-  assertEquals(ready.notes, ["Faster start"]);
+  assert(!("notes" in ready), "the card carries no release notes");
   assertEquals(ready.actions, [["later", "Later"], [
     "restart",
     "Restart to update",
   ]]);
+  const offered = cardModel({ ...base, status: "offered" }, "en", true)!;
+  assertEquals(offered.kind, "offered");
+  assertEquals(offered.title, "Hune 1.1.0 is available");
+  assertEquals(offered.progress, null, "nothing downloads before the yes");
+  assertEquals(offered.actions, [["later", "Later"], [
+    "accept",
+    "Download and update",
+  ]]);
+  const security = cardModel(
+    { ...base, status: "offered", security: true },
+    "en",
+    true,
+  )!;
+  assertEquals(security.kind, "security");
+  assertEquals(security.title, "Security update for Hune 1.1.0");
+  assertEquals(security.actions, offered.actions);
   const available = cardModel({ ...base, status: "available" }, "en", true)!;
   assertEquals(available.actions.map((a: string[]) => a[0]), [
     "later",
@@ -197,7 +215,7 @@ Deno.test("card: what it says in each state", () => {
 
 Deno.test("card: French, and sizes as people write them", () => {
   const ready = cardModel(
-    { status: "ready", version: "1.1.0", notes: [] },
+    { status: "ready", version: "1.1.0" },
     "fr-FR",
     true,
   )!;
@@ -248,6 +266,29 @@ Deno.test("settings row: its new strings in every page language", async () => {
     );
     for (const key of ["Restart to update", "Download"]) {
       assert(text.includes(`  "${key}": "`), `${lang}: "${key}"`);
+    }
+  }
+});
+
+Deno.test("card: it never shows the release notes, in any state or language (#255)", () => {
+  const notes = { en: ["Manifest line EN"], fr: ["Ligne du manifeste FR"] };
+  for (const locale of ["en", "fr", "de"]) {
+    for (const status of ["available", "offered", "downloading", "ready"]) {
+      const m = cardModel(
+        { version: "1.1.0", status, total: 10, done: 5, ...{ notes } },
+        locale,
+        true,
+      )!;
+      assertEquals(Object.keys(m).sort(), [
+        "actions",
+        "closeLabel",
+        "kind",
+        "progress",
+        "text",
+        "title",
+      ]);
+      assert(!JSON.stringify(m).includes("Manifest line"));
+      assert(!JSON.stringify(m).includes("Ligne du manifeste"));
     }
   }
 });

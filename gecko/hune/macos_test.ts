@@ -131,9 +131,9 @@ Deno.test("macOS: a missing plist key is inserted, a value is escaped", () => {
   const out = setPlistString(
     bare,
     "CFBundleIdentifier",
-    "app.hunebrowser.hune",
+    "app.hunebrowser.Hune",
   );
-  assertEquals(plistString(out, "CFBundleIdentifier"), "app.hunebrowser.hune");
+  assertEquals(plistString(out, "CFBundleIdentifier"), "app.hunebrowser.Hune");
   const escaped = setPlistString(bare, "CFBundleName", "A & B");
   assertEquals(plistString(escaped, "CFBundleName"), "A &amp; B");
   assertThrows(

@@ -1,0 +1,189 @@
+/* Hune release page (about:whatsnew, issues #182 and the release page): a
+   header with the version and its links, then one row per kind of change.
+   Day and night come from base.css tokens; the accent is sunset orange by
+   day and violet by night (--dusk for fills, --focus for text). */
+
+html,
+body {
+  height: auto;
+  min-height: 100%;
+  margin: 0;
+}
+
+body.wn-page {
+  display: block;
+  padding: clamp(24px, 7vh, 72px) 20px 48px;
+  background: var(--bg);
+  color: var(--text);
+  font: 15px/1.5 "Red Hat Display", system-ui, sans-serif;
+}
+
+.wn-inner {
+  width: min(760px, 100%);
+  margin: 0 auto;
+  display: block;
+}
+
+.wn-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px 24px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--border);
+}
+
+.wn-head-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 20px;
+  min-width: 0;
+}
+
+.wn-head h1 {
+  margin: 0;
+  font-size: 30px;
+  line-height: 1.15;
+  letter-spacing: -.02em;
+  font-weight: 650;
+}
+
+.wn-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  font-size: 14px;
+}
+
+.wn-links:not([hidden]) {
+  display: flex;
+}
+
+.wn-page a {
+  color: var(--focus);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--focus) 40%, transparent);
+  text-underline-offset: 3px;
+  border-radius: 4px;
+}
+
+.wn-page a:hover {
+  text-decoration-color: currentColor;
+}
+
+.wn-page a:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.wn-date {
+  color: var(--muted);
+  font: 500 13px/1.4 "JetBrains Mono", ui-monospace, monospace;
+  white-space: nowrap;
+}
+
+.wn-report {
+  margin: 14px 0 28px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.wn-rows {
+  display: grid;
+  /* The label column is as wide as the longest label, the bullets follow. */
+  grid-template-columns: max-content minmax(0, 1fr);
+  column-gap: 20px;
+}
+
+.wn-rows[hidden],
+.wn-links[hidden],
+.wn-date[hidden],
+.wn-lead[hidden] {
+  display: none;
+}
+
+.wn-row {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  gap: 8px 20px;
+  padding: 24px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.wn-row:last-child {
+  border-bottom: 0;
+}
+
+.wn-type {
+  justify-self: start;
+  align-self: start;
+  padding: 3px 12px;
+  border-radius: 999px;
+  font: 600 12px/18px "Red Hat Display", system-ui, sans-serif;
+  letter-spacing: .02em;
+  background: var(--tint-sand);
+  color: var(--tint-sand-ink, var(--text-2));
+}
+
+.wn-type[data-type="security"] {
+  background: var(--tint-rose);
+  color: var(--tint-rose-ink, var(--text-2));
+}
+
+.wn-type[data-type="fixed"] {
+  background: var(--tint-sage);
+  color: var(--tint-sage-ink, var(--text-2));
+}
+
+.wn-type[data-type="added"] {
+  background: color-mix(in srgb, var(--dusk) 18%, var(--bg));
+  color: var(--focus);
+}
+
+.wn-type[data-type="removed"] {
+  background: transparent;
+  color: var(--muted);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+
+.wn-lines {
+  margin: 0;
+  padding: 0 0 0 1.15em;
+  max-width: 64ch;
+  list-style: disc;
+  display: grid;
+  gap: 14px;
+}
+
+.wn-lines li {
+  color: var(--text-2);
+  font-size: 15px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  padding-left: 2px;
+}
+
+/* Sunset orange by day, violet by night. */
+.wn-lines li::marker {
+  color: var(--dusk);
+}
+
+.wn-lead {
+  margin: 8px 0 0;
+  color: var(--text-2);
+  font-size: 17px;
+}
+
+@media (max-width: 560px) {
+  .wn-rows,
+  .wn-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .wn-head h1 {
+    font-size: 26px;
+  }
+}

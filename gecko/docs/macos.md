@@ -25,7 +25,7 @@ layout. The app is unsigned.
      `hune/branding/icons/icon*.png` with `sips` + `iconutil` (512 and 1024
      sizes are upscaled from `icon256.png` for now);
    - `rewriteMacBundle()`: `Info.plist` (names, executable `hune`, bundle id
-     `app.hunebrowser.hune`, icon `hune.icns`, version), `en.lproj/InfoPlist.strings`,
+     `app.hunebrowser.Hune`, icon `hune.icns`, version), `en.lproj/InfoPlist.strings`,
      `application.ini` (Vendor, Name, RemotingName, Profile, update URL
      removed), executable renamed `Contents/MacOS/<floorp> -> hune`;
    - zips `Hune.app` with `ditto -c -k --keepParent` (executable bit and

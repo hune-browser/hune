@@ -79,6 +79,14 @@ function runtimeVersion(binDir: string): string {
   return m[1].trim();
 }
 
+/**
+ * The `strict_min_version` of Mozilla's language packs for a release: a dot
+ * release (162.0.1) ships packs that keep the major release (162.0).
+ */
+export function langpackMinVersion(firefox: string): string {
+  return firefox.split(".").slice(0, 2).join(".");
+}
+
 /** Where a language pack file goes in the runtime, or null to skip it. */
 export function targetPath(locale: string, name: string): string | null {
   if (name.split("/").some((part) => part === ".." || part === "")) {
@@ -154,7 +162,7 @@ export async function installLangpacks(
     const gecko = manifest.browser_specific_settings?.gecko ?? {};
     if (
       manifest.langpack_id !== entry.locale ||
-      gecko.strict_min_version !== lock.firefox
+      gecko.strict_min_version !== langpackMinVersion(lock.firefox)
     ) {
       throw new Error(`${entry.locale}.xpi is not for Firefox ${lock.firefox}`);
     }

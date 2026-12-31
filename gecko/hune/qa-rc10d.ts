@@ -2,12 +2,10 @@
 //
 // QA module of hune/qa.ts for RC10, agent D (docs/prd-rc10.md, Thomas's
 // test of RC9). Each check starts Hune headless on a fresh profile.
-//   folder-close-keeps  D3, D4: a tab in a folder closed by the user (Ctrl+W,
-//                       its close button, the tab menu's Close, the whole
-//                       folder selected and closed), a new tab included,
-//                       stays in its folder, asleep and not in front; "Delete
-//                       tab" in the tab menu closes it for good; a loose tab
-//                       and a close made in code still close.
+//   folder-tab-close    #217: the hover x of a tab in a folder keeps it asleep in
+//                       the folder; Ctrl+W and the tab menu's Close Tab close
+//                       it, Ctrl+Shift+T brings it back into the folder; the
+//                       count follows and an emptied folder keeps a new tab.
 //   folder-selected     D2: the selected tab in an open folder, day and
 //                       night, with the space's tint on the selected pill:
 //                       RC13 (B2) the normal selected pill, a small mark in
@@ -65,33 +63,25 @@ const MAKE = `return (async () => {
   const wait = (t) => new Promise((r) => setTimeout(r, t));
   const page = (n) => gBrowser.addTrustedTab("data:text/html,<title>Keep " + n + "</title>" + n);
   const tabs = [page(1), page(2), page(3), gBrowser.addTrustedTab(BROWSER_NEW_TAB_URL)];
-  const loose = page("loose");
   await wait(2000);
   const g = gBrowser.addTabGroup(tabs, { label: "Keep", insertBefore: tabs[0] });
   await wait(800);
-  window.__qaKeep = { g, tabs, loose };
+  window.__qaKeep = { g, tabs };
   return !!g;
 })();`;
 
-/** Where each tab of the folder is after a close. */
+/** Where each tab of the folder is, and the folder itself. */
 const STATE = `const { g, tabs } = window.__qaKeep;
-  return tabs.map((t) => ({ label: t.label, connected: t.isConnected,
-    inFolder: t.group === g, selected: t.selected,
-    // Asleep: unloaded, or drawn so when Firefox cannot unload it (D4).
-    pending: t.hasAttribute("pending") || t.hasAttribute("hune-closed"),
-    dimmed: parseFloat(getComputedStyle(t.querySelector(".tab-label")).opacity) < 0.9 }));`;
+  return { folder: g.isConnected, count: g.isConnected ? g.tabs.length : 0,
+    tabs: tabs.map((t) => ({ connected: t.isConnected, inFolder: t.group === g })) };`;
 
-interface TabState {
-  label: string;
-  connected: boolean;
-  inFolder: boolean;
-  pending: boolean;
-  selected: boolean;
-  dimmed: boolean;
+interface FolderState {
+  folder: boolean;
+  count: number;
+  tabs: { connected: boolean; inFolder: boolean }[];
 }
 
-/** D3, D4. */
-export async function checkFolderCloseKeeps(
+export async function checkFolderTabClose(
   bin: string,
   d: Record<string, unknown>,
   f: Finding[],
@@ -99,7 +89,7 @@ export async function checkFolderCloseKeeps(
   const fail = (what: string, got: unknown, sev: Severity = "visible bug") =>
     f.push(
       finding(
-        "folder-close-keeps",
+        "folder-tab-close",
         what,
         JSON.stringify(got),
         sev,
@@ -112,35 +102,55 @@ export async function checkFolderCloseKeeps(
       fail("no folder could be made", false, "blocks daily use");
       return;
     }
-    const state = () => chrome<TabState[]>(m, STATE);
-    const kept = (t: TabState) => t.connected && t.inFolder && !t.selected;
+    const state = () => chrome<FolderState>(m, STATE);
 
-    // Each way a user closes a tab, on one tab of the folder.
-    const ways: [string, number, string][] = [
+    // The hover x keeps the tab, asleep, in its folder (4 tabs stay).
+    await chrome(
+      m,
+      `return (async () => {
+         const wait = (t) => new Promise((r) => setTimeout(r, t));
+         const { tabs } = window.__qaKeep;
+         gBrowser.selectedTab = tabs[1];
+         await wait(600);
+         tabs[1].querySelector(".tab-close-button").click();
+         await wait(2500);
+         return true;
+       })();`,
+    );
+    const x = await state();
+    const asleep = await chrome<boolean>(
+      m,
+      `const t = window.__qaKeep.tabs[1];
+       return t.hasAttribute("pending") || t.hasAttribute("hune-closed");`,
+    );
+    d.closeButton = { x, asleep };
+    if (!x.tabs[1].connected || !x.tabs[1].inFolder || x.count !== 4) {
+      fail("the hover x of a folder tab took it out of its folder", x);
+    } else if (!asleep) {
+      fail("the hover x of a folder tab did not put it to sleep", x);
+    }
+
+    // Ctrl+W and the tab menu's Close Tab close it for good.
+    const ways: [string, number, number, string][] = [
       [
         "Ctrl+W",
         0,
+        3,
         `gBrowser.selectedTab = tabs[0];
          await wait(600);
          BrowserCommands.closeTabOrWindow();`,
       ],
       [
-        "its close button",
-        1,
-        `gBrowser.selectedTab = tabs[1];
+        "the tab menu's Close Tab",
+        2,
+        2,
+        `gBrowser.selectedTab = tabs[2];
          await wait(600);
-         tabs[1].querySelector(".tab-close-button").click();`,
-      ],
-      [
-        "the tab menu's Close (a new tab, D4)",
-        3,
-        `gBrowser.selectedTab = tabs[3];
-         await wait(600);
-         TabContextMenu.contextTab = tabs[3];
+         TabContextMenu.contextTab = tabs[2];
          TabContextMenu.closeContextTabs();`,
       ],
     ];
-    for (const [way, i, script] of ways) {
+    for (const [way, i, left, script] of ways) {
       await chrome(
         m,
         `return (async () => {
@@ -152,89 +162,108 @@ export async function checkFolderCloseKeeps(
          })();`,
       );
       const now = await state();
-      d[way] = now[i];
-      if (!kept(now[i])) {
+      d[way] = now;
+      if (now.tabs[i].connected) {
         fail(
-          `a tab closed by ${way} left its folder`,
-          now[i],
+          `a tab in a folder cannot be closed by ${way}`,
+          now,
           "blocks daily use",
         );
-      } else if (!now[i].pending || !now[i].dimmed) {
-        fail(
-          `a tab closed by ${way} does not show asleep in its folder`,
-          now[i],
-        );
+      } else if (!now.folder || now.count !== left) {
+        fail(`the folder's count is wrong after ${way}`, { now, left });
       }
     }
 
-    // The whole folder selected and closed: the folder and its tabs stay.
-    const whole = await chrome<{ folder: boolean; tabs: number }>(
-      m,
-      `return (async () => {
-         const { g, tabs } = window.__qaKeep;
-         gBrowser.selectedTab = tabs[2];
-         for (const t of tabs) gBrowser.addToMultiSelectedTabs(t);
-         gBrowser.removeMultiSelectedTabs({ metricsContext:
-           gBrowser.TabMetrics.userTriggeredContext(gBrowser.TabMetrics.METRIC_SOURCE.KEYBOARD) });
-         await new Promise((r) => setTimeout(r, 2500));
-         return { folder: g.isConnected, tabs: g.tabs.length };
-       })();`,
-    );
-    d.wholeFolder = { ...whole, tabs: await state() };
-    if (!whole.folder || whole.tabs !== 4) {
-      fail(
-        "closing every tab of a folder took them out",
-        d.wholeFolder,
-        "blocks daily use",
-      );
-    }
-
-    // "Delete tab" in the tab menu: the tab goes, the folder stays.
-    const del = await chrome<Record<string, unknown>>(
+    // Ctrl+Shift+T brings the last one closed ("Keep 3") back into its folder.
+    const back = await chrome<Record<string, unknown>>(
       m,
       `return (async () => {
          const wait = (t) => new Promise((r) => setTimeout(r, t));
-         const { g, tabs } = window.__qaKeep;
+         const { g } = window.__qaKeep;
+         if (typeof SessionWindowUI !== "undefined") SessionWindowUI.undoCloseTab(window);
+         else SessionStore.undoCloseTab(window, 0);
+         await wait(3000);
+         const names = g.tabs.map((t) => t.label);
+         return { names, count: g.tabs.length,
+           back: g.tabs.some((t) => /Keep 3/.test(t.label)) };
+       })();`,
+    );
+    d.restore = back;
+    if (!back.back || back.count !== 3) {
+      fail("Ctrl+Shift+T did not bring the tab back into its folder", back);
+    }
+
+    // "Delete tab" in the tab menu and a close made in code close it too.
+    const more = await chrome<Record<string, unknown>>(
+      m,
+      `return (async () => {
+         const wait = (t) => new Promise((r) => setTimeout(r, t));
+         const { g } = window.__qaKeep;
+         const [a, b] = g.tabs.slice(1);
          gBrowser.clearMultiSelectedTabs?.();
-         gBrowser.selectedTab = tabs[2];
+         gBrowser.selectedTab = a;
          await wait(600);
+
          gBrowser.translateTabContextMenu?.();
          const menu = document.getElementById("tabContextMenu");
          const shown = new Promise((ok) => menu.addEventListener("popupshown", ok, { once: true }));
-         menu.openPopup(tabs[2], "after_start", 0, 0, true);
+         menu.openPopup(a, "after_start", 0, 0, true);
          await Promise.race([shown, wait(3000)]);
          const item = document.getElementById("hune-folder-tab-delete");
-         const out = { entry: !!item && !item.hidden, label: item?.getAttribute("label") ?? "" };
+         const label = item?.getAttribute("label") ?? "";
          item?.doCommand();
          menu.hidePopup();
          await wait(1500);
-         return { ...out, gone: !tabs[2].isConnected, folder: g.isConnected, left: g.tabs.length };
-       })();`,
-    );
-    d.deleteTab = del;
-    if (!del.entry || del.label !== "Delete tab") {
-      fail('the tab menu has no "Delete tab" for a tab in a folder', del);
-    } else if (!del.gone || !del.folder) {
-      fail('"Delete tab" did not close the tab, or took the folder', del);
-    }
-
-    // A loose tab closed by the user, and a close made in code, still close.
-    const others = await chrome<{ loose: boolean; code: boolean }>(
-      m,
-      `return (async () => {
-         const wait = (t) => new Promise((r) => setTimeout(r, t));
-         const { tabs, loose } = window.__qaKeep;
+         gBrowser.removeTab(b, { animate: false });
+         const loose = gBrowser.addTrustedTab("data:text/html,<title>Loose</title>x");
+         await wait(1500);
          gBrowser.selectedTab = loose;
          await wait(600);
          BrowserCommands.closeTabOrWindow();
-         gBrowser.removeTab(tabs[1], { animate: false });
          await wait(1500);
-         return { loose: loose.isConnected, code: tabs[1].isConnected };
+         return { label, deleted: !a.isConnected, code: !b.isConnected,
+           loose: !loose.isConnected, folder: g.isConnected };
        })();`,
     );
-    d.others = others;
-    if (others.loose) fail("a loose tab no longer closes with Ctrl+W", others);
-    if (others.code) fail("a close made in code no longer closes", others);
+    d.more = more;
+    if (more.label !== "Delete tab") {
+      fail('the tab menu has no "Delete tab"', more);
+    }
+    if (!more.folder) fail("closing folder tabs took the folder", more);
+    if (!more.loose) fail("a loose tab no longer closes with Ctrl+W", more);
+    if (!more.deleted) fail('"Delete tab" did not close a folder tab', more);
+    if (!more.code) {
+      fail("a close made in code did not close a folder tab", more);
+    }
+
+    // The last tab of the folder closed: it goes, the folder stays with a
+    // new tab (a folder stays until it is deleted).
+    const last = await chrome<Record<string, unknown>>(
+      m,
+      `return (async () => {
+         const wait = (t) => new Promise((r) => setTimeout(r, t));
+         const { g } = window.__qaKeep;
+         for (const t of g.tabs.slice(1)) gBrowser.removeTab(t, { animate: false });
+         await wait(1500);
+         const only = g.tabs[0];
+         gBrowser.selectedTab = only;
+         await wait(600);
+         BrowserCommands.closeTabOrWindow();
+         await wait(2500);
+         return { gone: !only.isConnected, folder: g.isConnected,
+           count: g.isConnected ? g.tabs.length : 0 };
+       })();`,
+    );
+    d.lastTab = last;
+    if (!last.gone) {
+      fail(
+        "the last tab of a folder cannot be closed",
+        last,
+        "blocks daily use",
+      );
+    } else if (!last.folder || last.count !== 1) {
+      fail("a folder emptied by a close lost its new tab or itself", last);
+    }
   });
 }
 

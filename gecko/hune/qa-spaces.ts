@@ -166,6 +166,375 @@ export async function checkSpacesLocale(
   }
 }
 
+/** Every tab of every open window: its page, its space's name, hidden or not. */
+const WINDOWS_VIEW = `
+  const store = JSON.parse(Services.prefs.getStringPref("hune.workspaces.v4.store", "{}"));
+  const names = new Map(store.data || []);
+  const urlOf = (t) => {
+    try {
+      const st = JSON.parse(SessionStore.getTabState(t));
+      const e = st.entries?.[(st.index || st.entries.length) - 1];
+      if (e?.url) return e.url;
+    } catch { /* not tracked yet */ }
+    return t.linkedBrowser.currentURI.spec;
+  };
+  return [...Services.wm.getEnumerator("navigator:browser")].filter((w) => !w.closed).map((w) => ({
+    me: w === window,
+    private: PrivateBrowsingUtils.isWindowPrivate(w),
+    current: names.get(w.workspacesFuncs?.getSelectedWorkspaceID())?.name ?? null,
+    tabs: [...w.gBrowser.tabs].map((t) => ({
+      url: urlOf(t),
+      space: names.get(t.getAttribute("floorpWorkspaceId"))?.name ?? null,
+      hidden: !!t.hidden })) }));
+`;
+
+interface WindowView {
+  me: boolean;
+  private: boolean;
+  current: string | null;
+  tabs: { url: string; space: string | null; hidden: boolean }[];
+}
+
+type Run = <T>(script: string, args?: unknown[]) => Promise<T>;
+
+/**
+ * #483: a second window with a single tab, closed by its close button or by
+ * Ctrl+W on that tab, gives nothing to the window that stays, and comes back
+ * with "reopen closed window".
+ */
+async function checkOneTabWindow(
+  run: Run,
+  url: string,
+  d: Record<string, unknown>,
+  fail: (what: string, got: unknown) => void,
+): Promise<void> {
+  const views = () => run<WindowView[]>(WINDOWS_VIEW);
+  const shape = (w?: WindowView) => w?.tabs.map((t) => [t.url, t.space]);
+  const steps: unknown[] = d.oneTab = [];
+  const before = await views();
+  await run(
+    `return (async () => {
+      const w = OpenBrowserWindow();
+      for (let i = 0; i < 100; i++) {
+        if (w.delayedStartupPromise && w.workspacesFuncs?.getSelectedWorkspaceID()) break;
+        await new Promise((r) => setTimeout(r, 200));
+      }
+      await w.delayedStartupPromise;
+      w.gBrowser.selectedBrowser.fixupAndLoadURIString(arguments[0], {
+        triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal() });
+    })();`,
+    [url],
+  );
+  const OTHER =
+    `const other = [...Services.wm.getEnumerator("navigator:browser")].find((w) => w !== window);`;
+  for (
+    const [how, close] of [
+      ["the window's close button", "other.close();"],
+      [
+        "Ctrl+W on its tab",
+        `other.document.getElementById("cmd_close").doCommand();`,
+      ],
+    ]
+  ) {
+    const open = await poll(
+      views,
+      (v) => v.find((w) => !w.me)?.tabs.some((t) => t.url === url) ?? false,
+      15,
+    );
+    await sleep(1500);
+    const second = open.filter((w) => !w.me);
+    if (second.length !== 1 || second[0].tabs.length !== 1) {
+      fail(`${how}: the second window does not hold its single tab`, open);
+      return;
+    }
+    await run(OTHER + close);
+    await sleep(3000);
+    const after = await views();
+    const closed = await run<string[][]>(
+      `return SessionStore.getClosedWindowData().map((w) => w.tabs.map((t) => t.entries[t.index - 1]?.url));`,
+    );
+    steps.push({ how, open, after, closed });
+    if (
+      after.length !== 1 ||
+      JSON.stringify(shape(after[0])) !== JSON.stringify(shape(before[0]))
+    ) {
+      fail(`${how}: a window with a single tab changed the other one`, {
+        before,
+        after,
+      });
+    }
+    if (JSON.stringify(closed) !== JSON.stringify([[url]])) {
+      fail(`${how}: the closed window cannot be reopened`, closed);
+      return;
+    }
+    await run(`SessionStore.undoCloseWindow(0);`);
+  }
+  const back = await poll(
+    views,
+    (v) => v.find((w) => !w.me)?.tabs.some((t) => t.url === url) ?? false,
+    15,
+  );
+  steps.push({ back });
+  if (back.length !== 2 || back.find((w) => !w.me)?.tabs.length !== 1) {
+    fail("the reopened window does not hold its single tab", back);
+  }
+  await run(OTHER + "other.close();");
+  await sleep(3000);
+  await run(`SessionStore.forgetClosedWindow(0);`);
+}
+
+/**
+ * #303: window 1 shows the Work space, window 2 the Personal space; closing
+ * window 1 left Work empty in window 2 (its tabs were only in "reopen closed
+ * window"). Closing a window while another stays open moves its tabs into
+ * the one that stays, each in its own space; a window with a single tab
+ * gives nothing (#483); a private window's tabs never move; after a quit
+ * with two windows both come back and every tab is there once; closing the
+ * last window still brings everything back at the next start.
+ */
+export async function checkSpacesWindows(
+  bin: string,
+  d: Record<string, unknown>,
+  f: Finding[],
+): Promise<void> {
+  const server = Deno.serve(
+    { hostname: "127.0.0.1", port: 0, onListen() {} },
+    (req) =>
+      new Response(
+        `<!doctype html><title>qa ${
+          new URL(req.url).pathname
+        }</title><p>windows qa</p>`,
+        { headers: { "content-type": "text/html" } },
+      ),
+  );
+  const base = `http://127.0.0.1:${server.addr.port}`;
+  const fail = (what: string, got: unknown) =>
+    f.push(
+      finding(
+        "spaces-windows",
+        what,
+        JSON.stringify(got),
+        "blocks daily use",
+        "browser-features/chrome/common/hune-spaces/windows.ts",
+      ),
+    );
+  const prefs = {
+    "browser.aboutwelcome.enabled": false,
+    "hune.onboarding.done": true,
+    "hune.onboarding.shown": true,
+    "hune.theme.mode": "day",
+    "intl.locale.requested": "en-US",
+  };
+  const WORK = ["/work-1", "/work-2", "/work-3"].map((p) => base + p);
+  const PERSONAL = base + "/personal";
+  const PRIVATE = base + "/private";
+  const SECOND = base + "/second";
+  const ALL = [...WORK, PERSONAL, SECOND];
+  /** The pages of `urls` found in the open windows, and how many times. */
+  const count = (views: WindowView[], urls: string[]) =>
+    Object.fromEntries(
+      urls.map((u) => [
+        u,
+        views.flatMap((w) => w.tabs).filter((t) => t.url === u).length,
+      ]),
+    );
+  let s: Session = await start(bin, { prefs });
+  try {
+    const run = async <T>(script: string, args: unknown[] = []) => {
+      await s.m.setContext("chrome");
+      return await s.m.executeScript(script, args) as T;
+    };
+    const views = () => run<WindowView[]>(WINDOWS_VIEW);
+    await sleep(3000);
+    await run(
+      `window.dispatchEvent(new CustomEvent("hune-spaces-setup",
+         { detail: JSON.stringify(["Personal", "Work"]) }));`,
+    );
+    await sleep(3000);
+
+    // Window 1: a page in Personal, then three in Work, which stays in front.
+    await run(`gBrowser.selectedTab = gBrowser.addTrustedTab(arguments[0]);`, [
+      PERSONAL,
+    ]);
+    await sleep(1000);
+    await run(
+      `document.querySelectorAll("#hune-spaces .hune-spaces-dot")[1].click();`,
+    );
+    await sleep(1500);
+    for (const url of WORK) {
+      await run(
+        `gBrowser.selectedTab = gBrowser.addTrustedTab(arguments[0]);`,
+        [url],
+      );
+    }
+    await poll(
+      async () => count(await views(), WORK),
+      (c) => WORK.every((u) => c[u] === 1),
+      15,
+    );
+
+    // Window 2 opens on Personal.
+    await run(`return (async () => {
+      const w = OpenBrowserWindow();
+      for (let i = 0; i < 100; i++) {
+        if (w.delayedStartupPromise && w.workspacesFuncs?.getSelectedWorkspaceID()) break;
+        await new Promise((r) => setTimeout(r, 200));
+      }
+      await w.delayedStartupPromise;
+    })();`);
+    await sleep(2000);
+    const before = await views();
+    d.before = before;
+    const w1 = before.find((w) => w.me);
+    const w2 = before.find((w) => !w.me);
+    if (!w1 || !w2 || w1.current !== "Work" || w2.current !== "Personal") {
+      fail("the two windows are not on Work and Personal", before);
+      return;
+    }
+
+    // Close window 1, as its close button does, then open Work in window 2.
+    await run(`setTimeout(() => window.close(), 100);`);
+    const handles: string[] = await poll(
+      () => s.m.send("WebDriver:GetWindowHandles") as Promise<string[]>,
+      (h) => h?.length === 1,
+      15,
+    );
+    await s.m.send("WebDriver:SwitchToWindow", { handle: handles[0] });
+    await sleep(3000);
+    await run(
+      `document.querySelectorAll("#hune-spaces .hune-spaces-dot")[1].click();`,
+    );
+    await sleep(1500);
+    const after = await views();
+    const closedWindows = await run<number>(
+      `return SessionStore.getClosedWindowCount();`,
+    );
+    d.after = after;
+    d.closedWindows = closedWindows;
+    d.closedWindowTabs = await run(
+      `return SessionStore.getClosedWindowData().map((w) => w.tabs.map((t) =>
+         [t.entries?.[t.index - 1]?.url, t.floorpWorkspaceId ?? null, !!t.hidden]));`,
+    );
+    const left = after[0];
+    const work = left?.tabs.filter((t) => t.space === "Work") ?? [];
+    if (
+      !left || left.current !== "Work" ||
+      !WORK.every((u) => work.some((t) => t.url === u && !t.hidden))
+    ) {
+      fail("after closing window 1, Work in window 2 lacks its tabs", after);
+      return;
+    }
+    if (!left.tabs.some((t) => t.url === PERSONAL && t.space === "Personal")) {
+      fail("window 1's Personal page did not come into window 2", after);
+    }
+    if (closedWindows !== 0) {
+      fail(
+        "the moved window is still in reopen closed window: reopening it would double its tabs",
+        { closedWindows },
+      );
+    }
+
+    // A private window's tab stays out of the normal window.
+    await run(
+      `return (async () => {
+      const w = OpenBrowserWindow({ private: true });
+      for (let i = 0; i < 100; i++) {
+        if (w.delayedStartupPromise && w.gBrowser) break;
+        await new Promise((r) => setTimeout(r, 200));
+      }
+      await w.delayedStartupPromise;
+      w.gBrowser.selectedTab = w.gBrowser.addTrustedTab(arguments[0]);
+      await new Promise((r) => setTimeout(r, 2000));
+      w.close();
+    })();`,
+      [PRIVATE],
+    );
+    await sleep(3000);
+    const afterPrivate = await views();
+    d.afterPrivate = afterPrivate;
+    if (count(afterPrivate, [PRIVATE])[PRIVATE] !== 0) {
+      fail("a private window's tab came into the normal window", afterPrivate);
+    }
+
+    await checkOneTabWindow(run, base + "/one-tab", d, fail);
+
+    // A quit with two windows open, then a start: both windows come back
+    // and every page is there once (quitting moves nothing).
+    await run(
+      `return (async () => {
+      const w = OpenBrowserWindow();
+      for (let i = 0; i < 100; i++) {
+        if (w.delayedStartupPromise && w.workspacesFuncs?.getSelectedWorkspaceID()) break;
+        await new Promise((r) => setTimeout(r, 200));
+      }
+      await w.delayedStartupPromise;
+      w.gBrowser.selectedTab = w.gBrowser.addTrustedTab(arguments[0]);
+      await new Promise((r) => setTimeout(r, 2000));
+    })();`,
+      [SECOND],
+    );
+    await quit(s);
+    s = await start(bin, { prefs, profile: s.profile });
+    await sleep(4000);
+    const restarted = await views();
+    d.restarted = restarted;
+    const once = count(restarted, ALL);
+    if (
+      restarted.length !== 2 || Object.values(once).some((n) => n !== 1)
+    ) {
+      fail(
+        "after a quit with two windows, a window or a page is missing or doubled",
+        {
+          windows: restarted.length,
+          once,
+        },
+      );
+    }
+
+    // The other window closed: its page joins this one, once.
+    await run(
+      `[...Services.wm.getEnumerator("navigator:browser")].find((w) => w !== window)?.close();`,
+    );
+    await sleep(4000);
+    const merged = await views();
+    d.merged = merged;
+    const mergedOnce = count(merged, ALL);
+    if (
+      merged.length !== 1 || Object.values(mergedOnce).some((n) => n !== 1)
+    ) {
+      fail(
+        "after closing the restored second window, a page is missing or doubled",
+        {
+          windows: merged.length,
+          mergedOnce,
+        },
+      );
+    }
+
+    // Closing the last window, as the window's close button does, then a
+    // start: the tabs are back.
+    await run(`setTimeout(() => window.close(), 0);`);
+    const timer = setTimeout(() => {
+      try {
+        s.child.kill();
+      } catch { /* gone */ }
+    }, 30_000);
+    await s.child.status;
+    clearTimeout(timer);
+    s = await start(bin, { prefs, profile: s.profile });
+    await sleep(4000);
+    const reopened = await views();
+    d.lastWindowClosed = reopened;
+    const back = count(reopened, ALL);
+    if (Object.values(back).some((n) => n !== 1)) {
+      fail("after closing the last window, a page is missing or doubled", back);
+    }
+  } finally {
+    await quit(s);
+    await server.shutdown();
+  }
+}
+
 const SWITCHER_MEASURE = `
   const sw = document.getElementById("hune-spaces");
   const L = sw.querySelector(".hune-spaces-label");
@@ -279,6 +648,121 @@ export async function checkSpacesSwitcher(
     } finally {
       await quit(s);
     }
+  }
+}
+
+const BUTTON_SPACES = [
+  {
+    id: "11111111-1111-4111-8111-111111111111",
+    name: "Personnel",
+    icon: "briefcase",
+  },
+  {
+    id: "22222222-2222-4222-8222-222222222222",
+    name: "Musique",
+    icon: "music",
+  },
+];
+
+/** What the spaces button of window \`w\` says, and that window's space. */
+const BUTTON_READ = `
+  const read = (w) => {
+    const b = w.document.getElementById("workspaces-toolbar-button");
+    return {
+      space: w.workspacesFuncs?.getSelectedWorkspaceID() ?? null,
+      label: b?.getAttribute("label") ?? null,
+      icon: b?.style.listStyleImage ?? "",
+    };
+  };
+`;
+
+/**
+ * #425: the button's description is shared by every window. Put back in the
+ * toolbar, it follows the space of the window it is in, name and icon, past
+ * the 10 s during which each window looks for it: in the first window and in
+ * one opened afterwards.
+ */
+export async function checkSpacesButton(
+  bin: string,
+  d: Record<string, unknown>,
+  f: Finding[],
+): Promise<void> {
+  const store = JSON.stringify({
+    defaultID: BUTTON_SPACES[0].id,
+    data: BUTTON_SPACES.map(({ id, name, icon }) => [id, {
+      name,
+      icon: `floorp-icon:v1:${icon}`,
+      userContextId: 0,
+      isSelected: null,
+      isDefault: null,
+    }]),
+    order: BUTTON_SPACES.map((s) => s.id),
+  });
+  const s: Session = await start(bin, {
+    prefs: {
+      "browser.aboutwelcome.enabled": false,
+      "hune.onboarding.done": true,
+      "hune.onboarding.shown": true,
+      "hune.workspaces.v4.store": store,
+    },
+  });
+  type Button = { space: string; label: string | null; icon: string };
+  try {
+    const { m } = s;
+    await m.setContext("chrome");
+    // Hune takes the button out of the toolbar once: put it back after that.
+    await poll(
+      () =>
+        m.executeScript(
+          `return Services.prefs.getBoolPref("hune.layout.spacesButtonRemoved", false);`,
+        ),
+      (v) => v === true,
+      30,
+    );
+    await m.executeScript(
+      `CustomizableUI.addWidgetToArea("workspaces-toolbar-button", "nav-bar"); return true;`,
+    );
+    await m.executeScript(
+      "window.huneQaSecond = OpenBrowserWindow(); return true;",
+    );
+    await sleep(14_000);
+    for (
+      const [window, w] of [["second", "window.huneQaSecond"], [
+        "first",
+        "window",
+      ]]
+    ) {
+      const read = async () =>
+        await m.executeScript(
+          `${BUTTON_READ} return read(${w});`,
+        ) as Button;
+      const before = await read();
+      const target = BUTTON_SPACES.find((x) => x.id !== before.space)!;
+      const open = BUTTON_SPACES.find((x) => x.id === before.space);
+      await m.executeScript(
+        `${w}.workspacesFuncs.changeWorkspace(arguments[0]); return true;`,
+        [target.id],
+      );
+      await sleep(2500);
+      const after = await read();
+      d[window] = { before, after };
+      if (
+        !open || before.label !== open.name || after.label !== target.name ||
+        !before.icon || !after.icon || after.icon === before.icon
+      ) {
+        f.push(
+          finding(
+            "spaces-button",
+            `the spaces button does not follow the space of the ${window} window`,
+            JSON.stringify({ before, after }),
+            "visible bug",
+            "hune/chrome/modules/HuneWidgets.sys.mjs",
+          ),
+        );
+      }
+    }
+  } finally {
+    await quit(s);
   }
 }
 

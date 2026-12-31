@@ -2,7 +2,7 @@
 // @colocated-env browser
 
 import { tabsToSleep } from "../sleep.ts";
-import { closedByUser, editorPlace, folderAway } from "../folders.ts";
+import { closedByButton, editorPlace, folderAway } from "../folders.ts";
 import {
   FOLDER_COLORS,
   FOLDER_ICONS,
@@ -17,6 +17,7 @@ import {
   withoutLook,
 } from "../looks.ts";
 import { moveTargets, sleepable } from "../menus.ts";
+import { closeClickTooEarly, cssMs } from "../closeguard.ts";
 import { savedPage, undoLabel } from "../undo.ts";
 import { DARK_ICON, iconLightness } from "../icons.ts";
 import { closedKept, keepableUrl, parseKept, withoutKept } from "../kept.ts";
@@ -269,22 +270,30 @@ function testSavedPage() {
   assertEquals(savedPage(JSON.stringify({ entries: [] })), null, "no entry");
 }
 
-function testClosedByUser() {
-  const user = { isUserTriggered: true };
-  assertEquals(closedByUser({ metricsContext: user }), true, "Ctrl+W, menu");
-  assertEquals(closedByUser({ triggeringEvent: {} }), true, "a click");
-  assertEquals(closedByUser({}), false, "in code");
-  assertEquals(
-    closedByUser({ metricsContext: { isUserTriggered: false } }),
-    false,
-    "Firefox's unknown context",
-  );
-  assertEquals(closedByUser(undefined), false, "no options");
+function testClosedByButton() {
+  const click = (hit: boolean) => ({
+    triggeringEvent: { target: { closest: () => hit } },
+  });
+  assertEquals(closedByButton(click(true)), true, "the hover x");
+  assertEquals(closedByButton(click(false)), false, "a middle click");
+  assertEquals(closedByButton({}), false, "Ctrl+W, menu, code");
+  assertEquals(closedByButton(undefined), false, "no options");
+}
+
+function testCloseGuard(): void {
+  assertEquals(cssMs("250ms"), 250, "ms");
+  assertEquals(cssMs(" 0.25s "), 250, "seconds");
+  assertEquals(cssMs(""), 0, "no token: no guard");
+  assertEquals(closeClickTooEarly(1000, 1100, 250), true, "100 ms: selects");
+  assertEquals(closeClickTooEarly(1000, 1350, 250), false, "350 ms: closes");
+  assertEquals(closeClickTooEarly(undefined, 1100, 250), false, "unseen");
+  assertEquals(closeClickTooEarly(1000, 1100, 0), false, "no guard");
 }
 
 export async function runAllTests(): Promise<void> {
   const tests: TestCase[] = [
     { name: "tabs to sleep", fn: testTabsToSleep },
+    { name: "#217 : a close by the hover x", fn: testClosedByButton },
     { name: "CA-30 : nine presets and any colour", fn: testColours },
     { name: "CA-30 : folder looks kept by group id", fn: testLooks },
     { name: "CA-31 : a folder shows in its own space", fn: testAway },
@@ -296,7 +305,7 @@ export async function runAllTests(): Promise<void> {
     { name: "RC6 : the undo toast's words", fn: testUndoLabel },
     { name: "RC6 : dark favicons at night", fn: testDarkIcon },
     { name: "RC6 : an undone folder's tab keeps its page", fn: testSavedPage },
-    { name: "RC10 D3 : a close the user asked for", fn: testClosedByUser },
+    { name: "#138 : a click too soon on the close chip", fn: testCloseGuard },
   ];
   await runTests("huneTabs.test.ts", tests);
 }

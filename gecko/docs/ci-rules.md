@@ -35,6 +35,9 @@ Day-to-day commands: `dev-loop.md`.
 9. Never fix a flake by loosening an assertion, raising a tolerance or a
    timeout without a measured reason, or skipping the check. Fix the race:
    wait for the state the check needs, not for a time.
+10. A check that moves the real cursor calls `activate()` (`qa-sidebar.ts`)
+    first: after a check that typed or clicked, the runner's own terminal can
+    stay in front of the next window and take its clicks.
 
 ## What the workflows enforce
 
@@ -46,6 +49,7 @@ Day-to-day commands: `dev-loop.md`.
 | The cheap gate runs on every push to any branch that touches `gecko/` or `.github/` | `hune-gecko-checks.yml`: the code health gate, check.ts and host tests on Windows and Linux, actionlint (about 4 min) |
 | A change never adds an import cycle, a pref without a default or a reason, a pref defined twice, a stale doc path, a Floorp change outside TOUCHED.md, or a host test check.ts never runs | `deno task health:gate` in the checks job, against `hune/health-baseline.json` (below) |
 | Every pull request says what it touches and which checks cover it | `pr-map.yml`: one comment, updated on each push |
+| `check.ts` runs once per commit on Windows: the package run and the on-demand pass wait for "checks (windows)" of the commit and run it only when that run did not finish | job `checks-gate` in `hune-gecko-windows.yml` and `hune-gecko-test.yml`, checked by `workflows_test.ts` |
 | A newer run on the same branch cancels the older one | `concurrency` in checks, Windows portable, Windows test |
 | A format, lint or type error stops a Windows test run in its first minutes | build job, "Format, lint and types first" (`check.ts --only format,lint,types`) |
 | Every workflow parses and holds together | `hune/workflows_test.ts` (in check.ts): YAML parse, `": "` or `" #"` in a plain `run:` line, a job reading an artifact's folder it never downloads, `needs` unknown or in a cycle, outputs read from a job or step that does not set them, unsafe caches, the triggers above |
@@ -181,8 +185,8 @@ reports of every failed run; run ids in the second table.
 
 | Workflow | Runs | Failed | Cancelled |
 | --- | --- | --- | --- |
-| Hune Gecko: Windows test | 98 | 60 | 6 |
-| Hune Gecko: Windows portable | 36 | 8 | 9 |
+| Windows test (now "Windows QA (on demand)") | 98 | 60 | 6 |
+| Windows portable (now "Windows package and smoke") | 36 | 8 | 9 |
 | Release | 8 | 3 | 0 |
 | Hune Gecko: checks | 32 | 0 | 2 |
 | Everything else (PR review, bench, upstream, nightly) | 38 | 0 | 1 |
@@ -244,15 +248,121 @@ which `check.ts` 2.4 min); a Windows portable 7 to 10 min.
 | Format, lint and types first in the build job | a run with such an error is red in about 2 minutes instead of 10 to 14 |
 | Visual bench only when asked (dispatch default `false`; the nightly and `qa:full` ask) | 4 Windows runners and about 9 minutes less per ordinary run |
 | No Windows run on pushes to feature branches (portable, bench) | fewer queued runners: GitHub gives 20 Windows runners to the whole repository |
+| `check.ts` once per commit on Windows (#263): the package run and the on-demand pass wait for "checks (windows)" of the same commit instead of running it again; they run it themselves only if no such run finished | Windows package run: `check.ts` (190 s) off its 593 s; on-demand pass: one Windows job of about 4 min less |
+| Visual bench in 8 shards instead of 4: per theme and scale, the window screens on one runner, the pages and popups on another | 4 more Windows runners when the bench is asked; see "Results" |
+| A docs-only pull request gets the two required checks (`hune-gecko-checks-docs.yml`) | no more merge without a required check (#257) |
 
 Measured durations after: see "Results".
 
+### Deno's cache and the package run (20 December 2026)
+
+From 13 to 20 December no job restored or saved Deno's cache:
+`DENO_DIR` was `<workspace>/../deno-dir`, and `actions/cache` refuses a
+path with `..` (a warning, the run stays green). It is now
+`<workspace>-deno`; `workflows_test.ts` fails on a cache path with a `.`
+or `..` segment, in every workflow including `release.yml`. The package run (`hune-gecko-windows.yml`) also ran `check.ts` last,
+after the smoke tests (197 to 233 s); it now runs in a `check` job beside
+the package job.
+
+Same targeted run (`qa_only=newtab-page,urlbar-focus`) on `ci/speed`,
+first with no cache (50655741393), then warm (50656618697); before, the
+median of four such runs of 17 December (7.0 to 7.8 min):
+
+| | Before | Cold | Warm |
+| --- | --- | --- | --- |
+| Run, dispatch to end | 7.5 min | 7.5 min | 6.5 min |
+| Run-minutes (sum of jobs) | | 12.2 | 11.1 |
+| `check` job, check.ts step | 171 s (median of 15) | 166 s | 126 s |
+| `build` job, install + format/lint/types + build UI | 11 + 10 + 98 s | 13 + 12 + 110 s | 5 + 3 + 94 s |
+| Deno's cache restore (Windows, about 90 MB) | none | none | 12 to 19 s |
+
+The QA, test and visual jobs gain little (their install is 12 to 15 s
+cold, the restore of about 90 MB costs 16 to 19 s on Windows); the build
+and check jobs gain the type check and module downloads. A cache is saved
+once per `deno.lock` and job; a branch with main's `deno.lock` restores
+main's cache and saves nothing.
+
+### `check.ts` once and the visual bench in 8 shards (24 December 2026)
+
+Before: 9 green Windows test runs with the bench in 4 shards. After: the two
+runs of the change (51492153187, 51494220765).
+
+| | Before (median) | After |
+| --- | --- | --- |
+| Longest visual shard (the bench's wall-clock time) | 576 s | 401 s, 391 s |
+| Windows `check` job of the test pass | 229 s | skipped (`checks-gate` on Linux: 273 s when the checks run was still going, 5 s when it had finished) |
+| Captures, errors | | 506, none, in both runs |
+
+## Workflow audit (16 December 2026)
+
+Every file of `.github/workflows/` on `main` (17): what starts it, its last
+run and its mean wall-clock time over its last 30 runs (green and red runs
+only), from `gh run list --workflow <file>`. "Required" is the ruleset
+"Protect gecko and main" (`gh api repos/hune-browser/hune/rulesets/28874272`):
+it requires `checks (linux)` and `checks (windows)`, two jobs of
+`hune-gecko-checks.yml`, and nothing else. The first column is the name shown
+in the Actions tab.
+
+| Workflow (file) | Trigger | Last run | Mean | Required | Verdict |
+| --- | --- | --- | --- | --- | --- |
+| Hune Gecko: checks (`hune-gecko-checks.yml`) | push to any branch touching `gecko/` or `.github/`, pull request, dispatch | 16 Dec | 3.5 min, Windows and Linux | yes: `checks (linux)`, `checks (windows)` | keep; name and job names frozen |
+| Hune Gecko: checks (docs only) (`hune-gecko-checks-docs.yml`) | pull request touching only files outside `gecko/` and `.github/` | new | seconds for docs only, else waits for the real job, Linux | yes: `checks (linux)`, `checks (windows)` (same names) | keep; green on a pull request with no file under `gecko/` or `.github/`, otherwise it copies the result of the real job of the checks workflow (#263) |
+| Windows package and smoke (`hune-gecko-windows.yml`) | push to `main` and `release/*` touching `gecko/`, dispatch | 16 Dec | 9 min, Windows | no | keep; renamed (was "Hune Gecko: Windows portable") |
+| Windows QA (on demand) (`hune-gecko-test.yml`) | dispatch, called by the two below | 16 Dec | 12.7 min, Windows (up to 8 QA runners) | no | keep; renamed (was "Hune Gecko: Windows test") |
+| Deep sweep (`hune-deep-sweep.yml`) | dispatch only | new | about 30 min, Windows (16 shards, at most 8 at once) | no | keep; run by hand at the end of a version, never blocks (`autotest.md`, "Deep sweep") |
+| Windows QA on a labelled PR (`hune-gecko-pr-qa.yml`) | pull request `labeled` (`qa:smoke`, `qa:full`) | 16 Dec | 30 of its last 30 runs were skipped (another label) | no | keep; renamed (was "Hune Gecko: PR test pass") |
+| Nightly Windows QA (`hune-gecko-nightly.yml`) | schedule 02:17 UTC, dispatch | 16 Dec | 22 min | no | keep; renamed (was "Hune Gecko: nightly") |
+| Browser bench (Hune against others) (`hune-bench.yml`) | dispatch | 12 Dec (2 runs ever, 1 green) | 81 min, Windows | no | keep (the compare page figures come from it); renamed (was "Hune: browser bench") |
+| Real update test (N-1 to N) (`update-real.yml`) | dispatch | 13 Dec (1 run) | 2.3 min | no | keep for now; renamed (was "Hune Gecko: real update test"); its `n_run` default is a December run id |
+| CI: flakiness ledger (`ci-flaky-ledger.yml`) | schedule 05:41 UTC, dispatch | 16 Dec | 1 min, Linux | no | keep |
+| PR code map (`pr-map.yml`) | pull request | 16 Dec | 20 s, Linux | no | keep |
+| PR review trigger (`pr-review-trigger.yml`) | pull request | 16 Dec | seconds | no | keep; its name is read by `pr-review.yml` and `.github/review/pr-risk.test.mjs` |
+| PR review (`pr-review.yml`) | `workflow_run` of the trigger, dispatch | 16 Dec | 1.2 min, Linux | no | keep |
+| PR review: tests (`pr-review-tests.yml`) | push, pull request touching `.github/review/` or `pr-review*.yml` | 16 Dec | 12 s, Linux | no | keep |
+| Release (`release.yml`) | tag `v*`, dispatch (dry run) | 16 Dec | 56 min | no | keep |
+| Release: rollout (`release-rollout.yml`) | dispatch | never | none | no | keep: the rollback tool (`releases.md`, "Rollback"), unused until a release goes wrong |
+| Release: stable download links (`release-latest.yml`) | dispatch | 12 Dec (1 run) | 30 s | no | keep (re-points the links after a rollback) |
+| Hune: reports (`hune-reports.yml`) | schedule every 5 minutes, dispatch | not measured here | not measured here | no | keep (opens the issues of the Report a problem form, #24); not named in the audit of 16 Dec, added when the file reached `main` |
+| Upstream watch (`upstream-watch.yml`) | schedule every 6 hours, dispatch | 16 Dec | 25 s, Linux | no | keep |
+| Dependabot Updates (`.github/dependabot.yml`, no workflow file) | weekly, Monday | n/a | n/a | no | keep |
+
+GitHub also lists `hune-gecko-linux.yml` (#160, one run, `action_required`)
+and `hune-gecko-macos.yml` (#180, 18 runs on `feat/macos-start`: 1 green, 9
+red, 8 cancelled) although neither file is on `main`; they are judged with
+their pull requests.
+
+No workflow is dead: every file ran in December or is a documented manual
+tool (`release-rollout.yml`, `release-latest.yml`).
+
+**Decided on 24 December 2026 (#181):**
+
+- The `test` input of `hune-gecko-windows.yml`, and the inputs only it used
+  (`visual`, `lang`, `qa_only`, `qa_preset`), are removed: the full or
+  targeted Windows pass is `hune-gecko-test.yml` only.
+- `pr-review-tests.yml` stays its own workflow: folding it would add a Node
+  step to a required check.
+- `update-real.yml` (real update test) is kept.
+- macOS: no `checks` matrix. A hosted macOS minute costs ten Linux minutes,
+  the host tests are Deno and already run on Windows and Linux, and a
+  required `checks (macos)` would block every merge while a macOS runner is
+  down. `hune-gecko-macos.yml` stays a build and smoke test on the packaging
+  files and on dispatch; reconsider when a macOS build ships.
+- The visual bench keeps its 8 shards (4 more runners when it is asked).
+
+Left as they are: the name `Hune Gecko: checks` (its jobs carry the required
+checks), and the skipped run `hune-gecko-pr-qa.yml` creates for every other
+label (a label cannot be filtered in the `on:` block).
+
+`hune/workflows_test.ts` checks that every workflow file is named in this
+section, so a new workflow cannot appear without a line here.
+
 ## Repository settings (recommendations; not changed by any script)
 
-- Ruleset on `main`: require "checks (windows)", "checks (linux)" and
-  "actionlint" from "Hune Gecko: checks". They now run on every push, so a
-  pull request always has them.
-- Do not require "Hune Gecko: Windows test": it runs on demand.
+- Ruleset on `main` ("Protect gecko and main"): requires "checks (windows)"
+  and "checks (linux)" from "Hune Gecko: checks", and nothing else (not
+  actionlint). A pull request that only changes docs gets the same two names
+  from "Hune Gecko: checks (docs only)".
+- Do not require "Windows QA (on demand)": it runs on demand.
 - The health gate runs inside "checks (windows)" and "checks (linux)":
   requiring them makes the ratchet binding. "PR code map" is informative
   and should not be required.
@@ -265,4 +375,31 @@ Measured durations after: see "Results".
 
 ## Results
 
-(Filled in from the CI runs of the `ci-stability` branch.)
+Measured on 16 December 2026 on `main` (18fe243e) with the repeat matrix,
+`-f repeat=8 -f times=3 -f retry=false`: 8 runners times 3 runs, 24 first
+attempts per check, no retry. Counts from the `hune-qa` report of each run
+(`qa-report.json`, entries `<check>@r<runner>.<n>`). One dispatch per
+run: runs of one ref cancel each other (a first dispatch of the second run,
+49920526318, was cancelled by that rule and counted nothing).
+
+| Check | Passes in 24 | Rate | Run |
+| --- | --- | --- | --- |
+| `onboarding-spaces` | 24 | 100 % | [49922444022](https://github.com/hune-browser/hune/actions/runs/49922444022) |
+| `engines-brands` | 24 | 100 % | [49922444022](https://github.com/hune-browser/hune/actions/runs/49922444022) |
+| `rc14-import-icons` | 24 | 100 % | [49920532070](https://github.com/hune-browser/hune/actions/runs/49920532070) |
+| `logo-plates` | 24 | 100 % | [49920532070](https://github.com/hune-browser/hune/actions/runs/49920532070) |
+| `import-extensions` | 24 | 100 % | [49920532070](https://github.com/hune-browser/hune/actions/runs/49920532070) |
+| `rc18-fades` | 20 | 83 % (4 failures: r0.1, r3.1, r4.1, r7.1) | [49923636912](https://github.com/hune-browser/hune/actions/runs/49923636912) |
+| `urlbar-typed` | 24 | 100 % (24 December 2026) | [51489633809](https://github.com/hune-browser/hune/actions/runs/51489633809) |
+
+Before the fixes, from the issue: `onboarding-spaces` 23 of 24,
+`engines-brands` 21 of 24. Both are now 24 of 24: the welcome-tab fix
+holds, with the same inputs.
+
+- `urlbar-typed` was measured on 24 December 2026 with the same inputs, after
+  the fix of #198 (PR #199): no failure left.
+- `rc18-fades` stays open as #167 (4 flakes in 20 earlier, 4 in 24 now). The
+  cause found there: gaps of more than 100 ms in the frame-by-frame
+  sampling of `qa-rc18.ts` (lines 730 to 823). The fix is planned after
+  1.0.2 and is not part of this change; the check is not loosened.
+- Every other measured check is at 100 %, so no new issue is needed.

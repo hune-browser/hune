@@ -28,6 +28,7 @@ import {
   dataUrlOf,
   hostAllowed,
   iconRequestAllowed,
+  mergeArcSeen,
   readBounded,
   withTimeout,
 } from "./HuneImportCore.mjs";
@@ -106,28 +107,80 @@ export function urlsFromArgs(args, max = 20) {
   return urls;
 }
 
+const asList = (v) => (Array.isArray(v) ? v : []);
+
+/**
+ * The folder name of a tab group id in a session: Firefox's tab groups
+ * (`groups`: id, name) and Zen's folders (`folders`: id, name, parentId;
+ * Zen also lists them in `groups`). One level of folders (decision on
+ * #169): a folder inside a folder resolves to its top-level folder. Zen's
+ * split views are groups too (`splitView`), not folders: "".
+ */
+function folderOf(groups, folders) {
+  const names = new Map();
+  const parents = new Map();
+  const split = new Set();
+  for (const g of groups) {
+    if (g?.id == null) continue;
+    if (g.splitView) split.add(String(g.id));
+    else names.set(String(g.id), String(g.name ?? "").trim());
+  }
+  for (const f of folders) {
+    if (f?.id == null) continue;
+    names.set(String(f.id), String(f.name ?? "").trim());
+    if (f.parentId != null) parents.set(String(f.id), String(f.parentId));
+  }
+  return (groupId) => {
+    if (groupId == null) return "";
+    let id = String(groupId);
+    if (split.has(id) || !names.has(id)) return "";
+    const seen = new Set([id]);
+    while (parents.has(id) && names.has(parents.get(id)) && !seen.has(parents.get(id))) {
+      id = parents.get(id);
+      seen.add(id);
+    }
+    return (names.get(id) || names.get(String(groupId)) || "").slice(0, 80);
+  };
+}
+
 /**
  * The tabs a Firefox-family session held, at most `max`, web pages only:
  * every non-private window's tabs, and the top-level `tabs` of Zen's own
- * zen-sessions.jsonlz4. Zen's essentials come in pinned; its glance
- * (peek) tabs are left out.
+ * zen-sessions.jsonlz4. Each tab: { url, title, pinned, folder, space,
+ * essential }. `folder` is its tab group or Zen folder (top level only,
+ * see folderOf), `space` the name of its Zen space ("" if none). A tab in
+ * a folder is not pinned (Hune's folders are tab groups, which pinned tabs
+ * cannot join). Zen's essentials come in pinned; its glance (peek) tabs
+ * are left out.
  */
 export function tabsFromSession(state, max = MAX_TABS) {
   const tabs = [];
+  const windows = asList(state?.windows).filter((w) => !w?.isPrivate);
+  const spaceNames = new Map();
+  for (const s of [...asList(state?.spaces), ...windows.flatMap((w) => asList(w?.spaces))]) {
+    if (s?.uuid != null && typeof s.name === "string" && !spaceNames.has(String(s.uuid))) {
+      spaceNames.set(String(s.uuid), s.name.trim().slice(0, 40));
+    }
+  }
   const lists = [
-    ...(state?.windows ?? []).filter((w) => !w?.isPrivate).map((w) => w.tabs),
-    state?.tabs,
+    ...windows.map((w) => ({ tabs: w.tabs, groups: w.groups, folders: w.folders })),
+    { tabs: state?.tabs, groups: state?.groups, folders: state?.folders },
   ];
   for (const list of lists) {
-    for (const tab of Array.isArray(list) ? list : []) {
-      if (tab?.zenIsGlance) continue;
-      const entries = tab?.entries ?? [];
+    const folder = folderOf(asList(list.groups), asList(list.folders));
+    for (const tab of asList(list.tabs)) {
+      if (!tab || tab.zenIsGlance) continue;
+      const entries = asList(tab.entries);
       const entry = entries[(tab.index ?? entries.length) - 1];
       if (!entry?.url || !/^(https?|ftp|file):/i.test(entry.url)) continue;
+      const inFolder = folder(tab.groupId);
       tabs.push({
         url: entry.url,
         title: entry.title || entry.url,
-        pinned: !!(tab.pinned || tab.zenEssential),
+        pinned: !inFolder && !!(tab.pinned || tab.zenEssential),
+        folder: inFolder,
+        space: tab.zenWorkspace != null ? spaceNames.get(String(tab.zenWorkspace)) ?? "" : "",
+        essential: !!tab.zenEssential,
       });
       if (tabs.length >= max) return tabs;
     }
@@ -166,12 +219,81 @@ export function tabsFromSessions(
     const known = byUrl.get(tab.url);
     if (known) {
       known.pinned ||= tab.pinned;
+      known.folder ||= tab.folder;
+      known.space ||= tab.space;
+      known.essential ||= tab.essential;
+      if (known.folder) known.pinned = false;
       continue;
     }
     if (out.length >= max) break;
     out.push(tab);
   }
   return out;
+}
+
+/**
+ * Zen's spaces and their tabs, for the "Spaces and pinned tabs" row:
+ * { spaces: [{ name }], tabs: [{ url, title, space, pinned, folder }] }.
+ * A space with its own cookies in Zen also has `container`, its container there.
+ * The spaces come from zen-sessions.jsonlz4 (`spaces`: uuid, name,
+ * position), else from the newest session file's windows, else, for a Zen
+ * older than its session file, from `places` (its places.sqlite table
+ * zen_workspaces: uuid, name, position), in Zen's order.
+ * Hune shows six spaces: the tabs of a seventh and later space go into a
+ * folder named after it, in the first space, so nothing is lost. Essentials
+ * and tabs without a space go to the first space, pinned as they were.
+ * No spaces found: { spaces: [], tabs: [] } (the open tabs row still works).
+ *
+ * @param {{ firefox?: any[], zen?: any, places?: any[] }} files
+ * @param {number} [max]
+ */
+export function spacesFromSessions(
+  { firefox = [], zen = null, places = [] } = {},
+  max = MAX_TABS,
+) {
+  let newest = null;
+  for (const s of firefox) {
+    if (!Array.isArray(s?.windows)) continue;
+    if (!newest || (s.session?.lastUpdate ?? 0) > (newest.session?.lastUpdate ?? 0)) newest = s;
+  }
+  const fromSessions = asList(zen?.spaces).length
+    ? asList(zen.spaces)
+    : asList(newest?.spaces).length
+    ? asList(newest.spaces)
+    : asList(newest?.windows).flatMap((w) => asList(w?.spaces));
+  const raw = fromSessions.length ? fromSessions : asList(places);
+  // The tabs name their space by its uuid (`zenWorkspace`): the old table's
+  // spaces are given to the session so its tabs find their names.
+  if (!fromSessions.length && newest && raw.length) {
+    newest = { ...newest, spaces: raw };
+    firefox = [newest];
+  }
+  const ordered = raw
+    .map((s, i) => ({ s, i, at: Number.isFinite(s?.position) ? s.position : i }))
+    .sort((a, b) => a.at - b.at || a.i - b.i);
+  const names = [];
+  const containers = new Map();
+  for (const { s } of ordered) {
+    const name = typeof s?.name === "string" ? s.name.trim().slice(0, 40) : "";
+    if (!name || names.includes(name)) continue;
+    names.push(name);
+    if (Number.isInteger(s.containerTabId) && s.containerTabId > 0) containers.set(name, s.containerTabId);
+  }
+  if (!names.length) return { spaces: [], tabs: [] };
+  const kept = names.slice(0, MAX_SPACES);
+  const tabs = tabsFromSessions({ firefox, zen }, max).map((t) => {
+    let { space, folder, pinned } = t;
+    if (space && !kept.includes(space)) {
+      folder = space;
+      pinned = false;
+      space = kept[0];
+    } else if (t.essential || !space) {
+      space = kept[0];
+    }
+    return { url: t.url, title: t.title, space, pinned, folder };
+  });
+  const spaces = kept.map((name) => containers.has(name) ? { name, container: containers.get(name) } : { name });
+  return { spaces, tabs };
 }
 
 /**
@@ -190,8 +312,133 @@ export function spaceNames(cards) {
 
 /** The first space and five more (CA-14: up to six). */
 export const MAX_SPACES = 6;
+/** The attribute that tells which space a tab is in (workspaces feature). */
+export const WORKSPACE_TAB_ATTRIBUTE = "floorpWorkspaceId";
 export const WORKSPACES_PREF = "hune.workspaces.v4.store";
 export const LOOKS_PREF = "hune.spaces.looks";
+
+/**
+ * Two space lists merged in order: the first list wins, names trimmed and
+ * unique, at most MAX_SPACES. The caller puts first the list that must win
+ * (the user's own tour spaces over imported ones). A space with its own
+ * cookies (`jar`, see setupSpaces) is never taken for another of its name:
+ * it gets a free one ("Work 2") and keeps the first in `was`.
+ */
+export function mergeSpaceSpecs(first, second) {
+  const out = [];
+  const seen = new Set();
+  for (const list of [first, second]) {
+    for (const value of list ?? []) {
+      const spec = typeof value === "string" ? { name: value } : value;
+      if (!spec || typeof spec !== "object") continue;
+      const name = String(spec.name ?? "").trim().slice(0, 40);
+      if (!name || out.length >= MAX_SPACES) continue;
+      if (spec.jar) {
+        const was = spec.was ?? name;
+        if (out.some((s) => s.jar === spec.jar && (s.was ?? s.name) === was)) continue;
+        const free = freeName(was, seen);
+        seen.add(free);
+        out.push(free === was ? { ...spec, name: was } : { ...spec, name: free, was });
+        continue;
+      }
+      if (seen.has(name)) continue;
+      seen.add(name);
+      out.push({ ...spec, name });
+    }
+  }
+  return out;
+}
+
+/** `name`, or the first of "name 2", "name 3"... that is not taken. */
+function freeName(name, taken) {
+  if (!taken.has(name)) return name;
+  let n = 2;
+  while (taken.has(`${name} ${n}`)) n++;
+  return `${name} ${n}`;
+}
+
+/**
+ * Spaces with their own cookies (`jar`) against the ones that exist: a space
+ * already in that cookie jar is the one meant (an import run again); a name
+ * another space has is never taken over, the new space gets a free one, so
+ * no existing space changes cookies (#332). Returns { specs, tabs }, the
+ * tabs with the name their space ends up with, and `found`, the jars some
+ * existing space has.
+ */
+export function resolveJars(storeText, specs, tabs) {
+  const spaces = [];
+  try {
+    for (const [, ws] of JSON.parse(storeText || "{}").data ?? []) {
+      if (typeof ws?.name === "string") spaces.push({ name: ws.name, jar: ws.userContextId ?? 0 });
+    }
+  } catch (_) { /* nothing in the store yet */ }
+  const found = new Set(spaces.map((s) => s.jar).filter(Boolean));
+  const taken = new Set([...spaces, ...specs.filter((s) => !s.jar)].map((s) => s.name));
+  const names = new Map();
+  const out = [];
+  for (const spec of specs) {
+    if (!spec.jar) {
+      out.push(spec);
+      continue;
+    }
+    const was = spec.was ?? spec.name;
+    const mine = spaces.filter((s) => s.jar === spec.jar);
+    const home = mine.find((s) => s.name === was) ??
+      mine.find((s) => s.name.startsWith(`${was} `)) ?? mine[0];
+    const name = home?.name ?? freeName(was, taken);
+    names.set(`${spec.jar} ${was}`, name);
+    if (home) continue;
+    taken.add(name);
+    out.push({ ...spec, name });
+  }
+  return {
+    specs: out,
+    tabs: tabs.map((t) => t.jar ? { ...t, space: names.get(`${t.jar} ${t.space}`) ?? t.space } : t),
+    found,
+  };
+}
+
+function readSpaceStore(storeText) {
+  let store = {};
+  try {
+    store = JSON.parse(storeText || "{}");
+  } catch (_) { /* nothing in the store yet */ }
+  const data = Array.isArray(store.data) ? store.data : [];
+  const names = new Set();
+  for (const [, ws] of data) {
+    if (typeof ws?.name === "string") names.add(ws.name);
+  }
+  const count = Array.isArray(store.order) ? store.order.length : data.length;
+  return { names, count };
+}
+
+/**
+ * Imported tabs whose space could not be made (six spaces at most) go into
+ * the space in front, in a folder named after their space, rather than
+ * being dropped.
+ */
+export function tabsForRoom(tabs, allowed) {
+  return tabs.map((tab) =>
+    !tab.space || allowed.has(tab.space)
+      ? tab
+      : { ...tab, space: "", folder: tab.space, pinned: false }
+  );
+}
+
+/** The specs whose space is not in the store yet, as many as six allow. */
+export function missingSpaceSpecs(storeText, specs) {
+  const { names, count } = readSpaceStore(storeText);
+  let room = Math.max(0, MAX_SPACES - count);
+  const out = [];
+  for (const spec of specs) {
+    const name = String(spec?.name ?? "").trim();
+    if (!name || names.has(name) || room <= 0) continue;
+    names.add(name);
+    room--;
+    out.push(spec);
+  }
+  return out;
+}
 
 /**
  * Icons (24 px grid, stroke only) and colours a space can have: the same as
@@ -298,6 +545,32 @@ export function looksFromStore(storeText, specs, looks) {
     changed++;
   }
   return { looks: next, changed, waiting };
+}
+
+/**
+ * Imported tabs (from Arc) with the id of the space they belong to, read in
+ * the workspaces store by name. `waiting` counts the tabs whose space is not
+ * in the store yet; a tab with no space name goes to the current space.
+ */
+export function tabsInSpaces(storeText, tabs) {
+  let store = {};
+  try {
+    store = JSON.parse(storeText || "{}");
+  } catch (_) { /* nothing in the store yet */ }
+  const byName = new Map();
+  for (const [id, ws] of store.data ?? []) byName.set(ws?.name, id);
+  const placed = [];
+  const missing = [];
+  for (const tab of tabs) {
+    if (!tab.space) {
+      placed.push({ ...tab, spaceId: null });
+    } else if (byName.has(tab.space)) {
+      placed.push({ ...tab, spaceId: byName.get(tab.space) });
+    } else {
+      missing.push(tab);
+    }
+  }
+  return { placed, waiting: missing.length, missing };
 }
 
 /** Tests only (hune.test.allowLocalIcons): this machine's own servers. */
@@ -461,7 +734,15 @@ export function offScreen(
     y + h <= top;
 }
 
-const pending = { tabs: [], spaces: null, watching: false };
+const pending = {
+  tabs: [],
+  spaces: null,
+  appendSpaces: [],
+  spaceTabs: [],
+  /** Cookie jars made by an import for the spaces waiting here. */
+  jars: [],
+  watching: false,
+};
 let tourOpen = false;
 
 function browserWindows() {
@@ -618,7 +899,12 @@ function onCommandLine(cmdLine) {
     deferRemote(cmdLine);
     return;
   }
-  if (opensNow(initialLaunch)) openModal();
+  if (opensNow(initialLaunch)) {
+    openModal();
+    return;
+  }
+  ChromeUtils.importESModule("resource://hune-modules/HuneLinkStart.sys.mjs")
+    .onLinkCommandLine(cmdLine);
 }
 
 function opensNow(initialLaunch) {
@@ -684,9 +970,10 @@ function readyBrowserWindow() {
 }
 
 /** Imported tabs, sleeping until selected; pinned ones stay pinned. */
-export function openTabs(win, tabs) {
+export function openTabs(win, tabs, onOpened) {
   const principal = Services.scriptSecurityManager.getSystemPrincipal();
   let count = 0;
+  const folders = new Map();
   for (const tab of tabs.slice(0, MAX_TABS)) {
     try {
       const added = win.gBrowser.addTab(tab.url, {
@@ -695,27 +982,160 @@ export function openTabs(win, tabs) {
         triggeringPrincipal: principal,
         skipAnimation: true,
         inBackground: true,
+        ...(tab.jar ? { userContextId: tab.jar } : {}),
       });
+      if (tab.spaceId) added.setAttribute(WORKSPACE_TAB_ATTRIBUTE, tab.spaceId);
       if (tab.pinned) win.gBrowser.pinTab(added);
+      if (tab.folder && !tab.pinned) {
+        const key = `${tab.spaceId ?? ""}
+${tab.folder}`;
+        if (!folders.has(key)) folders.set(key, { label: tab.folder, tabs: [] });
+        folders.get(key).tabs.push(added);
+      }
       count++;
+      if (onOpened) {
+        try {
+          onOpened(tab);
+        } catch (_) { /* the tab is open; the callback has no say */ }
+      }
     } catch (_) { /* one bad entry does not stop the others */ }
+  }
+  // A folder is a tab group (pinned tabs cannot be grouped); folders do not
+  // nest, the importers give the top-level folder only (#169).
+  for (const { label, tabs: members } of folders.values()) {
+    try {
+      const group = win.gBrowser.addTabGroup(members, { label, insertBefore: members[0] });
+      if (group) group.collapsed = true;
+    } catch (_) { /* the tabs stay, ungrouped */ }
   }
   return count;
 }
 
-/** Sends the first spaces once the spaces bar is drawn (up to 10 s). */
-function sendSpaces(win, specs, tries = 0) {
+/**
+ * Sends the first spaces once the spaces bar is drawn (up to 10 s).
+ * `append` only adds the missing names, without renaming an existing space;
+ * its looks and tabs are limited to the spaces that exist or are added.
+ * `jars`: the cookie jars made for these spaces; one whose space cannot be
+ * made (six at most) is removed with its cookies, rather than kept unseen.
+ */
+function sendSpaces(
+  win,
+  specs,
+  tabs = [],
+  append = false,
+  jars = [],
+  tries = 0,
+) {
   if (win.closed) return;
   if (!win.document.getElementById("hune-spaces") && tries < 40) {
-    win.setTimeout(() => sendSpaces(win, specs, tries + 1), 250);
+    win.setTimeout(
+      () => sendSpaces(win, specs, tabs, append, jars, tries + 1),
+      250,
+    );
     return;
   }
-  win.dispatchEvent(
-    new win.CustomEvent(SPACES_EVENT, {
-      detail: JSON.stringify(specs.map((s) => s.name)),
-    }),
+  const storeText = Services.prefs.getStringPref(WORKSPACES_PREF, "{}");
+  let found = new Set();
+  if (jars.length) ({ specs, tabs, found } = resolveJars(storeText, specs, tabs));
+  let toSend = specs;
+  if (append) {
+    const { names } = readSpaceStore(storeText);
+    toSend = missingSpaceSpecs(storeText, specs);
+    const allowed = new Set(names);
+    for (const spec of toSend) allowed.add(spec.name);
+    if (tabs.length) tabs = tabsForRoom(tabs, allowed);
+  } else if (tabs.length) {
+    tabs = tabsForRoom(tabs, new Set(specs.map((s) => s.name)));
+  }
+  const sent = toSend.filter((s) => s.jar);
+  const lost = new Set(jars.filter((j) => !found.has(j) && !sent.some((s) => s.jar === j)));
+  if (lost.size) {
+    tabs = tabs.map((t) => lost.has(t.jar) ? { ...t, jar: 0 } : t);
+    removeJars(lost);
+  }
+  if (toSend.length) {
+    const names = toSend.map((s) => s.name);
+    const detail = {
+      ...(append ? { append: true } : {}),
+      names,
+      ...(sent.length ? { jars: Object.fromEntries(sent.map((s) => [s.name, s.jar])) } : {}),
+    };
+    win.dispatchEvent(
+      new win.CustomEvent(SPACES_EVENT, {
+        detail: JSON.stringify(append || sent.length ? detail : names),
+      }),
+    );
+    if (toSend.some((s) => s.color || s.icon)) keepLooks(win, toSend);
+  }
+  if (tabs.length) placeSpaceTabs(win, tabs);
+}
+
+/** Removes cookie jars made for spaces that could not be, and their cookies. */
+function removeJars(jars) {
+  try {
+    const { ContextualIdentityService } = ChromeUtils.importESModule(
+      "moz-src:///toolkit/components/contextualidentity/ContextualIdentityService.sys.mjs",
+    );
+    for (const jar of jars) ContextualIdentityService.remove(jar);
+  } catch (e) {
+    console.error(TAG, "containers", e);
+  }
+}
+
+/** Keeps the keys of the tabs really opened in `seenPref` (JSON list). */
+function saveSeenKeys(seenPref, tabs) {
+  const added = tabs.map((t) => t.key).filter((k) => typeof k === "string");
+  if (!added.length) return;
+  let seen = [];
+  try {
+    seen = JSON.parse(Services.prefs.getStringPref(seenPref, "[]"));
+  } catch (_) { /* nothing kept yet */ }
+  Services.prefs.setStringPref(
+    seenPref,
+    JSON.stringify(mergeArcSeen(seen, added)),
   );
-  if (specs.some((s) => s.color || s.icon)) keepLooks(win, specs);
+}
+
+/**
+ * Opens the imported tabs in their spaces once the spaces are in the store
+ * (up to 10 s). The keys of the tabs really opened go to the pref each tab
+ * names (`seenPref`, see setupSpaces).
+ */
+function placeSpaceTabs(win, tabs, tries = 0) {
+  const r = tabsInSpaces(
+    Services.prefs.getStringPref(WORKSPACES_PREF, "{}"),
+    tabs,
+  );
+  if (r.waiting && tries < 40 && !win.closed) {
+    win.setTimeout(() => placeSpaceTabs(win, tabs, tries + 1), 250);
+    return;
+  }
+  if (!win.closed) {
+    // A space still not made after 10 s: its tabs open in the current space,
+    // in a folder of its name, rather than being dropped.
+    const lost = r.missing.map((tab) => ({
+      ...tab,
+      space: "",
+      spaceId: null,
+      folder: tab.space,
+      pinned: false,
+    }));
+    const opened = [];
+    openTabs(win, [...r.placed, ...lost], (tab) => opened.push(tab));
+    const byPref = new Map();
+    for (const tab of opened) {
+      if (!tab.seenPref) continue;
+      if (!byPref.has(tab.seenPref)) byPref.set(tab.seenPref, []);
+      byPref.get(tab.seenPref).push(tab);
+    }
+    for (const [pref, list] of byPref) {
+      try {
+        saveSeenKeys(pref, list);
+      } catch (e) {
+        console.error(TAG, "seen tabs", e);
+      }
+    }
+  }
 }
 
 /**
@@ -752,9 +1172,21 @@ function parseLooks(text) {
 function applyPending(win) {
   const tabs = pending.tabs.splice(0);
   if (tabs.length) openTabs(win, tabs);
-  const specs = pending.spaces;
+  const tourSpecs = pending.spaces;
   pending.spaces = null;
-  if (specs?.length) sendSpaces(win, specs);
+  const extraSpecs = pending.appendSpaces.splice(0);
+  let specs = tourSpecs;
+  let append = false;
+  if (tourSpecs?.length) {
+    // The user's tour spaces come first and keep their names; imported ones fill the slots left.
+    specs = mergeSpaceSpecs(tourSpecs, extraSpecs);
+  } else if (extraSpecs.length) {
+    specs = extraSpecs;
+    append = true;
+  }
+  const spaceTabs = pending.spaceTabs.splice(0);
+  const jars = pending.jars.splice(0);
+  if (specs?.length) sendSpaces(win, specs, spaceTabs, append, jars);
 }
 
 function watch() {
@@ -781,10 +1213,57 @@ export function addTabs(tabs) {
   return Math.min(tabs.length, MAX_TABS);
 }
 
-/** The first spaces: now, or in the browser window once it opens. */
-export function setupSpaces(spaces) {
-  if (!spaces.length) return;
-  pending.spaces = spaces.map((s) => (typeof s === "string" ? { name: s } : s));
+/**
+ * The imported tabs waiting for the window: `waiting` then `tabs` (each
+ * given `seenPref`), without a tab twice: the same key for the same pref,
+ * or for tabs without a key the same space, folder, address and pinning.
+ * At most MAX_TABS.
+ */
+export function waitingSpaceTabs(waiting, tabs, seenPref = "") {
+  const out = [];
+  const seen = new Set();
+  for (const tab of [...waiting, ...tabs.map((t) => ({ ...t, seenPref }))]) {
+    const id = typeof tab.key === "string" && tab.key
+      ? JSON.stringify(["key", tab.seenPref ?? "", tab.key])
+      : JSON.stringify(["tab", tab.space ?? "", tab.folder ?? "", tab.url, !!tab.pinned, tab.jar ?? 0]);
+    if (seen.has(id)) continue;
+    seen.add(id);
+    out.push(tab);
+    if (out.length >= MAX_TABS) break;
+  }
+  return out;
+}
+
+/**
+ * The first spaces: now, or in the browser window once it opens.
+ * `options.append`: an import's spaces, added without renaming or changing
+ * the existing ones. `options.seenPref`: a pref where the keys of the tabs
+ * really opened are kept once they are placed. A space's `jar` is the
+ * cookie jar (container) it gets, made and filled by the import; its tabs
+ * carry it too (#332).
+ */
+export function setupSpaces(spaces, tabs = [], options = {}) {
+  const specs = mergeSpaceSpecs(spaces, []);
+  if (!specs.length) return;
+  const append = options?.append === true;
+  pending.jars.push(...spaces.flatMap((s) => s?.jar ? [s.jar] : []));
+  if (append) {
+    if (pending.spaces) {
+      pending.spaces = mergeSpaceSpecs(pending.spaces, specs);
+    } else {
+      pending.appendSpaces = mergeSpaceSpecs(pending.appendSpaces, specs);
+    }
+  } else {
+    pending.spaces = mergeSpaceSpecs(specs, pending.appendSpaces);
+    pending.appendSpaces = [];
+  }
+  if (tabs.length) {
+    // Several imports before the window opened (Arc then Zen, two Zen
+    // profiles in the tour): each adds to the tabs already waiting, in
+    // order, and each tab keeps the pref its keys go to.
+    const seenPref = typeof options?.seenPref === "string" ? options.seenPref : "";
+    pending.spaceTabs = waitingSpaceTabs(pending.spaceTabs, tabs, seenPref);
+  }
   deliver();
 }
 

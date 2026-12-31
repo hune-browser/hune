@@ -3,11 +3,6 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 // Privacy tools in the browser window:
-// - Cookie banners hidden on web pages (hune/chrome/theme/cookies.css), on
-//   by default, switched in Settings > Privacy & security
-//   (hune.cookies.hideBanners). Firefox 161 no longer has its own cookie
-//   banner service, so Hune does it with a style sheet: nothing is clicked,
-//   nothing accepted.
 // - Strict tracking protection on a new profile. A default value is not
 //   enough: at startup Firefox works the category out again from the
 //   separate tracking prefs and writes "standard". Choosing the category
@@ -20,26 +15,9 @@
 import { noraComponent, NoraComponentBase } from "#features-chrome/utils/base";
 import { onCleanup } from "solid-js";
 import { siteToForget } from "./site.ts";
-import {
-  CATEGORY_PREF,
-  COOKIE_BANNERS_PREF,
-  COOKIE_SHEET,
-  FORGET_BUTTON_ID,
-  STRICT_DONE_PREF,
-} from "./types.ts";
+import { currentSiteToForget, forgetCurrentSite } from "./forget.ts";
+import { CATEGORY_PREF, FORGET_BUTTON_ID, STRICT_DONE_PREF } from "./types.ts";
 import { tr } from "../hune-theme/locale.ts";
-
-const SHEET_SERVICE = "@mozilla.org/content/style-sheet-service;1";
-
-/** Registers or removes the cookie banner sheet for every page. */
-function applyCookieSheet(): void {
-  const sss = Cc[SHEET_SERVICE].getService(Ci.nsIStyleSheetService);
-  const uri = Services.io.newURI(COOKIE_SHEET);
-  const on = Services.prefs.getBoolPref(COOKIE_BANNERS_PREF, true);
-  const has = sss.sheetRegistered(uri, sss.USER_SHEET);
-  if (on && !has) sss.loadAndRegisterSheet(uri, sss.USER_SHEET);
-  if (!on && has) sss.unregisterSheet(uri, sss.USER_SHEET);
-}
 
 interface CategoryPrefs {
   switchingCategory: boolean;
@@ -90,17 +68,16 @@ export default class HunePrivacy extends NoraComponentBase {
     const win = globalThis as unknown as BrowserWindow & Window;
 
     if (!Services.prefs.getBoolPref(STRICT_DONE_PREF, false)) {
-      // Once Firefox's own startup work is done.
-      win.setTimeout(applyStrictOnce, 3000);
+      // Once the window has started (#188): Firefox's own start-up writes
+      // "standard" over the strict default, and the 3 s this waited before
+      // showed Standard in the protections panel and the settings.
+      const started =
+        (win as Window & { delayedStartupPromise?: Promise<void> })
+          .delayedStartupPromise;
+      if (started) started.then(applyStrictOnce);
+      else if (document.readyState === "complete") applyStrictOnce();
+      else win.addEventListener("load", applyStrictOnce, { once: true });
     }
-
-    try {
-      applyCookieSheet();
-    } catch (e) {
-      console.error("[HunePrivacy] cookie sheet", e);
-    }
-    const prefObserver = { observe: () => applyCookieSheet() };
-    Services.prefs.addObserver(COOKIE_BANNERS_PREF, prefObserver);
 
     // "Forget this site" in the site panel, above "More information". The
     // panel is built from a template the first time it opens, so the button
@@ -111,32 +88,10 @@ export default class HunePrivacy extends NoraComponentBase {
     button.setAttribute("label", tr("Forget this site…"));
 
     const forget = async () => {
-      const url = win.gBrowser?.currentURI?.spec ?? "";
-      const site = siteToForget(
-        url,
-        (host) => Services.eTLD.getBaseDomainFromHost(host),
-      );
-      if (!site) return;
+      if (!currentSiteToForget(win)) return;
       const panel = button.closest("panel");
       if (panel) win.PanelMultiView?.hidePopup(panel);
-      const ok = Services.prompt.confirm(
-        win,
-        tr("Forget this site?"),
-        tr(
-          "Hune removes the history, cookies, sign-ins, storage and permissions of {site}. This cannot be undone.",
-        )
-          .replace("{site}", site),
-      );
-      if (!ok) return;
-      try {
-        const { ForgetAboutSite } = ChromeUtils.importESModule(
-          "moz-src:///toolkit/components/forgetaboutsite/ForgetAboutSite.sys.mjs",
-        );
-        await ForgetAboutSite.removeDataFromBaseDomain(site);
-        win.BrowserCommands?.reload();
-      } catch (e) {
-        console.error("[HunePrivacy] forget", e);
-      }
+      await forgetCurrentSite(win);
     };
     button.addEventListener("command", () => void forget());
 
@@ -165,7 +120,6 @@ export default class HunePrivacy extends NoraComponentBase {
     document.addEventListener("popupshowing", onShowing, true);
 
     onCleanup(() => {
-      Services.prefs.removeObserver(COOKIE_BANNERS_PREF, prefObserver);
       document.removeEventListener("popupshowing", onShowing, true);
       button.remove();
     });

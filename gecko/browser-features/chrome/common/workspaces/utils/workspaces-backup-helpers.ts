@@ -703,10 +703,22 @@ export const sortBackupsNewestFirst = (
   summaries: WorkspaceBackupSummary[],
 ): WorkspaceBackupSummary[] => [...summaries].sort(compareNewestFirst);
 
+/** Automatic copies never go back further than this, whatever the pref says. */
+export const MAX_AUTO_RETENTION_DAYS = 14;
+
+/** The newest automatic copy of each of this many hours stays beside the daily one. */
+export const RECENT_HOURS_KEPT = 4;
+
+const localDay = (time: number): string => new Date(time).toDateString();
+const localHour = (time: number): string =>
+  `${localDay(time)} ${new Date(time).getHours()}`;
+
 /**
- * Age-based retention applies to automatic and manual backups only.
- * Pre-restore safety backups are exempt and capped separately. The newest
- * `minKeep` auto/manual backups are never returned, however old they are.
+ * Which automatic copies thin out (#411). Copies made by hand are never
+ * returned; pre-restore safety copies are capped separately. Of the automatic
+ * ones these stay: the newest `minKeep`, however old; the newest of each of
+ * the last `RECENT_HOURS_KEPT` hours that have one within a day; and, inside
+ * the retention window, the copy of each day that holds the most tabs (the newest of equals).
  */
 export const selectExpiredBackups = (
   summaries: WorkspaceBackupSummary[],
@@ -720,16 +732,16 @@ export const selectExpiredBackups = (
   const keep = Number.isFinite(minKeep) && minKeep >= 0
     ? Math.floor(minKeep)
     : MIN_KEEP_BACKUPS;
-  const cutoff = now - retentionDays * 24 * 60 * 60 * 1000;
+  const days = Math.min(retentionDays, MAX_AUTO_RETENTION_DAYS);
+  const cutoff = now - days * 24 * 60 * 60 * 1000;
+  const lastDay = now - 24 * 60 * 60 * 1000;
   // A backup dated well in the future (clock rollback or a crafted file) would
   // otherwise never expire and would always hold a kept slot. It never counts
   // toward the kept set, and it is deleted only once at least `keep` backups
   // with a plausible date exist: after the clock jumps back, the user's real
   // history (now "future") must survive until fresh backups replace it.
   const futureLimit = now + FUTURE_CAPTURE_TOLERANCE_MS;
-  const candidates = summaries.filter((summary) =>
-    summary.kind !== "pre-restore"
-  );
+  const candidates = summaries.filter((summary) => summary.kind === "auto");
   const plausible = candidates
     .filter((summary) => summary.capturedAt <= futureLimit)
     .sort(compareNewestFirst);
@@ -738,10 +750,60 @@ export const selectExpiredBackups = (
       .filter((summary) => summary.capturedAt > futureLimit)
       .sort(compareNewestFirst)
     : [];
-  const aged = plausible
-    .slice(keep)
-    .filter((summary) => summary.capturedAt < cutoff);
-  return [...future, ...aged];
+
+  const kept = new Set(plausible.slice(0, keep));
+  const hours = new Set<string>();
+  const fullest = new Map<string, WorkspaceBackupSummary>();
+  // Newest first: the first of an hour, and of equal tab counts, wins.
+  for (const summary of plausible) {
+    const hour = localHour(summary.capturedAt);
+    if (
+      summary.capturedAt >= lastDay && hours.size < RECENT_HOURS_KEPT &&
+      !hours.has(hour)
+    ) {
+      hours.add(hour);
+      kept.add(summary);
+    }
+    if (summary.capturedAt < cutoff) continue;
+    const day = localDay(summary.capturedAt);
+    const best = fullest.get(day);
+    if (!best || summary.tabCount > best.tabCount) fullest.set(day, summary);
+  }
+  for (const summary of fullest.values()) kept.add(summary);
+
+  return [...future, ...plausible.filter((summary) => !kept.has(summary))];
+};
+
+/**
+ * What a copy holds, without what changes by itself (titles, scroll, the
+ * selected tab): equal signatures mean a new automatic copy says nothing.
+ */
+export const backupSignature = (file: WorkspaceBackupFile): string => {
+  const windows = file.windows.map((window) =>
+    JSON.stringify(window.tabs.map((tab) => [
+      tab.url,
+      tab.pinned,
+      tab.userContextId,
+      tab.workspaceId ?? null,
+    ]))
+  ).sort();
+  const state = file.workspaceState;
+  return JSON.stringify([
+    file.mode,
+    windows,
+    state
+      ? [
+        state.workspaces.map((space) => [
+          space.workspaceId,
+          space.name,
+          space.userContextId,
+          space.icon ?? null,
+        ]),
+        state.order,
+        state.defaultID,
+      ]
+      : null,
+  ]);
 };
 
 /** Clock skew tolerated before a backup counts as dated in the future. */

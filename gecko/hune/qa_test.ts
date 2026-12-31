@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-import { assert, assertEquals } from "@std/assert";
+import { assert, assertEquals, assertThrows } from "@std/assert";
 import * as path from "@std/path";
 import { ColdStartError, isColdStart, retryColdStart } from "./qa-core.ts";
 import {
@@ -7,6 +7,7 @@ import {
   explainHost,
   huneErrors,
   mergeReport,
+  mergeShardArtifacts,
   privateSurfaceFault,
   tinyPdf,
 } from "./qa.ts";
@@ -156,4 +157,60 @@ Deno.test("qa: a cold start (#49) is started again once, any other failure is no
     });
   } catch { /* expected */ }
   assertEquals(calls, 1);
+});
+
+Deno.test("qa: merging shard artifacts fails when two jobs wrote the same result file (#209)", () => {
+  const root = Deno.makeTempDirSync();
+  try {
+    const out = path.join(root, "out");
+    const shards = path.join(root, "shards");
+    for (const s of ["hune-qa-shard-0", "hune-qa-shard-1"]) {
+      Deno.mkdirSync(path.join(shards, s, "shots"), { recursive: true });
+      Deno.writeTextFileSync(path.join(shards, s, `qa-${s}.json`), "{}");
+      Deno.writeTextFileSync(path.join(shards, s, "shots", `${s}.png`), "x");
+    }
+    Deno.mkdirSync(out);
+    assertEquals(mergeShardArtifacts(shards, out), 4);
+    assert(
+      Deno.statSync(path.join(out, "shots", "hune-qa-shard-1.png")).isFile,
+    );
+    assertEquals(mergeShardArtifacts(path.join(root, "none"), out), 0);
+
+    // Two shards with the same result file, into an empty folder: the
+    // message names the file and both shards.
+    Deno.writeTextFileSync(
+      path.join(shards, "hune-qa-shard-1", "qa-hune-qa-shard-0.json"),
+      "{}",
+    );
+    const fresh = path.join(root, "fresh");
+    Deno.mkdirSync(fresh);
+    const err = assertThrows(() => mergeShardArtifacts(shards, fresh), Error);
+    assert(
+      err.message.includes(
+        "qa-hune-qa-shard-0.json (hune-qa-shard-0 and hune-qa-shard-1)",
+      ),
+      err.message,
+    );
+  } finally {
+    Deno.removeSync(root, { recursive: true });
+  }
+});
+
+Deno.test("qa: one shard alone, unpacked straight into the folder, is merged too", () => {
+  // download-artifact puts a single match of its pattern in the folder
+  // itself, not in a folder of its own: its results must not be lost.
+  const root = Deno.makeTempDirSync();
+  try {
+    const out = path.join(root, "out");
+    const shards = path.join(root, "shards");
+    Deno.mkdirSync(path.join(shards, "shots"), { recursive: true });
+    Deno.writeTextFileSync(path.join(shards, "qa-sleep-icon.json"), "{}");
+    Deno.writeTextFileSync(path.join(shards, "shots", "glow-day.png"), "x");
+    Deno.mkdirSync(out);
+    assertEquals(mergeShardArtifacts(shards, out), 2);
+    assert(Deno.statSync(path.join(out, "qa-sleep-icon.json")).isFile);
+    assert(Deno.statSync(path.join(out, "shots", "glow-day.png")).isFile);
+  } finally {
+    Deno.removeSync(root, { recursive: true });
+  }
 });

@@ -41,13 +41,31 @@ export function overBudget(got: Budget, limit: Budget = BUDGET): string[] {
 
 /**
  * Chrome script: the search results categoriser (telemetry only) is off and
- * never opened its store in the profile.
+ * never opened its store in the profile; no empty process waits for Firefox's
+ * new tab page; the worker that reads a page's language stops once it is idle
+ * (10 s) and reads the next page all the same (issue #374).
  */
 export const SKIPPED_WORK = `return (async () => {
   const { SERPCategorization } = ChromeUtils.importESModule(
     "moz-src:///browser/components/search/SERPCategorization.sys.mjs",
   );
+  const { children } = await ChromeUtils.requestProcInfo();
+  const { LanguageDetector, workerManager } = ChromeUtils.importESModule(
+    "moz-src:///toolkit/components/translations/LanguageDetector.sys.mjs",
+  );
+  const text = "Le navigateur affiche la page que vous avez demandée. ".repeat(9);
+  const read = async () =>
+    (await LanguageDetector.detectLanguage({ text })).language === "fr";
+  let languageRead = await read();
+  for (let i = 0; i < 60 && workerManager.worker; i++) {
+    await new Promise((r) => setTimeout(r, 250));
+  }
+  const languageWorker = !!workerManager.worker;
+  languageRead = await read() && languageRead;
   return {
+    aboutProcess: children.some((c) => c.type === "privilegedabout"),
+    languageRead,
+    languageWorker,
     serpCategorization: SERPCategorization.enabled,
     serpStore: await IOUtils.exists(
       PathUtils.join(PathUtils.profileDir, "domain_to_categories.sqlite"),
@@ -63,6 +81,13 @@ export function workNotSkipped(s: Record<string, boolean>): string[] {
   }
   if (s.serpStore !== false) {
     out.push("G2: the search results categoriser opened its store");
+  }
+  if (s.aboutProcess !== false) {
+    out.push("an empty process is kept for Firefox's new tab page");
+  }
+  if (s.languageRead !== true) out.push("a page's language is not read");
+  if (s.languageWorker !== false) {
+    out.push("the language worker stays in memory once idle");
   }
   return out;
 }

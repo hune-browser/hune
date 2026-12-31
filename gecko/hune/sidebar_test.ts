@@ -15,15 +15,31 @@ import {
   SIDEBAR_ACTIONS_ID,
 } from "../browser-features/chrome/common/hune-spaces/actions.ts";
 import {
+  CONTENT_MENU_KEYS,
+  CONTENT_MORE_ITEMS,
+  contentMoreLabel,
+  contentMoreVisible,
   DUPLICATES_ITEM,
   EDGE_DWELL_MS,
   EDGE_ZONE_PX,
   hiddenBars,
+  LINK_COPY_ORDER,
   MULTI_TAB_ITEMS,
   REOPEN_ITEM,
   SPACE_ITEMS,
+  TAB_MENU_GROUPS,
   tabMenuHidden,
+  tabMenuOrder,
 } from "../browser-features/chrome/common/hune-theme/controller.ts";
+import {
+  TAB_ITEM_AWAKE,
+  TAB_ITEM_COPY,
+  TAB_ITEM_DELETE,
+  TAB_ITEM_MOVE,
+  TAB_ITEM_NEW,
+  TAB_ITEM_OUT,
+  TAB_ITEM_SLEEP,
+} from "../browser-features/chrome/common/hune-tabs/menus.ts";
 import { contrast, over } from "./qa-sidebar.ts";
 
 function assertEq<T>(a: T, b: T, what: string) {
@@ -173,7 +189,7 @@ Deno.test("tab menu: its strings load however it opens, not only from the tab st
   const translate = showing.indexOf("gBrowser.translateTabContextMenu?.()");
   assertEq(translate > 0, true, "the popupshowing handler loads the strings");
   assertEq(
-    translate < showing.indexOf("menu.addEventListener"),
+    translate < showing.indexOf("doc.addEventListener"),
     true,
     "inside the handler",
   );
@@ -186,6 +202,11 @@ Deno.test("compact mode: which bars hide, and the edge zone (CA-20)", () => {
   assertEq(hiddenBars(true, "top"), { sidebar: false, topbar: true }, "top");
   assertEq(EDGE_ZONE_PX >= 24, true, "a zone of 24 px or more");
   assertEq(EDGE_DWELL_MS <= 80, true, "the bar comes within 80 ms");
+  assertEq(
+    EDGE_DWELL_MS >= 60,
+    true,
+    "a pointer passing by does not open it (UX 04-3)",
+  );
 });
 
 Deno.test("menu hover: contrast helpers (CA-26)", () => {
@@ -206,4 +227,231 @@ Deno.test("menu hover: contrast helpers (CA-26)", () => {
   const night = [0x1A, 0x17, 0x20], nightInk = [0xF3, 0xEA, 0xDF];
   assertEq(contrast(mix(dayInk, day, 0.1), day) >= 1.15, true, "day");
   assertEq(contrast(mix(nightInk, night, 0.1), night) >= 1.15, true, "night");
+});
+
+Deno.test("tab menu: what the four groups do not name is hidden by default, and can be turned back on (#104)", () => {
+  const prefs = Deno.readTextFileSync(
+    new URL("./prefs/hune.js", import.meta.url),
+  );
+  const hidden = new Set(
+    prefs.match(/pref\("hune\.menus\.hidden", "([^"]*)"\)/)![1].split(","),
+  );
+  const settings = Deno.readTextFileSync(
+    new URL("./chrome/pages/settings.js", import.meta.url),
+  );
+  const listed = new Set(
+    [
+      ...settings.slice(settings.indexOf("const TAB_MENU")).matchAll(
+        /\["(context_\w+)"/g,
+      ),
+    ]
+      .map((m) => m[1]),
+  );
+  for (const id of TAB_MENU_GROUPS.flat()) {
+    assertEq(hidden.has(id), false, `${id} is in a group, not hidden`);
+  }
+  for (
+    const id of [
+      "context_openANewTab",
+      "context_bookmarkSelectedTabs",
+      "context_addNote",
+      "context_moveTabOptions",
+      "context_sendTabToDevice",
+      "context_shareSelectedTabs",
+      "context_closeDuplicateTabs",
+      "context_toggleToPrivateContainer",
+      "context_openInExternalBrowser",
+      "context_selectAllTabs",
+      "context_bookmarkTab",
+    ]
+  ) {
+    assertEq(hidden.has(id), true, `${id} is hidden by default`);
+    assertEq(listed.has(id), true, `${id} can be turned back on in Settings`);
+  }
+});
+
+Deno.test("tab menu: the groups name Hune's entries by their real ids (#104)", () => {
+  const grouped = TAB_MENU_GROUPS.flat();
+  for (
+    const id of [
+      TAB_ITEM_COPY,
+      TAB_ITEM_NEW,
+      TAB_ITEM_MOVE,
+      TAB_ITEM_OUT,
+      TAB_ITEM_DELETE,
+      TAB_ITEM_SLEEP,
+      TAB_ITEM_AWAKE,
+    ]
+  ) assertEq(grouped.includes(id), true, `${id} is in a group`);
+});
+
+Deno.test("tab menu: the four groups in the approved order (#104)", () => {
+  assertEq(
+    tabMenuOrder(TAB_MENU_GROUPS.flat()).length,
+    TAB_MENU_GROUPS.flat().length + 3,
+    "three lines",
+  );
+  assertEq(TAB_MENU_GROUPS[0][0], "context_reloadTab", "Reload first");
+  assertEq(
+    TAB_MENU_GROUPS[3].includes("context_undoCloseTab"),
+    true,
+    "Reopen last group",
+  );
+});
+
+Deno.test("tab menu: the fold entry is in a group, Copy link hides credentials, the keys Hune set go away (#104 review)", () => {
+  assertEq(
+    TAB_MENU_GROUPS.flat().includes("hune-earlier-fold-item"),
+    true,
+    "the fold entry is named by a group",
+  );
+  const theme = Deno.readTextFileSync(
+    new URL(
+      "../browser-features/chrome/common/hune-theme/index.ts",
+      import.meta.url,
+    ),
+  );
+  assertEq(
+    theme.includes('foldItem.id = "hune-earlier-fold-item"'),
+    true,
+    "the id the group names is the one the entry has",
+  );
+  const tabs = Deno.readTextFileSync(
+    new URL(
+      "../browser-features/chrome/common/hune-tabs/index.ts",
+      import.meta.url,
+    ),
+  );
+  // Where the address is made; what lands on the clipboard (no credentials,
+  // a blank tab's address kept) is read in the browser by the QA check
+  // tab-menu-context.
+  assertEq(
+    /copyLinkTabMenu[\s\S]{0,700}createExposableURI/.test(tabs),
+    true,
+    "Copy link goes through the exposable address",
+  );
+  const menu = Deno.readTextFileSync(
+    new URL(
+      "../browser-features/chrome/common/hune-theme/tab-menu.ts",
+      import.meta.url,
+    ),
+  );
+  assertEq(
+    /for \(const id of keyed\)[\s\S]{0,200}removeAttribute\("key"\)/.test(menu),
+    true,
+    "the keys Hune set are removed when it stops",
+  );
+});
+
+Deno.test("page menu: copy, save, bookmark in that order, the rare actions under More (#104)", () => {
+  assertEq(
+    LINK_COPY_ORDER.indexOf("context-copylink") <
+      LINK_COPY_ORDER.indexOf("context-savelink"),
+    true,
+    "copy before save",
+  );
+  assertEq(
+    LINK_COPY_ORDER.indexOf("context-savelink") <
+      LINK_COPY_ORDER.indexOf("context-bookmarklink"),
+    true,
+    "save before bookmark",
+  );
+  assertEq(
+    new Set([...LINK_COPY_ORDER, ...CONTENT_MORE_ITEMS]).size,
+    LINK_COPY_ORDER.length + CONTENT_MORE_ITEMS.length,
+    "an entry is in one place only",
+  );
+  for (const id of ["context-viewsource", "context-inspect"]) {
+    assertEq(CONTENT_MORE_ITEMS.includes(id), true, `${id} is under More`);
+  }
+  assertEq(
+    CONTENT_MORE_ITEMS.includes("context-take-screenshot"),
+    false,
+    "Screenshot stays at the first level",
+  );
+  assertEq(contentMoreLabel(true), "More", "More on a link");
+  assertEq(contentMoreLabel(false), "More tools", "More tools on the page");
+});
+
+Deno.test("page menu: More shows only when it holds an entry Firefox shows and the user did not hide (#104)", () => {
+  const entries = [
+    { id: "context-viewsource", hidden: true },
+    { id: "context-inspect", hidden: false },
+  ];
+  assertEq(contentMoreVisible(entries, new Set()), true, "one shown");
+  assertEq(
+    contentMoreVisible(entries, new Set(["context-inspect"])),
+    false,
+    "the shown one is hidden by the user",
+  );
+  assertEq(contentMoreVisible([], new Set()), false, "nothing in it");
+});
+
+Deno.test("page menu: Save, Select all, Screenshot and Page source show their shortcut (#104)", () => {
+  assertEq(CONTENT_MENU_KEYS["context-savepage"], "key_savePage", "Save");
+  assertEq(
+    CONTENT_MENU_KEYS["context-selectall"],
+    "key_selectAll",
+    "Select all",
+  );
+  assertEq(
+    CONTENT_MENU_KEYS["context-take-screenshot"],
+    "key_screenshot",
+    "Screenshot",
+  );
+  assertEq(CONTENT_MENU_KEYS["context-viewsource"], "key_viewSource", "Source");
+});
+
+Deno.test("page menu: the window runs it, and hides the lines left with nothing to separate (#104)", () => {
+  const index = Deno.readTextFileSync(
+    new URL(
+      "../browser-features/chrome/common/hune-theme/index.ts",
+      import.meta.url,
+    ),
+  );
+  assertEq(
+    /contentMenuBack = contentMenuByContext\(document\)/.test(index) &&
+      /contentMenuBack\(\);/.test(index),
+    true,
+    "started and stopped with the theme",
+  );
+  const css = Deno.readTextFileSync(
+    new URL("./chrome/theme/sidebar.css", import.meta.url),
+  );
+  assertEq(
+    /#contentAreaContextMenu > \[hune-hide\] \{\s*display: none !important;/
+      .test(css),
+    true,
+    "a line with nothing to separate is hidden",
+  );
+});
+
+Deno.test("space menu: the Snapshots line is a title, not a greyed-out button (#104)", () => {
+  const src = Deno.readTextFileSync(
+    new URL(
+      "../browser-features/chrome/common/hune-spaces/index.ts",
+      import.meta.url,
+    ),
+  );
+  assertEq(
+    src.includes("Open a snapshot again"),
+    false,
+    "the old line is gone",
+  );
+  assertEq(
+    /tr\("Snapshots"\)[\s\S]{0,120}header\.className = "hune-layout-head"/.test(
+      src,
+    ),
+    true,
+    "drawn as the other menus' titles",
+  );
+  const css = Deno.readTextFileSync(
+    new URL("./chrome/theme/sidebar.css", import.meta.url),
+  );
+  assertEq(
+    /#hune-spaces-menu\) \.hune-layout-head \{[^}]*font-size: var\(--t-xs, 11px\)/
+      .test(css),
+    true,
+    "11 px, no hover, the layout menu's title style",
+  );
 });

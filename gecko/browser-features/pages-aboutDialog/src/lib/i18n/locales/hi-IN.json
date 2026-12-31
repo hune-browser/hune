@@ -1,0 +1,46 @@
+{
+  "aboutDialog": {
+    "ariaLabel": "Hune के बारे में",
+    "version": "संस्करण",
+    "channel": {
+      "nightly": "Nightly",
+      "esr": "ESR"
+    },
+    "update": {
+      "idle": "अपडेट जाँचें",
+      "checking": "अपडेट जाँचे जा रहे हैं…",
+      "checkFailed": "अपडेट नहीं जाँचे जा सके। बाद में फिर कोशिश करें।",
+      "upToDate": "आप अप टू डेट हैं।",
+      "downloading": "अपडेट डाउनलोड हो रहा है… {{progress}}",
+      "applying": "अपडेट इंस्टॉल हो रहा है…",
+      "readyToRestart": "अपडेट तैयार — लागू करने के लिए फिर शुरू करें।",
+      "restarting": "फिर से शुरू हो रहा है…",
+      "policyDisabled": "अपडेट आपका संगठन प्रबंधित करता है।",
+      "downloadFailed": "डाउनलोड विफल। फिर कोशिश करें।",
+      "noUpdater": "अपडेट बाहरी रूप से प्रबंधित होते हैं।",
+      "available": "अपडेट {{version}} डाउनलोड करें",
+      "tryAgain": "फिर कोशिश करें",
+      "restartToApply": "अपडेट लागू करने के लिए फिर शुरू करें"
+    },
+    "community": {
+      "title": "समुदाय से जुड़ें"
+    },
+    "help": {
+      "title": "सहायता और सहयोग",
+      "support": "सहायता"
+    },
+    "sponsor": {
+      "title": "प्रोजेक्ट को सहयोग दें",
+      "button": "प्रायोजक बनें"
+    },
+    "links": {
+      "releaseNotes": "रिलीज़ नोट",
+      "help": "Hune सहायता",
+      "feedback": "सुझाव भेजें",
+      "licensing": "लाइसेंस",
+      "terms": "सेवा की शर्तें",
+      "privacy": "गोपनीयता नीति"
+    },
+    "trademark": "Hune, Flukx Studio की ओर से। Floorp और Mozilla Firefox पर आधारित; उनसे न संबद्ध, न उनके द्वारा समर्थित।"
+  }
+}

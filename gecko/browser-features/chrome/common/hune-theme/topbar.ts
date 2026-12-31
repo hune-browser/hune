@@ -9,7 +9,14 @@
 // rises into the empty space left of the bookmarks bar. Sizes are measured live because the
 // sidebar can be resized, hidden or folded away (compact mode).
 
+import {
+  FIRST_FONTS,
+  ICONS_MAX_MS,
+  READY_ATTR,
+  READY_MAX_MS,
+} from "./types.ts";
 import type { Span, UrlbarPlace } from "./types.ts";
+import { LAUNCHER_ATTR } from "../hune-launcher/types.ts";
 
 export const PLACED_ATTR = "hune-urlbar-placed";
 /** The address is in the sidebar and the sidebar rises beside the bookmarks bar. */
@@ -46,6 +53,23 @@ export function domainOf(spec: string): string {
   } catch {
     return "";
   }
+}
+
+/** What the field says at rest: the host, the start of the path, and "http://" only when the page is not encrypted. */
+export type AddressParts = { scheme: string; host: string; path: string };
+
+export function addressParts(spec: string): AddressParts | null {
+  const host = domainOf(spec);
+  if (!host) return null;
+  const u = new URL(spec);
+  let path = u.pathname === "/" ? "" : u.pathname.replace(/\/$/, "");
+  try {
+    path = decodeURI(path);
+  } catch {
+    // A path that is not valid UTF-8 stays as written.
+  }
+  const shown = u.port ? `${host}:${u.port}` : host;
+  return { scheme: u.protocol === "http:" ? "http://" : "", host: shown, path };
 }
 
 export const DOMAIN_ID = "hune-urlbar-domain";
@@ -102,6 +126,27 @@ function px(win: Window, el: Element, prop: string): number {
     0;
 }
 
+/**
+ * No font is on its way. Face by face: the set's own status also says
+ * "loading" for a face already in Gecko's cache, with every text drawn (#357).
+ */
+export function fontsSettled(fonts: Iterable<{ status: string }>): boolean {
+  return Array.from(fonts).every((face) => face.status !== "loading");
+}
+
+/**
+ * Asks this window for the bars' faces. A face is otherwise asked by the first
+ * text that needs it: the New tab row's shortcut, in JetBrains Mono, matches
+ * once the sidebar is expanded, after the window showed (#357).
+ */
+export function askFirstFonts(
+  fonts: { load(font: string): Promise<unknown> },
+): void {
+  for (const [family, , weight] of FIRST_FONTS) {
+    fonts.load(`${parseInt(weight)} 1em "${family}"`).catch(console.error);
+  }
+}
+
 function visible(el: Element): boolean {
   const r = el.getBoundingClientRect();
   return r.width > 0 && r.height > 0;
@@ -109,14 +154,24 @@ function visible(el: Element): boolean {
 
 export const LAYOUT_MENU_ID = "hune-layout-menu";
 
+type Target = { closest(selector: string): unknown } | null;
+
+/**
+ * The element an event target stands for: a text node, its parent; the
+ * document or the window, none (they have no `closest`, #467).
+ */
+function elementOf(target: Target): Target {
+  if (!target || typeof target.closest === "function") return target;
+  return (target as { parentElement?: Target }).parentElement ?? null;
+}
+
 /**
  * Whether a right-click on `target` opens the layout menu: the bar itself
  * and its empty space do; the address field, buttons and window controls
  * keep their own menus.
  */
-export function opensLayoutMenu(
-  target: { closest(selector: string): unknown } | null,
-): boolean {
+export function opensLayoutMenu(from: Target): boolean {
+  const target = elementOf(from);
   if (!target) return false;
   if (
     target.closest(
@@ -126,8 +181,27 @@ export function opensLayoutMenu(
   return !!target.closest("#nav-bar, #TabsToolbar, #titlebar");
 }
 
+/** The sidebar button, whose right-click (or menu key) opens the same menu (#104). */
+export const SIDEBAR_BUTTON_ID = "sidebar-button";
+
+/** The sidebar button `target` is, or is inside; null for anything else. */
+export function sidebarButtonOf<
+  T extends { closest(selector: string): unknown },
+>(target: T | null): Element | null {
+  return (elementOf(target)?.closest(`#${SIDEBAR_BUTTON_ID}`) as
+    | Element
+    | null) ?? null;
+}
+
 type PopupMenu = Element & {
   openPopupAtScreen(x: number, y: number, isContext: boolean): void;
+  openPopup(
+    anchor: Element,
+    position: string,
+    x: number,
+    y: number,
+    isContext: boolean,
+  ): void;
 };
 
 /**
@@ -138,11 +212,15 @@ type PopupMenu = Element & {
 function layoutMenuOnRightClick(doc: Document): () => void {
   const onContext = (e: Event) => {
     const ev = e as MouseEvent;
-    if (!opensLayoutMenu(ev.target as Element | null)) return;
+    const button = sidebarButtonOf(ev.target as Element | null);
+    if (!button && !opensLayoutMenu(ev.target as Element | null)) return;
     ev.preventDefault();
     ev.stopPropagation();
     const menu = doc.getElementById(LAYOUT_MENU_ID) as PopupMenu | null;
-    menu?.openPopupAtScreen(ev.screenX, ev.screenY, true);
+    // On the button the menu hangs under it, for the mouse and for the
+    // menu key alike; elsewhere it opens at the pointer.
+    if (button) menu?.openPopup(button, "after_start", 0, 0, true);
+    else menu?.openPopupAtScreen(ev.screenX, ev.screenY, true);
   };
   // A right mouse-up on the draggable titlebar is what Windows turns into
   // its system menu: take it first.
@@ -167,8 +245,9 @@ type Browser = {
 };
 
 /**
- * With the address in the sidebar the field shows the domain only: a label
- * over the text (hidden by topbar.css) while the field is not being edited.
+ * At rest the field shows the domain and the start of the path (no
+ * "https://", no query): a label over the text (hidden by topbar.css) while
+ * the field is not being edited; the whole address comes back on focus.
  * Returns the function that stops it.
  */
 function domainLabel(doc: Document): () => void {
@@ -182,11 +261,26 @@ function domainLabel(doc: Document): () => void {
       label.id = DOMAIN_ID;
       box.append(label);
     }
-    const domain = domainOf(
+    const parts = addressParts(
       win.gBrowser?.selectedBrowser?.currentURI?.spec ?? "",
     );
-    label.textContent = domain;
-    doc.documentElement!.toggleAttribute("hune-urlbar-domain", domain !== "");
+    label.replaceChildren();
+    if (parts) {
+      const part = (cls: string, text: string) => {
+        if (!text) return;
+        const span = doc.createElementNS(
+          "http://www.w3.org/1999/xhtml",
+          "span",
+        );
+        span.className = cls;
+        span.textContent = text;
+        label!.append(span);
+      };
+      part("hune-urlbar-scheme", parts.scheme);
+      part("hune-urlbar-host", parts.host);
+      part("hune-urlbar-path", parts.path);
+    }
+    doc.documentElement!.toggleAttribute("hune-urlbar-domain", !!parts);
   };
   const listener = { onLocationChange: update };
   win.gBrowser?.addTabsProgressListener(listener);
@@ -200,6 +294,81 @@ function domainLabel(doc: Document): () => void {
   };
 }
 
+type RestBar = {
+  inputField?: HTMLInputElement;
+  value: string;
+  setURI?(): void;
+  view?: { isResultMenuOpen?(): boolean };
+};
+
+/**
+ * #410: the label above covers the field's text at rest, so a text typed
+ * there and not validated was unseen while Firefox kept the page's shield,
+ * icon and tools away. Out of the field, the field takes the page's state
+ * again; the typed text stays on the tab (gBrowser.userTypedValue) and
+ * comes back with the focus, or with Firefox's own SetURI once focused.
+ * Returns the function that stops it.
+ */
+export function restAddress(doc: Document): () => void {
+  const win = doc.defaultView as unknown as Window & {
+    gURLBar?: RestBar;
+    gBrowser?: { userTypedValue: string | null };
+  };
+  let writing = false;
+  let timer = 0;
+  const covered = () =>
+    doc.documentElement!.hasAttribute("hune-urlbar-domain") &&
+    !doc.documentElement!.hasAttribute(LAUNCHER_ATTR);
+  /** Firefox writes the field again from the tab's state. */
+  const write = () => {
+    writing = true;
+    try {
+      win.gURLBar?.setURI?.();
+    } finally {
+      writing = false;
+    }
+  };
+  const rest = () => {
+    const bar = win.gURLBar;
+    const browser = win.gBrowser;
+    const typed = browser?.userTypedValue;
+    if (!bar || !browser || typed === null || typed === undefined) return;
+    // Still the focused element: another window or a result's menu has the
+    // focus for a moment, and the field is still being edited.
+    if (!covered() || doc.activeElement === bar.inputField) return;
+    if (bar.view?.isResultMenuOpen?.()) return;
+    browser.userTypedValue = null;
+    try {
+      write();
+    } finally {
+      browser.userTypedValue = typed;
+    }
+  };
+  const later = () => {
+    if (writing) return;
+    win.clearTimeout(timer);
+    timer = win.setTimeout(rest, 0);
+  };
+  const onBlur = (e: Event) => {
+    if (e.target === win.gURLBar?.inputField) later();
+  };
+  const onFocus = (e: Event) => {
+    const bar = win.gURLBar;
+    if (e.target !== bar?.inputField || !covered()) return;
+    const typed = win.gBrowser?.userTypedValue;
+    if (typed !== null && typed !== undefined && bar!.value !== typed) write();
+  };
+  doc.addEventListener("blur", onBlur, true);
+  doc.addEventListener("focus", onFocus, true);
+  win.addEventListener("SetURI", later, true);
+  return () => {
+    win.clearTimeout(timer);
+    doc.removeEventListener("blur", onBlur, true);
+    doc.removeEventListener("focus", onFocus, true);
+    win.removeEventListener("SetURI", later, true);
+  };
+}
+
 /** Starts placing the field; returns the function that stops it. */
 export function alignTopBar(doc: Document): () => void {
   const win = doc.defaultView as Window;
@@ -209,9 +378,9 @@ export function alignTopBar(doc: Document): () => void {
   let frame = 0;
   const stopMenu = layoutMenuOnRightClick(doc);
   const stopDomain = domainLabel(doc);
+  const stopRest = restAddress(doc);
 
-  const place = () => {
-    frame = 0;
+  const measure = () => {
     const container = doc.getElementById("urlbar-container") as
       | (Element & { style: CSSStyleDeclaration })
       | null;
@@ -230,7 +399,9 @@ export function alignTopBar(doc: Document): () => void {
       // empty band sits above the address field (RC6, C2).
       root.removeAttribute(PLACED_ATTR);
       const marks = doc.getElementById("PersonalToolbar");
-      const marksH = marks && visible(marks)
+      // UX page 15: the bookmarks have risen into the top bar's row; no
+      // row of their own to rise beside.
+      const marksH = marks && visible(marks) && !marks.closest("#nav-bar")
         ? Math.round(marks.getBoundingClientRect().height)
         : 0;
       root.style.setProperty("--hune-bookmarks-h", `${marksH}px`);
@@ -245,6 +416,25 @@ export function alignTopBar(doc: Document): () => void {
           root.getBoundingClientRect().width,
         ).left;
         root.style.setProperty("--hune-url-left", `${Math.round(start)}px`);
+        // In the top bar's row the bookmarks start on the page's edge, or
+        // just after the navigation when that is further.
+        let before = marks?.closest("#nav-bar")
+          ? marks.previousElementSibling
+          : null;
+        while (before && before.getBoundingClientRect().width < 1) {
+          before = before.previousElementSibling;
+        }
+        if (before) {
+          const after = inlineSpan(
+            before.getBoundingClientRect(),
+            rtl,
+            root.getBoundingClientRect().width,
+          ).right;
+          root.style.setProperty(
+            "--hune-marks-start",
+            `${Math.max(8, Math.round(start - after))}px`,
+          );
+        }
       }
       return;
     }
@@ -259,13 +449,23 @@ export function alignTopBar(doc: Document): () => void {
       inlineSpan(el.getBoundingClientRect(), rtl, winWidth);
     const cardRect = span(card);
     if (cardRect.width === 0) return;
+    // #258: the field is measured in the placed layout it is drawn in. Set
+    // at the end, the first pass measured the unplaced one (a centred field,
+    // Firefox's spacer before it, topbar.css and misc.css), which the
+    // attribute then took away: the field drew 200 px too far left, over
+    // Reload, until the next pass.
+    root.setAttribute(PLACED_ATTR, "true");
     // The last item before the field as the eye sees it: an item the DOM
-    // lists first but that is drawn after the field does not count.
-    const fieldLeft = span(container).left;
+    // lists first but that is drawn after the field does not count. The
+    // field is taken where it starts without its margin: with the margin, a
+    // field drawn too far left once made Reload look drawn after it, and the
+    // field stayed over Reload (#258).
+    const start = span(container).left -
+      px(win, container, "margin-inline-start");
     let before: Element | null = container.previousElementSibling;
     while (
       before && (!visible(before) || before.localName === "toolbarspring" ||
-        span(before).left >= fieldLeft)
+        span(before).left >= start)
     ) {
       before = before.previousElementSibling;
     }
@@ -295,9 +495,6 @@ export function alignTopBar(doc: Document): () => void {
         px(win, el, "margin-inline-end");
     }
     const rightStart = bar.right - used;
-    // The margin is measured from where the container starts without it.
-    const start = span(container).left -
-      px(win, container, "margin-inline-start");
     const { left, width } = placeUrlbar(
       { left: cardRect.left, right: cardRect.right },
       leftEnd,
@@ -334,7 +531,91 @@ export function alignTopBar(doc: Document): () => void {
       ? bookmarks.getBoundingClientRect().height
       : 0;
     root.style.setProperty("--hune-bookmarks-h", `${Math.round(bmHeight)}px`);
-    root.setAttribute(PLACED_ATTR, "true");
+  };
+
+  // #260: the window is shown (hune-ready, early.ts) once a pass leaves the
+  // field, the bookmarks bar and the sidebar where the pass before left
+  // them, and the bar has its bookmarks: nothing moves after the first
+  // visible frame. A window that never settles shows after READY_MAX_MS.
+  let ready = false;
+  let lastKey = "";
+  let hasMarks: boolean | null = null;
+  const markReady = () => {
+    if (ready) return;
+    ready = true;
+    root.setAttribute(READY_ATTR, "");
+  };
+  const readyTimer = win.setTimeout(markReady, READY_MAX_MS);
+  const places = (win as Window & {
+    PlacesUtils?: {
+      bookmarks: {
+        toolbarGuid: string;
+        fetch(
+          q: object,
+          cb: () => void,
+        ): Promise<unknown>;
+      };
+    };
+  }).PlacesUtils;
+  if (places) {
+    let found = false;
+    places.bookmarks.fetch(
+      { parentGuid: places.bookmarks.toolbarGuid },
+      () => {
+        found = true;
+      },
+    ).then(() => (hasMarks = found), () => (hasMarks = false));
+  } else hasMarks = false;
+  // Firefox fills the bookmarks bar in its idle start tasks, long after its
+  // first paint, and a window with that bar on waits for it (marksSettled):
+  // filled now (#357). Calling it again does nothing.
+  if (
+    doc.getElementById("PersonalToolbar")?.getAttribute("collapsed") !== "true"
+  ) {
+    (win as Window & { PlacesUIUtils?: { unblockToolbars?(): void } })
+      .PlacesUIUtils?.unblockToolbars?.();
+  }
+  // Filled this early, the bar can come before the tabs' icons. An icon can be
+  // long (an extension's page before its extension has started): only for a
+  // moment.
+  const iconsUntil = Date.now() + ICONS_MAX_MS;
+  const marksSettled = () => {
+    const bar = doc.getElementById("PersonalToolbar");
+    if (!bar || !visible(bar) || hasMarks === false) return hasMarks !== null;
+    return hasMarks === true &&
+      doc.getElementById("personal-toolbar-empty")?.hasAttribute("hidden") ===
+        true &&
+      (Date.now() > iconsUntil ||
+        Array.from(doc.querySelectorAll(".tab-icon-image"))
+          .every((icon) =>
+            (icon as { complete?: boolean }).complete !== false
+          ));
+  };
+  const place = () => {
+    frame = 0;
+    measure();
+    if (ready) return;
+    const container = doc.getElementById("urlbar-container") as
+      | (Element & { style: CSSStyleDeclaration })
+      | null;
+    const key = [
+      container?.style.getPropertyValue("margin-inline-start"),
+      container?.style.getPropertyValue("width"),
+      root.style.getPropertyValue("--hune-bookmarks-h"),
+      root.style.getPropertyValue("--hune-sb-w"),
+      root.hasAttribute(PLACED_ATTR),
+    ].join("|");
+    // The first window's fonts are fetched early (early.ts); the next window
+    // can still wait a few frames for its own (#357).
+    const fonts = doc.fonts as unknown as
+      & Iterable<{ status: string }>
+      & Parameters<typeof askFirstFonts>[0];
+    askFirstFonts(fonts);
+    if (key === lastKey && marksSettled() && fontsSettled(fonts)) markReady();
+    else {
+      lastKey = key;
+      schedule();
+    }
   };
   const schedule = () => {
     if (!frame) frame = win.requestAnimationFrame(place);
@@ -385,6 +666,7 @@ export function alignTopBar(doc: Document): () => void {
   return () => {
     stopMenu();
     stopDomain();
+    stopRest();
     for (const p of [URLBAR_ALIGN_PREF, URLBAR_WIDTH_PREF]) {
       Services.prefs.removeObserver(p, prefObserver);
     }
@@ -393,6 +675,7 @@ export function alignTopBar(doc: Document): () => void {
     sideObserver.disconnect();
     for (const e of events) win.removeEventListener(e, schedule);
     if (frame) win.cancelAnimationFrame(frame);
+    win.clearTimeout(readyTimer);
     const container = doc.getElementById("urlbar-container") as
       | (Element & { style: CSSStyleDeclaration })
       | null;

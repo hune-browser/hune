@@ -111,14 +111,32 @@ Deno.test("G2 : privacy defaults the speed pass must not weaken stay", () => {
 
 Deno.test("G2 : QA budget names the work that did not stay off", () => {
   assertEquals(
-    workNotSkipped({ serpCategorization: false, serpStore: false }),
+    workNotSkipped({
+      serpCategorization: false,
+      serpStore: false,
+      aboutProcess: false,
+      languageRead: true,
+      languageWorker: false,
+    }),
     [],
   );
-  assertEquals(workNotSkipped({ serpCategorization: true, serpStore: true }), [
-    "G2: the search results categoriser is on",
-    "G2: the search results categoriser opened its store",
-  ]);
-  assertEquals(workNotSkipped({}).length, 2, "an unread answer is not a pass");
+  assertEquals(
+    workNotSkipped({
+      serpCategorization: true,
+      serpStore: true,
+      aboutProcess: true,
+      languageRead: false,
+      languageWorker: true,
+    }),
+    [
+      "G2: the search results categoriser is on",
+      "G2: the search results categoriser opened its store",
+      "an empty process is kept for Firefox's new tab page",
+      "a page's language is not read",
+      "the language worker stays in memory once idle",
+    ],
+  );
+  assertEquals(workNotSkipped({}).length, 5, "an unread answer is not a pass");
 });
 
 Deno.test("G2 : the compare phase reads a pref variant inline or from a file", () => {

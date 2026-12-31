@@ -23,4 +23,6 @@ export type TabLike = {
   pinned?: boolean;
   hasAttribute(name: string): boolean;
   linkedBrowser?: unknown;
+  /** Its folder, which may be marked "Never sleep" (awake.ts). */
+  group?: { hasAttribute(name: string): boolean } | null;
 };

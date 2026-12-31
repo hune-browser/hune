@@ -171,7 +171,7 @@ export function layOut(src: Source, copyRoot: string): string {
 }
 
 /** Points the session's AppData and LocalAppData at the copy. */
-const REDIRECT = `
+export const REDIRECT = `
   const [base] = arguments;
   for (const [key, sub] of [["AppData", "Roaming"], ["LocalAppData", "Local"]]) {
     const dir = PathUtils.join(base, sub);
@@ -338,7 +338,7 @@ const ICON_PASS_OVER = `
 `;
 
 /** Starts the import from the welcome tour's step: the user's path. */
-const RUN_IMPORT = `
+export const RUN_IMPORT = `
   const [tile, allHistory] = arguments;
   const wait = (t) => new Promise((r) => setTimeout(r, t));
   const tiles = [...document.querySelectorAll(".browsers .browser")];
@@ -362,7 +362,7 @@ const RUN_IMPORT = `
   return { kinds, range };
 `;
 
-const IMPORT_STATE = `
+export const IMPORT_STATE = `
   return { summary: document.querySelector(".imp-summary")?.textContent ?? "",
     rows: [...document.querySelectorAll(".what .srow")].map((r) => ({ kind: r.querySelector("input")?.value, state: r.dataset.state ?? "" })),
     // One per extension: the page may draw the list more than once.

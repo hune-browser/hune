@@ -19,7 +19,7 @@ import { existsSync } from "@std/fs";
 
 export const MACOS_APP_NAME = "Hune";
 export const MACOS_EXECUTABLE = "hune";
-export const MACOS_BUNDLE_ID = "app.hunebrowser.hune";
+export const MACOS_BUNDLE_ID = "app.hunebrowser.Hune";
 export const MACOS_ICON_FILE = "hune";
 
 /**

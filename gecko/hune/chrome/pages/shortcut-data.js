@@ -40,10 +40,6 @@ globalThis.HuneShortcutList = [
         "New window"
       ],
       [
-        "Ctrl+Shift+N",
-        "Reopen the last closed window"
-      ],
-      [
         "Ctrl+Shift+P",
         "New private window"
       ],
@@ -227,11 +223,7 @@ globalThis.HuneShortcutList = [
         "Downloads"
       ],
       [
-        "Ctrl+Shift+Y",
-        "Downloads"
-      ],
-      [
-        "Ctrl+Shift+A",
+        "Ctrl+Shift+F",
         "Extensions"
       ],
       [

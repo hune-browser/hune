@@ -12,6 +12,7 @@
 import { noraComponent, NoraComponentBase } from "#features-chrome/utils/base";
 import { onCleanup } from "solid-js";
 import { tr, trCount } from "../hune-theme/locale.ts";
+import { openInSpace, signedInElsewhere } from "../hune-spaces/api.ts";
 import {
   BLOCKER_HEADER_ID,
   CONNECTION_LABEL_ID,
@@ -86,7 +87,11 @@ export default class HuneSite extends NoraComponentBase {
     section.id = SECTION_ID;
     const permsTitle = h(doc, "p", "hune-site-title", tr("Permissions"));
     const perms = h(doc, "ul", "hune-site-perms");
-    section.append(permsTitle, perms);
+    // UX 14-4: where else this site is signed in, when this tab's cookies
+    // are not (hune-spaces/signin.ts), with a way to open it there.
+    const signin = h(doc, "div", "hune-site-signin");
+    signin.id = "hune-site-signin";
+    section.append(permsTitle, perms, signin);
 
     const browser = () => win.gBrowser.selectedBrowser;
     const sp = () => win.SitePermissions;
@@ -134,7 +139,51 @@ export default class HuneSite extends NoraComponentBase {
         li.append(name, state, remove);
         perms.append(li);
       }
-      section.hidden = rows.length === 0;
+      permsTitle.hidden = rows.length === 0;
+      perms.hidden = rows.length === 0;
+      signin.replaceChildren();
+      let found: ReturnType<typeof signedInElsewhere> = null;
+      const tab = (win.gBrowser as unknown as {
+        selectedTab: Parameters<typeof signedInElsewhere>[1];
+      }).selectedTab;
+      try {
+        found = signedInElsewhere(window, tab);
+      } catch (e) {
+        console.error("[HuneSite] sign-in", e);
+      }
+      signin.hidden = !found;
+      if (found) {
+        const where = found;
+        const url = tab.linkedBrowser.currentURI.spec;
+        const text = h(doc, "span", "hune-site-signin-text");
+        text.append(
+          h(
+            doc,
+            "span",
+            "hune-site-perm",
+            tr("Signed in from {space}").replace("{space}", where.name),
+          ),
+          h(doc, "span", "hune-site-state", tr("Not in this space")),
+        );
+        const open = h(
+          doc,
+          "button",
+          "hune-site-signin-open",
+          tr("Open in {space}").replace("{space}", where.name),
+        );
+        open.addEventListener("click", () => {
+          (doc.getElementById(TRUST_PANEL_ID) as
+            | (Element & { hidePopup?: () => void })
+            | null)?.hidePopup?.();
+          openInSpace(window, where.space, url, tab);
+        });
+        signin.append(
+          h(doc, "p", "hune-site-title", tr("Sign-in")),
+          text,
+          open,
+        );
+      }
+      section.hidden = rows.length === 0 && !found;
     };
 
     // Over http the panel never says "secure", even for a local address

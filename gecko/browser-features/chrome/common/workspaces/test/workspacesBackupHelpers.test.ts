@@ -352,10 +352,10 @@ function testExpiredRetentionExcludesPreRestore(): void {
   ];
   // minKeep 0 isolates the age rule from the keep-newest rule.
   const expired = selectExpiredBackups(summaries, 7, now, 0);
-  assertEquals(expired.length, 2, "two expired");
+  assertEquals(expired.length, 1, "one expired");
   assert(
-    expired.every((entry) => entry.kind !== "pre-restore"),
-    "pre-restore is exempt",
+    expired.every((entry) => entry.kind === "auto"),
+    "copies by hand and pre-restore are exempt",
   );
 }
 
@@ -417,7 +417,7 @@ function testNormalizeConfigDefaultsAndOverrides(): void {
   const defaults = normalizeBackupConfig({});
   assertEquals(defaults.enabled, true, "enabled default");
   assertEquals(defaults.intervalMinutes, 15, "interval default");
-  assertEquals(defaults.retentionDays, 7, "retention default");
+  assertEquals(defaults.retentionDays, 14, "retention default");
   assertEquals(defaults.maxPreRestoreBackups, 10, "pre-restore default");
 
   const overridden = normalizeBackupConfig({
@@ -436,7 +436,7 @@ function testNormalizeConfigDefaultsAndOverrides(): void {
     retentionDays: Number.NaN,
   });
   assertEquals(invalid.intervalMinutes, 15, "invalid interval falls back");
-  assertEquals(invalid.retentionDays, 7, "invalid retention falls back");
+  assertEquals(invalid.retentionDays, 14, "invalid retention falls back");
 }
 
 function testConfigRoundTrip(): void {
@@ -747,11 +747,15 @@ function testMinKeep(): void {
   const summaries = [old(1), old(2), old(3, "manual"), old(4), old(5)];
   const expired = selectExpiredBackups(summaries, 7, now);
   assertEquals(MIN_KEEP_BACKUPS, 3, "default minKeep");
-  assertEquals(expired.length, 2, "newest 3 survive regardless of age");
+  assertEquals(
+    expired.length,
+    1,
+    "newest 3 automatic survive whatever the age",
+  );
   assertEquals(
     expired.map((x) => x.fileName).sort().join(","),
-    "o4.jsonlz4,o5.jsonlz4",
-    "oldest two expire",
+    "o5.jsonlz4",
+    "the oldest automatic expires, the one by hand stays",
   );
   assertEquals(
     selectExpiredBackups(summaries, 7, now, 5).length,
@@ -852,7 +856,7 @@ function testConfigClamps(): void {
       maxPreRestoreBackups: bad,
     });
     assertEquals(c.intervalMinutes, 15, `interval ${bad} default`);
-    assertEquals(c.retentionDays, 7, `retention ${bad} default`);
+    assertEquals(c.retentionDays, 14, `retention ${bad} default`);
     assertEquals(c.maxPreRestoreBackups, 10, `pre-restore ${bad} default`);
   }
   assertEquals(

@@ -20,7 +20,8 @@
 
 import * as path from "@std/path";
 import { existsSync, walkSync } from "@std/fs";
-import { setMessages, textsFor } from "./fluent-text.ts";
+import { ADDED } from "./fluent-added.ts";
+import { addMessages, setMessages, textsFor } from "./fluent-text.ts";
 // Mozilla's Fluent parser (Apache-2.0): edits stay inside the text of each
 // message, so a file is never re-serialised or reformatted.
 import {
@@ -760,6 +761,12 @@ export function applyLocaleBranding(
     );
     if (!existsSync(brandings)) throw new Error(`not found: ${brandings}`);
     editFile(brandings, (text) => setValues(text, values));
+    for (const [file, texts] of Object.entries(ADDED[locale] ?? {})) {
+      const parts = ["browser", "localization", locale, ...file.split("/")];
+      const target = path.join(binDir, ...parts);
+      if (!existsSync(target)) throw new Error(`not found: ${target}`);
+      worded += editFile(target, (t) => addMessages(t, texts));
+    }
     for (const dir of fluentDirs(binDir, locale)) {
       const enDir = path.join(path.dirname(dir), "en-US");
       for (const e of walkSync(dir, { exts: [".ftl"], includeDirs: false })) {

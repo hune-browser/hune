@@ -56,11 +56,13 @@ export const HUNE_ROUTES: Record<string, HuneRoute> = {
     redirects: ["about:addons"],
   },
   memory: { about: "about:usage", file: "memory.html" },
+  feedback: { about: "about:hune-feedback", file: "feedback.html" },
   config: { about: "about:config" },
   // The page translator (RC6, E2): Firefox's own page, shown as
   // hune://translations, never as about:translations.
   translations: { about: "about:translations" },
   test: { about: "about:hune-test", file: "hune-test.html" },
+  whatsnew: { about: "about:whatsnew", file: "whatsnew.html", hidden: true },
   newtab: { about: "about:newtab", hidden: true },
   welcome: { about: "about:welcome", hidden: true },
 };
@@ -124,6 +126,21 @@ export function pageFor(name: string): string {
   const r = route(name);
   if (!r) throw new Error(`no hune:// page named ${name}`);
   return r.until ?? r.about;
+}
+
+/** Firefox's side panels that Hune has a page for (#281). */
+const PANEL_PAGES: Record<string, string> = {
+  viewHistorySidebar: "history",
+  viewBookmarksSidebar: "bookmarks",
+};
+
+/** The about: address of Hune's page standing for a Firefox side panel
+ *  (SidebarController command id), or null for any other panel (an
+ *  extension's, synced tabs). */
+export function panelPage(commandId: unknown): string | null {
+  return typeof commandId === "string" && Object.hasOwn(PANEL_PAGES, commandId)
+    ? pageFor(PANEL_PAGES[commandId])
+    : null;
 }
 
 /** A typed hune:// address: name, /section, ?query, #anchor. The new tab
@@ -196,4 +213,16 @@ export function huneAboutPages(): Record<string, string> {
     }
   }
   return pages;
+}
+
+const OWN_PAGES = new Set([
+  "about:home",
+  ...Object.values(HUNE_ROUTES).flatMap((
+    r,
+  ) => [r.about, ...(r.redirects ?? [])]),
+]);
+
+/** Whether an address is the new tab page or another of Hune's own pages. */
+export function isHunePage(spec: string): boolean {
+  return OWN_PAGES.has(spec.split(/[?#]/)[0].toLowerCase());
 }

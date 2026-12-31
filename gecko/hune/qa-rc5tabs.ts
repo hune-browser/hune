@@ -14,9 +14,9 @@
 //                   RC6 asked for one). folder-kept
 //                   moved to qa-rc6sidebar.ts (no kept folders since RC6).
 //   sleep-icon      a sleeping tab keeps its favicon (quieter) and shows the
-//                   sleep mark: at the end of its row, or on the icon's
-//                   corner in icons only; hovered in icons only, the close
-//                   button replaces the icon.
+//                   sleep mark on the icon's corner, in the full list
+//                   (#231) and in icons only; hovered in icons only, the
+//                   close button replaces the icon.
 //   tab-favicons    about:home, about:newtab and Settings show the same
 //                   Hune icon in the tab.
 //   launcher-search Ctrl+T opens the quick search over the page and no tab;
@@ -399,8 +399,13 @@ export async function checkSleepIcon(
     if ((full.opacity as number) >= 1) {
       fail("a sleeping tab's icon is not quieter than an awake one's", full);
     }
-    if (full.rowMark === "none" || full.rowMark === "normal") {
-      fail("a sleeping tab has no sleep mark at the end of its row", full);
+    // #231: the moon is a badge on the favicon in the full list too, the
+    // sound badge's place; the row's end holds only the close button.
+    if (full.cornerMark === "none" || full.cornerMark === "normal") {
+      fail(
+        "a sleeping tab has no sleep mark on its icon in the full list",
+        full,
+      );
     }
     await chrome(
       m,
@@ -429,8 +434,8 @@ export async function checkSleepIcon(
         compact,
       );
     }
-    // Hovered (pseudo-class locked: no pointer needed): the close button
-    // takes the icon's place.
+    // Hovered (pseudo-class locked: no pointer needed): the icon stays and
+    // the close chip sits in the top left corner of the tile (#138).
     const hover = await chrome<Record<string, unknown>>(
       m,
       `return (async () => {
@@ -439,8 +444,10 @@ export async function checkSleepIcon(
          await new Promise((x) => setTimeout(x, 500));
          const close = t.querySelector(".tab-close-button");
          const stack = t.querySelector(".tab-icon-stack");
+         const tr = t.getBoundingClientRect(), cr = close.getBoundingClientRect();
          const out = { hovered: t.matches(":hover"),
-           close: getComputedStyle(close).display, stack: getComputedStyle(stack).visibility };
+           close: getComputedStyle(close).display, stack: getComputedStyle(stack).visibility,
+           chipTopLeft: cr.width > 0 && cr.left + cr.width / 2 < tr.left + tr.width / 2 && cr.top + cr.height / 2 < tr.top + tr.height / 2 };
          InspectorUtils.removePseudoClassLock(t, ":hover");
          return out;
        })();`,
@@ -450,9 +457,12 @@ export async function checkSleepIcon(
       if (hover.close === "none") {
         fail("hovered in icons only, a tab shows no close button", hover);
       }
-      if (hover.stack !== "hidden") {
+      if (hover.stack !== "visible") {
+        fail("hovered in icons only, the sleeping tab hides its icon", hover);
+      }
+      if (!hover.chipTopLeft) {
         fail(
-          "hovered in icons only, the close button sits over the icon",
+          "hovered in icons only, the close chip is not in the top left corner",
           hover,
         );
       }

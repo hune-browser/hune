@@ -50,14 +50,14 @@ jobs:
         shell: bash
         working-directory: gecko
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           sparse-checkout: |
             gecko
             .github
           persist-credentials: false
 
-      - uses: denoland/setup-deno@v2
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2
         with:
           deno-version: v2.9.x
 
@@ -70,10 +70,25 @@ jobs:
       - name: Build UI and package Hune.app
         run: deno run -A hune/package.ts --target macos
 
+      - name: Verify the signature and both architectures
+        run: |
+          app=_dist/hune-package/macos/Hune.app
+          zip=(_dist/hune-package/Hune-*-macos-universal.zip)
+          codesign --verify --deep --strict --verbose=2 "$app"
+          # The zip is what testers get: its bundle must verify too.
+          ditto -x -k "${zip[0]}" "$RUNNER_TEMP/unzipped"
+          codesign --verify --deep --strict --verbose=2 "$RUNNER_TEMP/unzipped/Hune.app"
+          for bin in "$app/Contents/MacOS/hune" "$app/Contents/MacOS/XUL"; do
+            archs="$(lipo -archs "$bin")"
+            echo "$bin: $archs"
+            [[ " $archs " == *" arm64 "* && " $archs " == *" x86_64 "* ]]
+          done
+          ls -l "${zip[0]}"
+
       - name: Smoke test (headless start, profile in Application Support/Hune)
         run: deno run -A hune/smoke.ts --target macos --url about:blank
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: ${{ always() }}
         with:
           name: hune-macos

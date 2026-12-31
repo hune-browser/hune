@@ -17,12 +17,9 @@ export const IDLE_RECLAIM_PREF = "hune.memory.idleReclaim";
 export const BACKUP_DEFAULTS = {
   enabled: true,
   intervalMinutes: 15,
-  retentionDays: 7,
+  retentionDays: 14,
   maxPreRestoreBackups: 10,
 };
-
-/** Tab sleep memory trigger, in MB: the unloader's own floor is 0. */
-export const MEMORY_MB = { min: 512, max: 65536 };
 
 function readJson(prefs, name, fallback = {}) {
   try {
@@ -38,6 +35,50 @@ export function writeField(prefs, name, field, value) {
   const all = readJson(prefs, name);
   all[field] = value;
   prefs.setStringPref(name, JSON.stringify(all));
+}
+
+// --- restart ----------------------------------------------------------------
+
+// The settings that only apply after a restart, and were changed since this
+// run began. The module lives as long as the browser, so the list survives a
+// reload of the settings page and starts empty after a restart.
+const restartFirst = new Map();
+const restartPending = new Set();
+
+/**
+ * Notes a change of a setting that needs a restart: `before` is the value it
+ * had, `after` the one it has now. Putting it back where it was in this run
+ * cancels it. Returns how many settings wait for a restart.
+ */
+export function noteRestart(key, before, after) {
+  if (!restartFirst.has(key)) restartFirst.set(key, before);
+  if (restartFirst.get(key) === after) restartPending.delete(key);
+  else restartPending.add(key);
+  return restartPending.size;
+}
+
+/**
+ * Reset…: reads every restart setting (`read(row)`, keyed by `row.label`),
+ * runs `clear()`, then notes each against the value it had before, so a
+ * setting the reset changes counts even if this run never touched it.
+ * Returns how many settings wait for a restart.
+ */
+export function resetAndNoteRestart(rows, read, clear) {
+  const before = rows.map((row) => read(row));
+  clear();
+  rows.forEach((row, i) => noteRestart(row.label, before[i], read(row)));
+  return restartPending.size;
+}
+
+/** How many noted settings wait for a restart. */
+export function restartCount() {
+  return restartPending.size;
+}
+
+/** Forgets every noted setting (tests). */
+export function resetRestart() {
+  restartFirst.clear();
+  restartPending.clear();
 }
 
 // --- backup ---------------------------------------------------------------
@@ -75,6 +116,32 @@ export function sortBackups(list) {
       workspaceCount: Number.isFinite(b.workspaceCount) ? b.workspaceCount : 0,
     }))
     .sort((a, b) => b.capturedAt - a.capturedAt);
+}
+
+/** The rows the list shows before "Show more" (#411). */
+export const BACKUP_ROWS = 5;
+
+/**
+ * The first `rows` copies of a sorted list, in local days: newest first,
+ * each day with the time of its newest copy.
+ */
+export function backupDays(list, rows = list.length) {
+  const days = [];
+  let last = "";
+  for (const b of list.slice(0, rows)) {
+    const day = new Date(b.capturedAt).toDateString();
+    if (day !== last) days.push({ at: b.capturedAt, items: [] });
+    last = day;
+    days.at(-1).items.push(b);
+  }
+  return days;
+}
+
+/** How many days lie between a copy's day and today's (0 today, -1 yesterday). */
+export function dayOffset(at, now) {
+  const start = (time) => new Date(time).setHours(0, 0, 0, 0);
+  // Rounded: a day that changes clocks is not 24 hours.
+  return Math.round((start(at) - start(now)) / 86_400_000);
 }
 
 /**
@@ -118,24 +185,6 @@ export function backupApi(bridge) {
 }
 
 // --- small rows -------------------------------------------------------------
-
-export function readMemoryThresholdMB(prefs) {
-  const mb = readJson(prefs, UNLOAD_PREF).memoryThresholdMB;
-  return Number.isFinite(mb) ? mb : 1536;
-}
-
-/** Tab sleep memory trigger: clamped, and the other sleep settings kept. */
-export function setMemoryThresholdMB(prefs, mb) {
-  const n = Math.round(Number(mb));
-  if (!Number.isFinite(n)) return false;
-  writeField(
-    prefs,
-    UNLOAD_PREF,
-    "memoryThresholdMB",
-    Math.min(MEMORY_MB.max, Math.max(MEMORY_MB.min, n)),
-  );
-  return true;
-}
 
 export function readIdleReclaim(prefs) {
   return readJson(prefs, IDLE_RECLAIM_PREF).enabled !== false;
@@ -232,15 +281,23 @@ export function setSleepEnabled(prefs, on) {
 
 export const SLEEP_MINUTES = [15, 30, 60];
 
+// 2147483647 ms (a signed 32-bit int, about 24.8 days) in whole minutes; same as MAX_INACTIVE_MINUTES in tab-auto-unload/types.ts.
+export const MAX_SLEEP_MINUTES = 35791;
+
 export function readSleepMinutes(prefs) {
   const m = readJson(prefs, UNLOAD_PREF).minInactiveMinutes;
-  return Number.isFinite(m) && m > 0 ? m : 30;
+  return Number.isFinite(m) && m > 0 ? Math.min(m, MAX_SLEEP_MINUTES) : 30;
 }
 
 export function setSleepMinutes(prefs, minutes) {
   const n = Math.round(Number(minutes));
   if (!Number.isFinite(n) || n < 1) return false;
-  writeField(prefs, UNLOAD_PREF, "minInactiveMinutes", n);
+  writeField(
+    prefs,
+    UNLOAD_PREF,
+    "minInactiveMinutes",
+    Math.min(n, MAX_SLEEP_MINUTES),
+  );
   return true;
 }
 
@@ -275,7 +332,11 @@ export const PROXY = { none: 0, manual: 1, system: 5 };
 
 export function readProxy(prefs) {
   const type = prefs.getIntPref("network.proxy.type", PROXY.system);
-  return type === PROXY.none ? "none" : type === PROXY.manual ? "manual" : "system";
+  return type === PROXY.none
+    ? "none"
+    : type === PROXY.manual
+    ? "manual"
+    : "system";
 }
 
 /**
@@ -307,4 +368,52 @@ export const KEEP_ON_RESET = [
 export function prefsToReset(listed) {
   return [...new Set(listed)].filter((p) => p && !KEEP_ON_RESET.includes(p))
     .sort();
+}
+
+/** Whether an error of the change means "that is not the current password". */
+export function wrongPrimaryPassword({ badPassword, abort }) {
+  return (e, moved) => e?.result === badPassword || (!moved && e?.result === abort);
+}
+
+/** A key left on the new password by a failed change: put back first. */
+let stuck = null;
+
+/**
+ * Sets (old ""), changes, or removes (next "") the primary password, in the
+ * order of Firefox's own dialog (changemp.js): the lockstore's key first
+ * when there is one, put back if Gecko's token then refuses. When it cannot
+ * be put back, the next try starts with that. `kek` is ProfileKekPassword,
+ * `isWrong` is wrongPrimaryPassword().
+ * Returns "ok", "wrong" (the current password) or "failed": try again.
+ */
+export async function changePrimaryPassword({ token, kek, isWrong }, old, next) {
+  if (stuck) {
+    try {
+      await kek.update(stuck.next, stuck.old);
+      stuck = null;
+    } catch (e) {
+      console.error("[HuneSettings] primary password: key not put back", e?.name);
+      return "failed";
+    }
+  }
+  let moved = false;
+  try {
+    if (!token.hasPassword || await kek.exists()) {
+      await kek.update(old, next);
+      moved = true;
+    }
+    await token.changePassword(old, next);
+    return "ok";
+  } catch (e) {
+    if (moved) {
+      try {
+        await kek.update(next, old);
+      } catch (back) {
+        console.error("[HuneSettings] primary password: key not put back", back?.name);
+        stuck = { old, next };
+        return "failed";
+      }
+    }
+    return isWrong(e, moved) ? "wrong" : "failed";
+  }
 }

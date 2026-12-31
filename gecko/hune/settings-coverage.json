@@ -29,7 +29,7 @@
     { "old": { "section": "privacy", "label": "Site permissions" }, "status": "control", "new": { "section": "privacy", "label": "Site permissions" } },
     { "old": { "section": "tabs", "label": "Put inactive tabs to sleep" }, "status": "control", "new": { "section": "tabs", "label": "Put inactive tabs to sleep" } },
     { "old": { "section": "tabs", "label": "Sites that never sleep" }, "status": "control", "new": { "section": "tabs", "label": "Sites that never sleep" } },
-    { "old": { "section": "tabs", "label": "Sleep when memory passes" }, "status": "control", "new": { "section": "tabs", "label": "Sleep when memory passes" } },
+    { "old": { "section": "tabs", "label": "Sleep when memory passes" }, "status": "removed", "reason": "Tabs sleep only on the idle timer (1.0.3, #259): memory cannot be read reliably per PC, so the memory rule and its setting are gone." },
     { "old": { "section": "tabs", "label": "Free memory when idle" }, "status": "control", "new": { "section": "tabs", "label": "Free memory when idle" } },
     { "old": { "section": "tabs", "label": "Folded folders sleep", "pref": "hune.tabs.folderSleep" }, "status": "control", "new": { "section": "tabs", "label": "Folded folders sleep", "pref": "hune.tabs.folderSleep" } },
     { "old": { "section": "tabs", "label": "Fold old sleeping tabs", "pref": "hune.tabs.foldEarlier" }, "status": "control", "new": { "section": "tabs", "label": "Fold old sleeping tabs", "pref": "hune.tabs.foldEarlier" } },

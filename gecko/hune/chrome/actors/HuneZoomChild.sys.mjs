@@ -22,6 +22,7 @@ import {
   MIN_SCALE,
   normalFull,
   NOTCH_PX,
+  pageOwnsGesture,
   panOffset,
   pastPanThreshold,
   wheelNotches,
@@ -84,6 +85,10 @@ export class HuneZoomChild extends JSWindowActorChild {
       case "pagehide":
         return this.endPress();
       case "contextmenu":
+        // Seen in the capture phase, before the page: a site that stops the
+        // event or takes the menu cannot leave an older point behind for
+        // "Zoom here", which the browser menu offers only when the page left
+        // the menu to it.
         this.menuAt = { x: e.clientX, y: e.clientY };
         return undefined;
       case "pageshow":
@@ -99,6 +104,8 @@ export class HuneZoomChild extends JSWindowActorChild {
     if (message.name === "HuneZoom:Full") {
       const zoom = Number(message.data?.zoom);
       if (Number.isFinite(zoom) && zoom > 0) this.windowFull = zoom;
+      const base = Number(message.data?.base);
+      if (Number.isFinite(base) && base > 0) this.base = base;
     }
     // What the zoom holds now, for the QA (hune/qa-rc13pages.ts).
     if (message.name === "HuneZoom:State") {
@@ -296,6 +303,9 @@ export class HuneZoomChild extends JSWindowActorChild {
   }
 
   onWheel(e) {
+    // A site with its own zoom (a design tool, a map, a canvas) took the
+    // gesture: its handler ran first and called preventDefault (#172).
+    if (pageOwnsGesture(e)) return;
     if (!e.ctrlKey || e.shiftKey || e.metaKey) return;
     if (!e.deltaY) return;
     e.preventDefault();
@@ -352,6 +362,11 @@ export class HuneZoomChild extends JSWindowActorChild {
     this.glideTo(to, at);
   }
 
+  /** The default zoom of Settings: where the window's zoom rests (1 = 100 %). */
+  defaultFull() {
+    return this.base ?? 1;
+  }
+
   /**
    * The window's zoom of this page (1 = 100 %), on its tenth: a page that
    * read 0.9988 for 100 % took every notch in for a zoom below 100 % and
@@ -400,7 +415,7 @@ export class HuneZoomChild extends JSWindowActorChild {
     const to = fullStep(from, steps);
     if (to !== from) {
       if (e.deltaY > 0) this.wheeledOut = true;
-      if (to >= 0.995) this.wheeledOut = false;
+      if (to >= this.defaultFull() - 0.005) this.wheeledOut = false;
       if (to === 1) this.stopDir = Math.sign(e.deltaY);
       this.fullTarget = to;
       this.holdAnchor(at);
@@ -539,6 +554,7 @@ export class HuneZoomChild extends JSWindowActorChild {
   }
 
   onKey(e) {
+    if (pageOwnsGesture(e)) return;
     const reset =
       (e.key === "Escape" && !e.ctrlKey && !e.altKey && !e.metaKey) ||
       ((e.ctrlKey || e.metaKey) && e.key === "0");
@@ -552,7 +568,7 @@ export class HuneZoomChild extends JSWindowActorChild {
     // level from Settings or remembered for the site keeps Escape for the
     // page and is never wiped by it.
     const wheeledOut = !!this.wheeledOut &&
-      (this.fullTarget ?? this.fullZoom()) < 0.995;
+      (this.fullTarget ?? this.fullZoom()) < this.defaultFull() - 0.005;
     if (!pinched && !wheeledOut) return;
     if (e.key === "Escape") {
       e.preventDefault();
@@ -588,7 +604,7 @@ export class HuneZoomChild extends JSWindowActorChild {
    * moves and on release.
    */
   onPress(e) {
-    if (!e.isTrusted || e.defaultPrevented || e.button !== 0) return;
+    if (!e.isTrusted || pageOwnsGesture(e) || e.button !== 0) return;
     if (e.shiftKey || e.ctrlKey || e.altKey || e.metaKey) return;
     const win = this.contentWindow;
     const vv = win?.visualViewport;

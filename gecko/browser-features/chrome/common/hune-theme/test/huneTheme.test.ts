@@ -1,14 +1,13 @@
 // SPDX-License-Identifier: MPL-2.0
 // @colocated-env browser
 
+import { accelKey, isMac } from "../accel.ts";
 import { parseShortcuts, SPACE_KEYS } from "../shortcuts.ts";
 import {
   compactChoice,
   compactPrefs,
   dayGroups,
   earlierSleepers,
-  isCompactShortcut,
-  isPaletteShortcut,
   nextMode,
   parseAnimationMs,
   parseCompactMode,
@@ -21,18 +20,41 @@ import {
   SPACE_NUMBER_KEYS,
   spaceIndexForKey,
   spaceShortcut,
+  TAB_MENU_GROUPS,
+  TAB_SEPARATOR_PREFIX,
+  tabMenuOrder,
 } from "../controller.ts";
 import { pickLang, tr, trCount } from "../locale.ts";
 import {
+  addressParts,
   domainOf,
   inlineSpan,
   opensLayoutMenu,
   parseUrlbarAlign,
   parseUrlbarWidth,
   placeUrlbar,
+  sidebarButtonOf,
 } from "../topbar.ts";
-import { sleepingTitle } from "../sleeping-titles.ts";
 import {
+  TOAST_ACTION_MS,
+  TOAST_BRIEF_MS,
+  TOAST_GAP,
+  TOAST_MS,
+  toastDuration,
+  toastPlacement,
+} from "../toast.ts";
+import { sleepingTitle } from "../sleeping-titles.ts";
+import { releaseClosingTab } from "../closing-tabs.ts";
+import { faviconBox } from "../favicon.ts";
+import {
+  EXIT_WAIT_MS,
+  inFullScreen,
+  inPageFullScreen,
+  leaveFullScreen,
+  paletteKey,
+} from "../fullscreen.ts";
+import {
+  assert,
   assertEquals,
   runTests,
   type TestCase,
@@ -59,24 +81,21 @@ function testNextMode(): void {
   assertEquals(nextMode("night"), "system", "night -> system");
 }
 
-function testCompactShortcut(): void {
-  const key = (k: string, ctrl: boolean, shift: boolean, alt = false) => ({
-    key: k,
-    ctrlKey: ctrl,
-    metaKey: false,
-    shiftKey: shift,
-    altKey: alt,
-  });
-  assertEquals(isCompactShortcut(key("b", true, false)), true, "Ctrl+B");
-  assertEquals(isCompactShortcut(key("B", true, true)), false, "Ctrl+Shift+B");
-  assertEquals(isCompactShortcut(key("b", true, false, true)), false, "+Alt");
-  assertEquals(isCompactShortcut(key("b", false, false)), false, "B alone");
-  assertEquals(isCompactShortcut(key("s", true, false)), false, "Ctrl+S");
+function testCompactMode(): void {
   assertEquals(parseCompactMode("top"), "top", "top");
   assertEquals(parseCompactMode("left"), "left", "left");
   assertEquals(parseCompactMode("other"), "full", "unknown is full");
-  assertEquals(isPaletteShortcut(key("k", true, false)), true, "Ctrl+K");
-  assertEquals(isPaletteShortcut(key("K", true, true)), false, "Ctrl+Shift+K");
+}
+
+function testAccelKey(): void {
+  const ctrl = { ctrlKey: true, metaKey: false };
+  const meta = { ctrlKey: false, metaKey: true };
+  for (const os of ["WINNT", "Linux", "FreeBSD"]) {
+    assertEquals(accelKey(ctrl, isMac(os)), true, `Ctrl on ${os}`);
+    assertEquals(accelKey(meta, isMac(os)), false, `Windows key on ${os}`);
+  }
+  assertEquals(accelKey(ctrl, isMac("Darwin")), false, "Ctrl on macOS");
+  assertEquals(accelKey(meta, isMac("Darwin")), true, "Cmd on macOS");
 }
 
 function testDayGroups(): void {
@@ -157,6 +176,39 @@ function testUrlbarAlignAndWidth(): void {
     "CA-01 : domain only",
   );
   assertEquals(domainOf("about:newtab"), "", "CA-01 : no domain on about:");
+  assertEquals(
+    JSON.stringify(
+      addressParts("https://www.google.com/search?q=dunes&zx=1#top"),
+    ),
+    JSON.stringify({ scheme: "", host: "google.com", path: "/search" }),
+    "no https, no www, no query",
+  );
+  assertEquals(
+    JSON.stringify(addressParts("https://example.org/")),
+    JSON.stringify({ scheme: "", host: "example.org", path: "" }),
+    "no path at the root",
+  );
+  assertEquals(
+    addressParts("https://example.org/a/b/")?.path,
+    "/a/b",
+    "UX 02-1 : no trailing slash",
+  );
+  assertEquals(
+    addressParts("http://example.org/x")?.scheme,
+    "http://",
+    "an unencrypted page keeps its scheme",
+  );
+  assertEquals(
+    addressParts("https://example.org/caf%C3%A9")?.path,
+    "/café",
+    "a path is shown decoded",
+  );
+  assertEquals(
+    addressParts("http://127.0.0.1:47813/")?.host,
+    "127.0.0.1:47813",
+    "the port stays: it tells two local servers apart",
+  );
+  assertEquals(addressParts("about:newtab"), null, "nothing on about:");
 }
 
 function testPlaceUrlbar(): void {
@@ -214,6 +266,40 @@ function testTrCount(): void {
     "ru one",
   );
   assertEquals(trCount(2, "{n} tab", "{n} tabs", "ar"), "لسانان", "ar two");
+}
+
+function testReleaseClosingTab(): void {
+  const set: string[] = [];
+  const part = (name: string) => ({
+    style: {
+      setProperty: (k: string, v: string, p: string) =>
+        set.push(`${name} ${k}:${v} ${p}`),
+    },
+  });
+  const cancelled: string[] = [];
+  const tab = {
+    flushed: 0,
+    querySelectorAll: () => [part("background"), part("close")],
+    getBoundingClientRect() {
+      this.flushed++;
+    },
+    getAnimations: () => [
+      { effect: { target: "background" }, cancel: () => cancelled.push("bg") },
+      { effect: { target: tab }, cancel: () => cancelled.push("own") },
+    ],
+  };
+  releaseClosingTab(tab);
+  assertEquals(
+    set.join(" | "),
+    "background transition:none important | close transition:none important",
+    "every part loses its transitions",
+  );
+  assertEquals(tab.flushed, 1, "one style flush before the removal");
+  assertEquals(
+    cancelled.join(","),
+    "bg",
+    "the parts' animations go, the tab's stay",
+  );
 }
 
 function testSleepingTitle(): void {
@@ -305,7 +391,7 @@ function testAnimationAndSpaceKeys(): void {
     "hune-key-space-next,hune-key-space-prev,hune-key-space-new",
     "space keys",
   );
-  assertEquals(SPACE_KEYS[2].keycode, "VK_SPACE", "Ctrl+Shift+Space");
+  assertEquals(SPACE_KEYS[2].key, " ", "Ctrl+Shift+Space");
   assertEquals(SPACE_KEYS[2].modifiers, "accel,shift", "new space");
   assertEquals(SPACE_KEYS[0].modifiers, "accel,alt", "Ctrl+Alt+arrows");
 }
@@ -347,31 +433,33 @@ function testLayoutMenuChoices(): void {
   assertEquals(compactChoice(true, "left", true), "sidebar", "compact wins");
   assertEquals(parseUrlbarPosition("sidebar"), "sidebar", "address side");
   assertEquals(parseUrlbarPosition("bottom"), "top", "unknown: on top");
-  assertEquals(parseTopbarMode("hidden"), "hidden", "hidden");
+  assertEquals(parseTopbarMode("reduced"), "reduced", "reduced");
+  assertEquals(parseTopbarMode("hidden"), "normal", "gone: migrated before");
   assertEquals(parseTopbarMode("slim"), "normal", "unknown: normal");
 }
 
 function testSidebarHead(): void {
+  for (const shape of ["full", "icons", "hidden"] as const) {
+    assertEquals(
+      JSON.stringify(sidebarHead("top", shape)),
+      '{"buttons":[],"urlbar":false,"search":null,"marks":false}',
+      `address on top, sidebar ${shape}: nothing moves`,
+    );
+  }
   assertEquals(
-    JSON.stringify(sidebarHead("top", "hidden")),
-    '{"buttons":[],"urlbar":false}',
-    "address on top: the head is empty, whatever the top bar mode",
+    JSON.stringify(sidebarHead("sidebar", "full")),
+    '{"buttons":[],"urlbar":true,"search":null,"marks":true}',
+    "full sidebar: the field heads it, the bookmarks rise into the top row",
   );
   assertEquals(
-    JSON.stringify(sidebarHead("sidebar", "normal")),
-    '{"buttons":[],"urlbar":true}',
-    "address in the sidebar, top bar normal",
+    JSON.stringify(sidebarHead("sidebar", "icons")),
+    '{"buttons":["hune-sidebar-search"],"urlbar":true,"search":"column","marks":true}',
+    "icons only: search first in the column, the field away",
   );
   assertEquals(
-    JSON.stringify(sidebarHead("sidebar", "reduced")),
-    '{"buttons":[],"urlbar":true}',
-    "reduced: the buttons stay on top",
-  );
-  const hidden = sidebarHead("sidebar", "hidden");
-  assertEquals(
-    hidden.buttons.join(),
-    "sidebar-button,back-button,forward-button,stop-reload-button,PanelUI-menu-button",
-    "top bar hidden: toggle, back, forward, reload, menu move to the head",
+    JSON.stringify(sidebarHead("sidebar", "hidden")),
+    '{"buttons":[],"urlbar":true,"search":"bar","marks":true}',
+    "sidebar hidden by compact: search in the top bar after the navigation",
   );
 }
 
@@ -387,6 +475,53 @@ function testSpaceKeys(): void {
   assertEquals(spaceShortcut(8), "Ctrl+9", "ninth");
   assertEquals(spaceShortcut(9), "", "no key past nine");
   assertEquals(spaceShortcut(1, true), "⌘2", "macOS");
+}
+
+function testSidebarButtonMenu(): void {
+  const inside = {
+    closest: (sel: string) => sel === "#sidebar-button" ? {} : null,
+  };
+  const outside = { closest: () => null };
+  assertEquals(sidebarButtonOf(null), null, "#104 : no target");
+  assertEquals(sidebarButtonOf(outside), null, "#104 : another button");
+  assertEquals(
+    sidebarButtonOf(inside) !== null,
+    true,
+    "#104 : the sidebar button opens the layout menu",
+  );
+}
+
+function testTabMenuOrder(): void {
+  const all = TAB_MENU_GROUPS.flat();
+  const order = tabMenuOrder(all);
+  const sep = (id: string) => id.startsWith(TAB_SEPARATOR_PREFIX);
+  assertEquals(
+    order.filter(sep).length,
+    3,
+    "#104 : four groups, three lines between them",
+  );
+  assertEquals(
+    order.filter((id) => !sep(id)).join(),
+    all.join(),
+    "#104 : the groups' order",
+  );
+  assertEquals(
+    tabMenuOrder([
+      "context_closeTab",
+      "context_reloadTab",
+      "context_bookmarkTab",
+    ])
+      .join(),
+    ["context_reloadTab", TAB_SEPARATOR_PREFIX + "3", "context_closeTab"]
+      .join(),
+    "#104 : a group with nothing in it leaves no line, unnamed entries stay out",
+  );
+  assertEquals(tabMenuOrder([]).length, 0, "#104 : an empty menu");
+  assertEquals(
+    new Set(all).size,
+    all.length,
+    "#104 : an entry is in one place only",
+  );
 }
 
 function testLayoutMenuTarget(): void {
@@ -437,15 +572,220 @@ function testInlineSpan(): void {
   assertEquals(place.width, 618, "right to left: 80 % of the room (RC12)");
 }
 
+// A window and documents that record what leaveFullScreen does to them.
+function fullScreenFakes(opts: {
+  window?: boolean;
+  page?: boolean;
+  own?: boolean;
+  slowExit?: boolean;
+}) {
+  const log: string[] = [];
+  const listeners = new Map<string, () => void>();
+  const exitDoc = (name: string, d: { fullscreenElement: unknown }) => ({
+    get fullscreenElement() {
+      return d.fullscreenElement;
+    },
+    exitFullscreen: () => {
+      log.push(`${name} exit`);
+      d.fullscreenElement = null;
+      return opts.slowExit ? new Promise<void>(() => {}) : Promise.resolve();
+    },
+  });
+  const page = exitDoc("page", { fullscreenElement: opts.page ? {} : null });
+  const own = exitDoc("own", { fullscreenElement: opts.own ? {} : null });
+  let full = opts.window === true;
+  const win = {
+    get fullScreen() {
+      return full;
+    },
+    set fullScreen(v: boolean) {
+      log.push(`window ${v}`);
+      full = v;
+      // Gecko reports the change a moment later, after Firefox has shown the toolbars.
+      setTimeout(() => listeners.get("fullscreen")?.(), 5);
+    },
+    gBrowser: { selectedBrowser: { contentDocument: page } },
+    addEventListener: (t: string, l: () => void) => listeners.set(t, l),
+    removeEventListener: (t: string) => listeners.delete(t),
+    setTimeout: (h: () => void, ms: number) =>
+      setTimeout(h, ms) as unknown as number,
+    clearTimeout: (id: number) => clearTimeout(id),
+  };
+  return { win, own, log, listeners };
+}
+
+async function testLeaveFullScreen(): Promise<void> {
+  // #137: the page's full screen first, then the window's, each awaited.
+  const both = fullScreenFakes({ window: true, page: true });
+  const t0 = performance.now();
+  await leaveFullScreen(both.win, both.own);
+  assertEquals(
+    both.log.join(","),
+    "page exit,window false",
+    "page first, then window",
+  );
+  assertEquals(both.win.fullScreen, false, "window left");
+  assertEquals(both.listeners.size, 0, "fullscreen listener removed");
+  assertEquals(
+    performance.now() - t0 < 400,
+    true,
+    "did not wait for the timeout",
+  );
+
+  const own = fullScreenFakes({ own: true });
+  await leaveFullScreen(own.win, own.own);
+  assertEquals(
+    own.log.join(","),
+    "own exit",
+    "the chrome document's own full screen",
+  );
+
+  const none = fullScreenFakes({});
+  await leaveFullScreen(none.win, none.own);
+  assertEquals(none.log.length, 0, "nothing to leave, nothing done");
+
+  const refused = fullScreenFakes({ window: true });
+  Object.defineProperty(refused.win, "fullScreen", {
+    get: () => true,
+    set: () => {
+      throw new Error("not allowed");
+    },
+  });
+  await leaveFullScreen(refused.win, refused.own);
+  assertEquals(refused.listeners.size, 0, "a refused exit resolves at once");
+
+  const stuck = fullScreenFakes({ page: true, slowExit: true });
+  const t1 = performance.now();
+  await leaveFullScreen(stuck.win, stuck.own);
+  assertEquals(
+    performance.now() - t1 >= EXIT_WAIT_MS - 50,
+    true,
+    "an exit that never answers is waited for at most EXIT_WAIT_MS",
+  );
+}
+
+function testInFullScreen(): void {
+  const doc = (p: boolean) => fullScreenFakes({ page: p });
+  const a = doc(true);
+  assertEquals(
+    inPageFullScreen(a.win, a.own),
+    true,
+    "page",
+  );
+  assertEquals(
+    inFullScreen(a.win, a.own),
+    true,
+    "page counts",
+  );
+  const w = fullScreenFakes({ window: true });
+  assertEquals(
+    inPageFullScreen(w.win, w.own),
+    false,
+    "window only",
+  );
+  assertEquals(
+    inFullScreen(w.win, w.own),
+    true,
+    "window counts",
+  );
+  const n = fullScreenFakes({});
+  assertEquals(
+    inFullScreen(n.win, n.own),
+    false,
+    "neither",
+  );
+}
+
+function testPaletteKey(): void {
+  assertEquals(paletteKey(true, false), "open", "palette on, window");
+  assertEquals(
+    paletteKey(true, true),
+    "leave-then-open",
+    "palette on, full screen",
+  );
+  assertEquals(paletteKey(false, false), "firefox", "palette off, window");
+  assertEquals(paletteKey(false, true), "firefox", "palette off, full screen");
+}
+
+function testFaviconBox(): void {
+  // Tabbrowser rasterizes an SVG favicon at floor(16 x dpr) device px: the
+  // box is that size in css px, so the raster is drawn 1:1.
+  assertEquals(faviconBox(1), "16px", "100 %");
+  assertEquals(faviconBox(1.25), "16px", "125 %");
+  assertEquals(faviconBox(1.5), "16px", "150 %");
+  assertEquals(faviconBox(2), "16px", "200 %");
+  assertEquals(faviconBox(0.9), "15.555555555555555px", "90 %");
+  assertEquals(faviconBox(0.875), "16px", "87.5 %");
+  assertEquals(faviconBox(1.1), "15.454545454545453px", "110 %");
+  // The device px are whole numbers whatever the ratio.
+  for (const dpr of [0.9, 1, 1.1, 1.25, 1.5, 1.75, 2]) {
+    const device = parseFloat(faviconBox(dpr)) * dpr;
+    assertEquals(Math.abs(device - Math.round(device)) < 1e-9, true, `${dpr}`);
+  }
+  assertEquals(faviconBox(0), "16px", "no ratio");
+  assertEquals(faviconBox(Number.NaN), "16px", "unknown ratio");
+}
+
+function testToastDuration(): void {
+  assertEquals(toastDuration({}), TOAST_MS, "a message");
+  assertEquals(
+    toastDuration({ action: { label: "Undo", run: () => {} } }),
+    TOAST_ACTION_MS,
+    "a message with a button stays longer",
+  );
+  assertEquals(
+    toastDuration({
+      action: { label: "Reset", run: () => {} },
+      ms: TOAST_BRIEF_MS,
+    }),
+    TOAST_BRIEF_MS,
+    "the zoom message is brief",
+  );
+}
+
+function testToastPlacement(): void {
+  const on = toastPlacement(
+    { left: 300, width: 1000, bottom: 760 },
+    { width: 1366, height: 768 },
+  );
+  assertEquals(on.centre, 800, "centred on the card");
+  assertEquals(on.fromBottom, 8 + TOAST_GAP, "a gap above its bottom edge");
+  const none = toastPlacement(null, { width: 1000, height: 600 });
+  assertEquals(none.centre, 500, "no card yet: the window's middle");
+  assertEquals(none.fromBottom, TOAST_GAP, "and the same gap");
+}
+
+async function testOneToastPlace(): Promise<void> {
+  // Copy and tabs closed no longer draw their own notes: one place, one id.
+  const here = (p: string) => new URL(p, import.meta.url);
+  const copy = await Deno.readTextFile(here("../../hune-copy/index.ts"));
+  const undo = await Deno.readTextFile(here("../../hune-tabs/undo.ts"));
+  for (const [name, src] of [["hune-copy", copy], ["undo", undo]]) {
+    assert(src.includes("showToast("), `${name} speaks through showToast`);
+    assert(
+      !src.includes("createElementNS"),
+      `${name} draws no toast of its own`,
+    );
+  }
+}
+
 export async function runAllTests(): Promise<void> {
   const tests: TestCase[] = [
     { name: "inlineSpan (right to left)", fn: testInlineSpan },
+    { name: "toast duration", fn: testToastDuration },
+    { name: "toast placement", fn: testToastPlacement },
+    { name: "one place for confirmations", fn: testOneToastPlace },
+    { name: "leaveFullScreen", fn: testLeaveFullScreen },
+    { name: "inFullScreen", fn: testInFullScreen },
+    { name: "paletteKey", fn: testPaletteKey },
+    { name: "favicon box at a device pixel ratio", fn: testFaviconBox },
     { name: "parseMode", fn: testParseMode },
     { name: "resolveTheme", fn: testResolveTheme },
     { name: "nextMode", fn: testNextMode },
     { name: "earlierSleepers", fn: testEarlierSleepers },
     { name: "trCount", fn: testTrCount },
-    { name: "compact shortcut", fn: testCompactShortcut },
+    { name: "compact mode", fn: testCompactMode },
+    { name: "accelerator per system", fn: testAccelKey },
     { name: "day groups", fn: testDayGroups },
     { name: "locale", fn: testLocale },
     { name: "placeUrlbar", fn: testPlaceUrlbar },
@@ -456,6 +796,11 @@ export async function runAllTests(): Promise<void> {
     },
     { name: "placeUrlbar stays in the card", fn: testUrlbarStaysInCard },
     { name: "CA-01 : layout menu target", fn: testLayoutMenuTarget },
+    {
+      name: "#104 : the sidebar button opens the layout menu",
+      fn: testSidebarButtonMenu,
+    },
+    { name: "#104 : the tab menu's four groups", fn: testTabMenuOrder },
     { name: "sleepingTitle", fn: testSleepingTitle },
     { name: "parseShortcuts", fn: testParseShortcuts },
     {
@@ -478,6 +823,11 @@ export async function runAllTests(): Promise<void> {
     {
       name: "CA-01 : Ctrl+1 to Ctrl+9 go to a space, shown on its dot",
       fn: testSpaceKeys,
+    },
+    {
+      name:
+        "#203 : a closing tab's parts lose their transitions, so the tab is freed",
+      fn: testReleaseClosingTab,
     },
   ];
   await runTests("huneTheme.test.ts", tests);

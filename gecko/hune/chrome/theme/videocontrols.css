@@ -1,0 +1,49 @@
+/* A page's video and audio controls in Hune's colours. This is not a sheet
+ * of its own: hune/apply.ts appends it to the engine's videocontrols.css,
+ * which the engine loads inside the controls' own shadow tree. Every rule
+ * starts at :host(video, audio), the element that owns that tree: a page
+ * cannot attach a shadow tree to a video or an audio element, so no element
+ * of a page can match, whatever its classes. Over a video the controls stay
+ * dark, day and night: the bar in Hune's night, the progress in dusk, orange
+ * by day and violet at night. Skipped in forced colours (high contrast) so
+ * the system colours stay. The window's tokens (tokens.css) do not reach
+ * this document, so the values are written here: the played part is
+ * tokens.css's --dusk (day #E0763A, night #A99BE6), the bar the night frame
+ * (18, 16, 22), the day subtitle --sp-dusk #F3D2BC. The other tones have no
+ * token: the thumb's hover and press (#F0A070 and #C8632B by day, #BDB2EE
+ * and #8F7FD4 at night) and the night subtitle (#BDB2EE). The content colour
+ * scheme follows Hune's theme. Measured by the QA check `theme-media`. */
+@media not (forced-colors: active) {
+  :host(:is(video, audio)) .videocontrols .controlBar {
+    background-color: rgba(18, 16, 22, .82) !important;
+  }
+  :host(:is(video, audio)) .videocontrols .progressBar::-moz-progress-bar {
+    background-color: #E0763A !important;
+  }
+  :host(:is(video, audio)) .videocontrols :is(.scrubber, .volumeControl):hover::-moz-range-thumb {
+    background-color: #F0A070 !important;
+  }
+  :host(:is(video, audio)) .videocontrols :is(.scrubber, .volumeControl):active::-moz-range-thumb {
+    background-color: #C8632B !important;
+  }
+  :host(:is(video, audio)) .videocontrols .textTrackList > .textTrackItem[aria-checked="true"] {
+    color: #F3D2BC !important;
+  }
+  :host(:is(video, audio)) .videocontrols .clickToPlay {
+    background-color: rgba(18, 16, 22, .85) !important;
+  }
+  @media (prefers-color-scheme: dark) {
+    :host(:is(video, audio)) .videocontrols .progressBar::-moz-progress-bar {
+      background-color: #A99BE6 !important;
+    }
+    :host(:is(video, audio)) .videocontrols :is(.scrubber, .volumeControl):hover::-moz-range-thumb {
+      background-color: #BDB2EE !important;
+    }
+    :host(:is(video, audio)) .videocontrols :is(.scrubber, .volumeControl):active::-moz-range-thumb {
+      background-color: #8F7FD4 !important;
+    }
+    :host(:is(video, audio)) .videocontrols .textTrackList > .textTrackItem[aria-checked="true"] {
+      color: #BDB2EE !important;
+    }
+  }
+}
