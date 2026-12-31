@@ -20,7 +20,7 @@ case $dir in
     exit 1
     ;;
 esac
-[ -x "$dir/hune-bin" ] || { echo "hune-bin not found in $dir" >&2; exit 1; }
+[ -x "$dir/hune" ] || { echo "hune not found in $dir" >&2; exit 1; }
 
 stamp() {
   if [ -L "$1" ]; then
@@ -62,8 +62,7 @@ put() {
 while IFS= read -r line; do
   case $line in
     "Exec=hune "*)
-      printf 'Exec="%s/hune-bin" --name %s --class %s %s\n' \
-        "$dir" "$id" "$id" "${line#Exec=hune }"
+      printf 'Exec="%s/hune" %s\n' "$dir" "${line#Exec=hune }"
       ;;
     *) printf '%s\n' "$line" ;;
   esac
@@ -77,7 +76,7 @@ for icon in "$dir"/browser/chrome/icons/default/default*.png; do
   put "$data/icons/hicolor/${size}x$size/apps/$id.png" file <"$icon"
 done
 
-put "$HOME/.local/bin/hune" link "$dir/hune-bin"
+put "$HOME/.local/bin/hune" link "$dir/hune"
 
 cp -- "$made" "$receipt"
 echo "Hune is in the applications menu. Remove it with $dir/uninstall.sh"

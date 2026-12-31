@@ -114,6 +114,16 @@ jobs:
           deno run -A hune/linux.ts
           echo "tarball=$(cat _dist/hune-package/linux-package-name.txt)" >> "$GITHUB_OUTPUT"
 
+      # The real browser through the tarball's command, in an empty home: the
+      # profile in ~/.hune and no ~/Hune next to it.
+      - name: The hune command leaves no ~/Hune
+        run: |
+          home="$(mktemp -d)"
+          HOME="$home" MOZ_CRASHREPORTER_DISABLE=1 timeout 120 _dist/hune-package/linux/Hune/hune --headless --no-remote --screenshot "$home/shot.png" about:blank
+          ls -A "$home"
+          test -f "$home/.hune/profiles.ini"
+          test ! -e "$home/Hune"
+
       # One artifact, the layout kept: the Flatpak manifest reads the
       # tarball in the folder above it.
       - uses: actions/upload-artifact@v4

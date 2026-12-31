@@ -43,8 +43,8 @@ touches a file it did not create, nor the profile.
   `floorp-bin`). `hune-bin` is the rebranded one (`apply.ts`,
   `rebrandLauncher`). The second cannot be named `hune` while the folder is
   being built, because `hune/` is the folder of Hune's own resources until
-  `omni.ja` holds it: `linux.ts` adds `hune` as a link to `hune-bin` in the
-  packed folder.
+  `omni.ja` holds it: `linux.ts` adds `hune`, a script that starts
+  `hune-bin` (`hune/linux/hune`), to the packed folder.
 - **Window icons.** GTK reads `browser/chrome/icons/default/default<size>.png`
   from the disk, never from `browser/omni.ja`. `omni.ts` keeps that folder
   loose on Linux (`LINUX_LOOSE`), as Mozilla's own packages do; without it an
@@ -126,7 +126,7 @@ next to it: the form a Flathub submission needs.
 Checked on 2026-12-14 (WSL, AlmaLinux 10, Firefox 162 runtime, no display):
 `package.ts --target linux` builds (no file name says Firefox or Floorp, 0
 visible string left in 12 languages); the tarball holds `hune-bin` as
-executable, the `hune` link and the loose window icons; `Hune/hune
+executable, the `hune` command and the loose window icons; `Hune/hune
 --headless --screenshot` starts and puts its profile in `~/.hune`;
 `hune/smoke.ts` and `hune/session-smoke.ts --target linux` pass (page,
 settings, 0 console error, clean quit); the Flatpak sources are complete
@@ -140,15 +140,19 @@ the name in the dock and the applications menu, a link opened from another
 program while Hune runs, the default browser switch, a download, a video
 with sound.
 
-Seen on the way, not looked into: each start creates an empty `~/Hune`
-folder next to `~/.hune`. In the Flatpak it lands in the sandbox's own home
-and is not kept.
+A start of `hune-bin` alone creates an empty `~/Hune` next to `~/.hune`: the
+runtime's compiled profile name is `Hune`, and Gecko takes that folder, which
+it creates, as the sign that the profile is `~/.hune`
+(`nsXREDirProvider::GetLegacyOrXDGHomePath`; never delete it while Hune
+runs). The tarball's `hune` command sets `MOZ_LEGACY_HOME=1`, which gives
+`~/.hune` without it. In the Flatpak the folder lands in the sandbox's own
+home and is not kept.
 
 This is part of issue #36 ("Linux and macOS builds"). Its Linux list: the
 desktop file, the icon and the default browser are checked (above); the
 package is not attached to a release yet (point 3 below). The issue names
 the portable zip; the tarball is the file to publish, because the zip loses
-the executable bits and the `hune` link.
+the executable bits and the `hune` command.
 
 Not checked, in the order to do it:
 

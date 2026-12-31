@@ -1,0 +1,15 @@
+#!/bin/sh
+# SPDX-License-Identifier: MPL-2.0
+#
+# The `hune` command of the tarball.
+#
+# MOZ_LEGACY_HOME: the profile is in ~/.hune either way, but without it Gecko
+# first creates an empty ~/Hune (the compiled profile name, verbatim) and then
+# takes that folder as the sign that the dotted one is in use
+# (nsXREDirProvider::GetLegacyOrXDGHomePath). MOZ_APP_LAUNCHER: the command
+# Gecko's shell service registers and looks for as the default browser.
+# --name and --class: the windows match the desktop entry install.sh writes.
+dir=$(dirname -- "$(readlink -f -- "$0")")
+export MOZ_LEGACY_HOME=1
+export MOZ_APP_LAUNCHER="$dir/hune"
+exec "$dir/hune-bin" --name app.hunebrowser.Hune --class app.hunebrowser.Hune "$@"

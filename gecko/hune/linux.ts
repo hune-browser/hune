@@ -4,7 +4,7 @@
 // (_dist/hune-package/linux/Hune). Nothing is compiled.
 //
 //   1. the base: Hune-<version>-linux-x86_64.tar.xz, the folder with its
-//      permissions, a `hune` command (a link to hune-bin) and install.sh /
+//      permissions, a `hune` command (hune/linux/hune) and install.sh /
 //      uninstall.sh (menu entry, icon and command for the current user);
 //   2. the Flatpak sources, _dist/hune-package/flatpak/: the manifest
 //      (hune/linux/app.hunebrowser.Hune.yml) pointing at that tarball by
@@ -125,21 +125,18 @@ export function folderFaults(dir: string): string[] {
   }
   // Hune's resource folder, hune/, is inside omni.ja in a packed folder:
   // the name is free for the command.
-  const link = path.join(dir, "hune");
-  if (existsSync(link) && !Deno.lstatSync(link).isSymlink) {
-    faults.push("hune is not a link: package without --no-omni");
+  const command = path.join(dir, "hune");
+  if (existsSync(command) && Deno.statSync(command).isDirectory) {
+    faults.push("hune is a folder: package without --no-omni");
   }
   return faults;
 }
 
-/** The `hune` command of the tarball: a link to hune-bin, next to it. */
-export function addCommand(dir: string): boolean {
-  const link = path.join(dir, "hune");
-  try {
-    if (Deno.lstatSync(link).isSymlink) return false;
-  } catch { /* not there yet */ }
-  Deno.symlinkSync("hune-bin", link);
-  return true;
+/** The `hune` command of the tarball: the script that starts hune-bin. */
+export function addCommand(dir: string): void {
+  const command = path.join(dir, "hune");
+  Deno.copyFileSync(path.join(LINUX, "hune"), command);
+  if (Deno.build.os !== "windows") Deno.chmodSync(command, 0o755);
 }
 
 /**
@@ -262,7 +259,7 @@ async function main(): Promise<void> {
   ).version;
   const date = arg("--date") ?? new Date().toISOString().slice(0, 10);
 
-  if (addCommand(source)) log("command: hune -> hune-bin");
+  addCommand(source);
   addInstaller(source);
   Deno.mkdirSync(out, { recursive: true });
   const tarball = tarballName(version);
