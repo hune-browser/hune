@@ -168,11 +168,14 @@ class FakeEl {
 }
 
 async function runPage(
-  stub: "allow" | "deny",
+  stub: "allow" | "deny" | "",
   source?: string,
   // What Gecko's Windows prompt resolves to: [confirmed, no password, …].
   windows: boolean[] = [false, false],
   primary = false,
+  os = "WINNT",
+  // Whether the user types the primary password, or cancels its prompt.
+  typed = true,
 ) {
   const log = {
     copied: [] as string[],
@@ -181,6 +184,7 @@ async function runPage(
     flashed: [] as unknown[],
     board: "",
     prompts: 0,
+    primaryPrompts: 0,
     removed: [] as string[],
     modified: [] as string[],
   };
@@ -253,7 +257,22 @@ async function runPage(
     nsIClipboard: { kGlobalClipboard: 0 },
     nsIOSReauthenticator: {},
   });
+  const token = {
+    hasPassword: primary,
+    isLoggedIn: true,
+    logout() {
+      this.isLoggedIn = false;
+      return Promise.resolve();
+    },
+    login() {
+      log.primaryPrompts++;
+      if (!typed) return Promise.reject(new Error("cancelled"));
+      this.isLoggedIn = true;
+      return Promise.resolve();
+    },
+  };
   set("Cc", {
+    "@mozilla.org/security/internalkeytoken;1": { createInstance: () => token },
     "@mozilla.org/security/osreauthenticator;1": {
       getService: () => ({
         asyncReauthenticateUser: () => {
@@ -291,6 +310,7 @@ async function runPage(
     }),
   });
   set("Services", {
+    appinfo: { OS: os },
     prefs: {
       getStringPref: (k: string, d: string) =>
         k === "hune.test.reauth" ? stub : d,
@@ -392,6 +412,75 @@ Deno.test("CA-01 : passwords page, sign-in accepted: reveal, copy, edit and expo
     assertEquals(page.log.exported, 1);
   } finally {
     page.restore();
+  }
+});
+
+/** Reveals, copies and exports, with no test stub in the way. */
+async function useSecrets(os: string, primary: boolean, typed = true) {
+  const page = await runPage("", undefined, [false, false], primary, os, typed);
+  try {
+    await page.buttons.get("Show")!();
+    const shown = plain(page.all).length;
+    await page.buttons.get("Copy the password")!();
+    await page.buttons.get("Edit")!();
+    await page.items.get("Export to a CSV file…")!.handlers.click?.();
+    await tick();
+    return {
+      shown,
+      anywhere: plain(page.all).length,
+      copied: page.log.copied,
+      exported: page.log.exported,
+      system: page.log.prompts,
+      primary: page.log.primaryPrompts,
+    };
+  } finally {
+    page.restore();
+  }
+}
+
+Deno.test("#155 Linux without a primary password: no system sign-in, the password is used", async () => {
+  const r = await useSecrets("Linux", false);
+  assertEquals([r.shown, r.copied, r.exported], [1, ["s3cret"], 1]);
+  assertEquals([r.system, r.primary], [0, 0]);
+});
+
+Deno.test("#155 Linux with a primary password: it is asked first", async () => {
+  const r = await useSecrets("Linux", true);
+  assertEquals([r.shown, r.copied, r.exported], [1, ["s3cret"], 1]);
+  // Once: the five minutes of a sign-in hold as elsewhere.
+  assertEquals([r.system, r.primary], [0, 1]);
+});
+
+Deno.test("#155 Linux, primary password refused: nothing is shown, copied or exported", async () => {
+  const page = await runPage(
+    "",
+    undefined,
+    [false, false],
+    true,
+    "Linux",
+    false,
+  );
+  try {
+    await page.buttons.get("Show")!();
+    await page.items.get("Export to a CSV file…")!.handlers.click?.();
+    await tick();
+    assertEquals(page.log.primaryPrompts, 2, "asked each time");
+    assertEquals(plain(page.all).length, 0);
+    assertEquals(page.log.copied, []);
+    assertEquals(page.log.exported, 0);
+    assertEquals(page.items.has("Your passwords are locked"), true);
+  } finally {
+    page.restore();
+  }
+});
+
+Deno.test("#155 Windows and macOS refused: no fallback, with or without a primary password", async () => {
+  for (const os of ["WINNT", "Darwin"]) {
+    for (const primary of [false, true]) {
+      const r = await useSecrets(os, primary);
+      assertEquals([r.anywhere, r.copied, r.exported], [0, [], 0], os);
+      assertEquals([r.system, r.primary], [4, 0], os);
+    }
   }
 });
 

@@ -4,7 +4,8 @@
 // (_dist/hune-package/linux/Hune). Nothing is compiled.
 //
 //   1. the base: Hune-<version>-linux-x86_64.tar.xz, the folder with its
-//      permissions and a `hune` command (a link to hune-bin);
+//      permissions, a `hune` command (hune/linux/hune) and install.sh /
+//      uninstall.sh (menu entry, icon and command for the current user);
 //   2. the Flatpak sources, _dist/hune-package/flatpak/: the manifest
 //      (hune/linux/app.hunebrowser.Hune.yml) pointing at that tarball by
 //      SHA-256, the command, the desktop entry, the AppStream data with this
@@ -38,6 +39,13 @@ export const ICON_SIZES = [16, 24, 32, 48, 64, 128, 256];
 
 /** Files of hune/linux/ copied next to the manifest as they are. */
 export const FLATPAK_FILES = ["hune.sh", `${APP_ID}.desktop`];
+
+/** Files of hune/linux/ shipped inside the tarball's folder. */
+export const TARBALL_FILES = [
+  "install.sh",
+  "uninstall.sh",
+  `${APP_ID}.desktop`,
+];
 
 /** What must be executable in the folder; the rest of the modes come from the runtime. */
 export const EXECUTABLES = ["hune-bin"];
@@ -117,21 +125,33 @@ export function folderFaults(dir: string): string[] {
   }
   // Hune's resource folder, hune/, is inside omni.ja in a packed folder:
   // the name is free for the command.
-  const link = path.join(dir, "hune");
-  if (existsSync(link) && !Deno.lstatSync(link).isSymlink) {
-    faults.push("hune is not a link: package without --no-omni");
+  const command = path.join(dir, "hune");
+  if (existsSync(command) && Deno.statSync(command).isDirectory) {
+    faults.push("hune is a folder: package without --no-omni");
   }
   return faults;
 }
 
-/** The `hune` command of the tarball: a link to hune-bin, next to it. */
-export function addCommand(dir: string): boolean {
-  const link = path.join(dir, "hune");
-  try {
-    if (Deno.lstatSync(link).isSymlink) return false;
-  } catch { /* not there yet */ }
-  Deno.symlinkSync("hune-bin", link);
-  return true;
+/** The `hune` command of the tarball: the script that starts hune-bin. */
+export function addCommand(dir: string): void {
+  const command = path.join(dir, "hune");
+  Deno.copyFileSync(path.join(LINUX, "hune"), command);
+  if (Deno.build.os !== "windows") Deno.chmodSync(command, 0o755);
+}
+
+/**
+ * The scripts that add the unpacked folder to the desktop, and the entry
+ * they install. They are part of the package: nothing is written in the
+ * folder once it is installed (the updater refuses unknown files).
+ */
+export function addInstaller(dir: string): void {
+  for (const name of TARBALL_FILES) {
+    const file = path.join(dir, name);
+    Deno.copyFileSync(path.join(LINUX, name), file);
+    if (Deno.build.os !== "windows") {
+      Deno.chmodSync(file, name.endsWith(".sh") ? 0o755 : 0o644);
+    }
+  }
 }
 
 async function sha256(file: string): Promise<string> {
@@ -239,7 +259,8 @@ async function main(): Promise<void> {
   ).version;
   const date = arg("--date") ?? new Date().toISOString().slice(0, 10);
 
-  if (addCommand(source)) log("command: hune -> hune-bin");
+  addCommand(source);
+  addInstaller(source);
   Deno.mkdirSync(out, { recursive: true });
   const tarball = tarballName(version);
   const file = path.join(out, tarball);

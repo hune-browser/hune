@@ -93,6 +93,10 @@ jobs:
       - name: Format, lint and types first
         run: deno run -A hune/check.ts --only format,lint,types
 
+      # The tests that need executable bits and links (skipped on Windows).
+      - name: Linux packaging tests
+        run: deno test -A hune/linux_test.ts
+
       - name: Build UI and package
         run: deno run -A hune/package.ts --target linux
 
@@ -109,6 +113,10 @@ jobs:
         run: |
           deno run -A hune/linux.ts
           echo "tarball=$(cat _dist/hune-package/linux-package-name.txt)" >> "$GITHUB_OUTPUT"
+
+      # The real browser through the tarball's command, in an empty home.
+      - name: The hune command (no ~/Hune, a clean environment, default browser)
+        run: deno run -A hune/linux-env-check.ts
 
       # One artifact, the layout kept: the Flatpak manifest reads the
       # tarball in the folder above it.

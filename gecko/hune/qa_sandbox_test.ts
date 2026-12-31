@@ -298,6 +298,7 @@ const NOT_A_BROWSER: Record<string, Record<string, string>> = {
   "qa.ts": { "cmd[0]": "`qa.ts step`: CI steps that are not browsers" },
   "codemap.ts": { '"gh"': "lists open issues for the code map" },
   "linux.ts": { "cmd": "tar: packs the Linux folder" },
+  "linux-env-check.ts": { '"sh"': "runs the package's install.sh" },
   "codemap-health.ts": {
     '"gh"': "lists open issues for the code map",
     '"git"': "reads which commits changed the files of TOUCHED.md",

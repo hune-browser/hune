@@ -12,6 +12,12 @@
 // leaves that helper out (hune/apply.ts, UNUSED_FILES), so the call fails.
 // Checking whether Hune is the default still uses the shell service.
 //
+// Linux and macOS have no registration: Gecko's ShellService sets the
+// default there (GIO's mimeapps.list, which matches the desktop entry whose
+// command is this binary; macOS asks the user to confirm). A Flatpak cannot
+// set the host's default from its sandbox: the user picks Hune in the
+// system's own settings.
+//
 // The registration's document icons are also put right here at launch
 // (fixFileIcons): only the installer writes them, an in-app update does not.
 
@@ -63,6 +69,39 @@ function notifyFileTypesChanged() {
 }
 
 let shellPatched = false;
+let environmentCleaned = false;
+
+/**
+ * Linux: what the tarball's `hune` command (hune/linux/hune) sets for this
+ * Gecko alone leaves the environment, so programs opened from Hune do not get
+ * it (a Firefox would look for its profile elsewhere, and take `hune` for its
+ * own command). Put back for a restart. Gecko asks for MOZ_LEGACY_HOME again
+ * only to make folders it does not have yet: without it the profile's paths
+ * stay the same, an empty ~/Hune is the worst it can do.
+ */
+function cleanEnvironment() {
+  if (environmentCleaned || lazy.AppConstants.platform !== "linux") return;
+  environmentCleaned = true;
+  const env = Services.env;
+  const mine = [];
+  if (env.get("HUNE_LEGACY_HOME")) {
+    mine.push("MOZ_LEGACY_HOME", "HUNE_LEGACY_HOME");
+  }
+  const command = Services.dirsvc.get("XREExeF", Ci.nsIFile).parent;
+  command.append("hune");
+  if (env.get("MOZ_APP_LAUNCHER") === command.path) {
+    // The shell service reads it once, when first made: before it goes.
+    Cc["@mozilla.org/browser/shell-service;1"].getService(Ci.nsIShellService);
+    mine.push("MOZ_APP_LAUNCHER");
+  }
+  if (!mine.length) return;
+  const values = mine.map((name) => [name, env.get(name)]);
+  for (const name of mine) env.set(name, "");
+  Services.obs.addObserver((_subject, _topic, data) => {
+    if (data !== "restart") return;
+    for (const [name, value] of values) env.set(name, value);
+  }, "quit-application");
+}
 
 export const HuneDefaultBrowser = {
   /**
@@ -72,6 +111,7 @@ export const HuneDefaultBrowser = {
    * helper; on Windows they open the same Settings page as Hune's pages.
    */
   startup() {
+    cleanEnvironment();
     if (shellPatched || lazy.AppConstants.platform !== "win") return;
     shellPatched = true;
     const { ShellService } = ChromeUtils.importESModule(
@@ -142,9 +182,38 @@ export const HuneDefaultBrowser = {
     return "";
   },
 
+  /** Whether "Make default" can do something in this copy. */
+  canMakeDefault() {
+    if (lazy.AppConstants.platform === "win") return this.registration() !== "";
+    return !Services.env.exists("FLATPAK_ID");
+  },
+
   /**
-   * Opens Settings > Default apps on Hune's entry. Throws when this copy is
-   * not registered: there would be nothing to pick there.
+   * The same, with what came of it; never rejects. "done": Hune is the
+   * default. "asked": the system now asks the user (Windows' Default apps
+   * page, macOS' confirmation), nothing to know yet. "failed": the system
+   * refused or the call failed. "impossible": this copy cannot (a portable
+   * Windows copy, a Flatpak).
+   */
+  async makeDefault() {
+    if (!this.canMakeDefault()) return "impossible";
+    try {
+      await this.openSettings();
+      if (lazy.AppConstants.platform !== "linux") return "asked";
+      const { ShellService } = ChromeUtils.importESModule(
+        "moz-src:///browser/components/shell/ShellService.sys.mjs",
+      );
+      return ShellService.isDefaultBrowser(false, false) ? "done" : "failed";
+    } catch (e) {
+      console.error(`[hune-default] ${e}`);
+      return "failed";
+    }
+  },
+
+  /**
+   * Windows: opens Settings > Default apps on Hune's entry. Elsewhere: asks
+   * the system to make Hune the default. Throws when this copy cannot: not
+   * registered (there would be nothing to pick there), or a Flatpak.
    *
    * The address goes to Windows' own handler for ms-settings: (the external
    * protocol service, which calls ShellExecute), not to explorer.exe as an
@@ -152,6 +221,19 @@ export const HuneDefaultBrowser = {
    * hune.exe, the install's own hune\ folder (bugs-coeur B2).
    */
   openSettings() {
+    if (lazy.AppConstants.platform !== "win") {
+      if (!this.canMakeDefault()) {
+        throw new Error(
+          "a Flatpak cannot set the default: pick Hune in the system's settings",
+        );
+      }
+      const { ShellService } = ChromeUtils.importESModule(
+        "moz-src:///browser/components/shell/ShellService.sys.mjs",
+      );
+      const asked = ShellService.setDefaultBrowser(false);
+      asked.catch((e) => console.error(`[hune-default] ${e}`));
+      return asked;
+    }
     const scope = this.registration();
     if (!scope) {
       throw new Error("this copy of Hune is not installed (no registration)");

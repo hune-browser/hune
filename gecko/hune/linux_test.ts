@@ -10,6 +10,7 @@ import { parse } from "@std/yaml";
 import * as path from "@std/path";
 import {
   addCommand,
+  addInstaller,
   APP_ID,
   FLATPAK_FILES,
   folderFaults,
@@ -68,6 +69,7 @@ Deno.test("linux: the desktop entry names Hune's command, icon and windows", () 
   ) {
     assert(mime.includes(m), m);
   }
+  assert(mime.includes("application/pdf"), "PDF files open with Hune");
   assert(main.get("Categories")!.split(";").includes("WebBrowser"));
   // Every action has its group, with a name and a command.
   for (const id of main.get("Actions")!.split(";").filter(Boolean)) {
@@ -240,15 +242,186 @@ Deno.test({
       // Loose resources (package.ts --no-omni) take the command's name.
       Deno.mkdirSync(path.join(dir, "hune"));
       assertEquals(folderFaults(dir), [
-        "hune is not a link: package without --no-omni",
+        "hune is a folder: package without --no-omni",
       ]);
       Deno.removeSync(path.join(dir, "hune"));
-      assertEquals(addCommand(dir), true);
-      assertEquals(Deno.readLinkSync(path.join(dir, "hune")), "hune-bin");
-      assertEquals(addCommand(dir), false);
+      addCommand(dir);
+      addCommand(dir);
+      assert((Deno.statSync(path.join(dir, "hune")).mode! & 0o111) === 0o111);
       assertEquals(folderFaults(dir), []);
     } finally {
       Deno.removeSync(dir, { recursive: true });
+    }
+  },
+});
+
+/** A packed folder as the tarball holds it, and an empty home. */
+function unpacked(folder = "my apps") {
+  const root = Deno.makeTempDirSync({ prefix: "linux-test-" });
+  // A space in the path, as a home folder may have.
+  const dir = path.join(root, folder, "Hune");
+  const home = path.join(root, "home");
+  const icons = path.join(dir, "browser/chrome/icons/default");
+  Deno.mkdirSync(icons, { recursive: true });
+  Deno.mkdirSync(path.join(home, ".hune"), { recursive: true });
+  Deno.writeTextFileSync(path.join(home, ".hune", "profiles.ini"), "x");
+  Deno.writeTextFileSync(path.join(icons, "default128.png"), "icon");
+  Deno.writeTextFileSync(path.join(dir, "hune-bin"), "x", { mode: 0o755 });
+  addCommand(dir);
+  addInstaller(dir);
+  const run = (script: string) => {
+    const out = new Deno.Command(path.join(dir, script), {
+      clearEnv: true,
+      env: { HOME: home, PATH: Deno.env.get("PATH") ?? "" },
+    }).outputSync();
+    assert(out.success, new TextDecoder().decode(out.stderr));
+    return new TextDecoder().decode(out.stdout);
+  };
+  const at = (rel: string) => path.join(home, rel);
+  const there = (rel: string) => {
+    try {
+      Deno.lstatSync(at(rel));
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  return { root, dir, run, at, there };
+}
+
+const ENTRY = `.local/share/applications/${APP_ID}.desktop`;
+const ICON = `.local/share/icons/hicolor/128x128/apps/${APP_ID}.png`;
+const COMMAND = ".local/bin/hune";
+
+Deno.test({
+  name:
+    "linux: install.sh adds the entry, icon and command; uninstall.sh undoes",
+  ignore: Deno.build.os === "windows",
+  fn() {
+    const { root, dir, run, at, there } = unpacked();
+    try {
+      const before = [...Deno.readDirSync(dir)].map((e) => e.name).sort();
+      run("install.sh");
+      // Twice: its own files are made again, not left as foreign ones.
+      assertEquals(run("install.sh").includes("kept:"), false);
+      const entry = Deno.readTextFileSync(at(ENTRY));
+      const exec = `Exec="${Deno.realPathSync(dir)}/hune" `;
+      assertEquals(entry.split(exec).length, 4, entry);
+      assert(entry.includes("application/pdf"));
+      assertEquals(Deno.readTextFileSync(at(ICON)), "icon");
+      assertEquals(
+        Deno.realPathSync(at(COMMAND)),
+        Deno.realPathSync(path.join(dir, "hune")),
+      );
+      // Nothing is added to Hune's folder.
+      assertEquals(
+        [...Deno.readDirSync(dir)].map((e) => e.name).sort(),
+        before,
+      );
+      run("uninstall.sh");
+      for (const rel of [ENTRY, ICON, COMMAND]) {
+        assertEquals(there(rel), false, rel);
+      }
+      assert(there(".hune/profiles.ini"), "the profile stays");
+      assert(Deno.statSync(path.join(dir, "hune-bin")));
+      run("uninstall.sh");
+    } finally {
+      Deno.removeSync(root, { recursive: true });
+    }
+  },
+});
+
+Deno.test({
+  name: "linux: install.sh and uninstall.sh leave files they did not make",
+  ignore: Deno.build.os === "windows",
+  fn() {
+    const { root, run, at, there } = unpacked();
+    try {
+      Deno.mkdirSync(at(".local/bin"), { recursive: true });
+      Deno.writeTextFileSync(at(COMMAND), "someone else's hune");
+      assert(run("install.sh").includes("kept:"));
+      assertEquals(Deno.readTextFileSync(at(COMMAND)), "someone else's hune");
+      // Changed after the install: kept by the removal.
+      Deno.writeTextFileSync(at(ENTRY), "mine now");
+      run("uninstall.sh");
+      assertEquals(Deno.readTextFileSync(at(ENTRY)), "mine now");
+      assertEquals(Deno.readTextFileSync(at(COMMAND)), "someone else's hune");
+      assertEquals(there(ICON), false);
+    } finally {
+      Deno.removeSync(root, { recursive: true });
+    }
+  },
+});
+
+Deno.test({
+  name: "#155 linux: the hune command starts hune-bin with no ~/Hune to make",
+  ignore: Deno.build.os === "windows",
+  fn() {
+    const { root, dir } = unpacked();
+    try {
+      Deno.writeTextFileSync(
+        path.join(dir, "hune-bin"),
+        '#!/bin/sh\necho "$MOZ_LEGACY_HOME|$MOZ_APP_LAUNCHER|$*"\n',
+      );
+      // Through a link, as ~/.local/bin/hune is.
+      const link = path.join(root, "hune");
+      Deno.symlinkSync(path.join(dir, "hune"), link);
+      const out = new Deno.Command(link, {
+        args: ["a b"],
+        clearEnv: true,
+        env: { PATH: Deno.env.get("PATH") ?? "" },
+      }).outputSync();
+      assertEquals(
+        new TextDecoder().decode(out.stdout).trim(),
+        `1|${
+          Deno.realPathSync(dir)
+        }/hune|--name ${APP_ID} --class ${APP_ID} a b`,
+      );
+    } finally {
+      Deno.removeSync(root, { recursive: true });
+    }
+  },
+});
+
+Deno.test({
+  name: "#155 linux: an install cut short is finished by a rerun, then removed",
+  ignore: Deno.build.os === "windows",
+  fn() {
+    const { root, run, at, there } = unpacked();
+    try {
+      // A file where the icons' folder goes: the script stops after the entry.
+      Deno.mkdirSync(at(".local/share"), { recursive: true });
+      Deno.writeTextFileSync(at(".local/share/icons"), "in the way");
+      assertThrows(() => run("install.sh"));
+      assert(there(ENTRY), "cut after the first file");
+      assertEquals(there(COMMAND), false);
+      Deno.removeSync(at(".local/share/icons"));
+      assertEquals(run("install.sh").includes("kept:"), false);
+      run("uninstall.sh");
+      for (const rel of [ENTRY, ICON, COMMAND]) {
+        assertEquals(there(rel), false, rel);
+      }
+    } finally {
+      Deno.removeSync(root, { recursive: true });
+    }
+  },
+});
+
+Deno.test({
+  name: "#155 linux: the entry's command is quoted only when it must be",
+  // GIO reads a quoted command as a program named with its quotes.
+  ignore: Deno.build.os === "windows",
+  fn() {
+    const { root, dir, run, at } = unpacked("apps");
+    try {
+      run("install.sh");
+      assert(
+        Deno.readTextFileSync(at(ENTRY)).includes(
+          `\nExec=${Deno.realPathSync(dir)}/hune %u\n`,
+        ),
+      );
+    } finally {
+      Deno.removeSync(root, { recursive: true });
     }
   },
 });
