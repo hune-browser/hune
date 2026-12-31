@@ -812,10 +812,6 @@ replaceable() {
     [ -z "$(find "$APP" -name "*$NL*")" ] || return 1
     extra=$( (cd "$APP" && find . -mindepth 1) | sed 's|^\./||' |
       grep -Fxv -f "$APP/hune-files.txt")
-    # The tarball's command, made after the list.
-    if [ -L "$APP/hune" ] && [ "$(readlink "$APP/hune")" = hune-bin ]; then
-      extra=$(printf '%s\n' "$extra" | grep -Fxv hune)
-    fi
     [ -z "$extra" ] || return 1
   fi
 }
@@ -848,7 +844,7 @@ launch() {
   if [ "$OS" = macos ]; then
     PATH=$path /usr/bin/open -n "$1" --args -profile "$PROFILE"
   else
-    PATH=$path "$1/hune-bin" -profile "$PROFILE" >/dev/null 2>&1 </dev/null &
+    PATH=$path "$1/hune" -profile "$PROFILE" >/dev/null 2>&1 </dev/null &
   fi
 }
 unlock() { [ -z "$LOCKED" ] || rm -rf "$W/lock"; LOCKED=; }
@@ -931,7 +927,7 @@ starts() {
       "$NEW/$TOP/Contents/Info.plist") || return 1
     bin="$NEW/$TOP/Contents/MacOS/$name"
   else
-    bin="$NEW/$TOP/hune-bin"
+    bin="$NEW/$TOP/hune"
   fi
   PATH=${"$"}{USER_PATH:-$PATH} "$bin" --version >/dev/null 2>&1 </dev/null &
   child=$!

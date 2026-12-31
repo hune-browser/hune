@@ -5,6 +5,9 @@
 // folder, so it refuses one that holds anything this list does not
 // (UNIX_INSTALL_SCRIPT): a user's file is never moved or deleted. macOS needs
 // no list: the bundle's signature covers it.
+//
+// Written last, once every file is in the folder: what adds one afterwards
+// (the tarball's `hune` command, install.sh) calls it again.
 
 export const FILE_LIST = "hune-files.txt";
 

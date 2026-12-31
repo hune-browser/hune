@@ -238,7 +238,11 @@ refuses, and Hune only announces the release, when a user file could be lost:
   the two renames. A power cut in that instant is not recovered by itself:
   the previous version is `<install>.hune-update/old` (`old.app`).
 
-A Linux package without `hune-files.txt` never updates itself. Tests:
+A Linux package without `hune-files.txt`, or holding a file it does not list,
+never updates itself: `linux.ts` must call `writeFileList` once its own files
+(`hune`, `install.sh`, `uninstall.sh`, the desktop entry) are in the folder,
+right before the tarball. The script starts Hune through `hune`, and the
+folder keeps its path, so the menu entry still points at it. Tests:
 `hune/update_unix_test.ts` (Ubuntu and macOS in CI).
 
 Where Hune cannot replace itself (Flatpak, `.deb`, a system install, a

@@ -56,7 +56,7 @@ async function makeApp(dir: string, version: string, helper = false) {
   // profile ($2), whichever folder it runs from.
   Deno.writeTextFileSync(
     `${bin}/hune-bin`,
-    `#!/bin/sh\n[ "$1" = --version ] && exit 0\necho "${version} $* PATH=$PATH" >> "$2/../started"\n`,
+    `#!/bin/sh\n[ "$1" = --version ] && exit 0\necho "${version} $* HOME_FLAG=$MOZ_LEGACY_HOME PATH=$PATH" >> "$2/../started"\n`,
   );
   Deno.chmodSync(`${bin}/hune-bin`, 0o755);
   // A program of the folder that can be left running.
@@ -75,10 +75,18 @@ async function makeApp(dir: string, version: string, helper = false) {
 </dict></plist>`
       : version,
   );
-  if (!MAC) writeFileList(app);
-  // As linux.ts does: the command is made after the list.
-  Deno.symlinkSync("hune-bin", `${bin}/hune`);
-  if (MAC) await sign(app);
+  Deno.symlinkSync("hune-bin", `${bin}/hune-link`);
+  if (MAC) {
+    await sign(app);
+  } else {
+    // The tarball's command, as linux.ts ships it, and listed with the rest.
+    Deno.writeTextFileSync(
+      `${app}/hune`,
+      `#!/bin/sh\nexport MOZ_LEGACY_HOME=1\nexec "$(dirname -- "$(readlink -f -- "$0")")/hune-bin" "$@"\n`,
+    );
+    Deno.chmodSync(`${app}/hune`, 0o755);
+    writeFileList(app);
+  }
   return app;
 }
 
@@ -112,6 +120,18 @@ interface Options {
   change?: (next: string) => void | Promise<void>;
   extra?: string[];
   helper?: boolean;
+}
+
+/** A Hune started again in the background may still be writing. */
+async function remove(dir: string) {
+  for (let i = 0; i < 50; i++) {
+    try {
+      return Deno.removeSync(dir, { recursive: true });
+    } catch {
+      await pause(100);
+    }
+  }
+  Deno.removeSync(dir, { recursive: true });
 }
 
 /** Installs 1.0.0, makes 1.1.0, lets `change` spoil it and packs it. */
@@ -205,7 +225,7 @@ async function withFixture(
       },
     });
   } finally {
-    Deno.removeSync(root, { recursive: true });
+    await remove(root);
   }
 }
 
@@ -235,7 +255,7 @@ test("the new version replaces the old one, which is kept; links, modes, PATH", 
     assert(await f.install(), f.log());
     assert(f.log().endsWith("installed\n"), f.log());
     await installed(f);
-    assertEquals(Deno.readLinkSync(`${f.app}/${BIN}/hune`), "hune-bin");
+    assertEquals(Deno.readLinkSync(`${f.app}/${BIN}/hune-link`), "hune-bin");
     assertEquals(
       Deno.statSync(`${f.app}/${BIN}/hune-bin`).mode! & 0o777,
       0o755,
@@ -245,6 +265,8 @@ test("the new version replaces the old one, which is kept; links, modes, PATH", 
     const started = read(`${f.root}/started`);
     assert(started.includes(`-profile ${f.root}/profile`), started);
     assert(started.includes(`PATH=${f.root}/userbin:`), started);
+    // Linux: started through the `hune` command, never hune-bin alone.
+    if (!MAC) assert(started.includes("HOME_FLAG=1"), started);
   }));
 
 test("an archive with another SHA-256 is never unpacked", () =>
