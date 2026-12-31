@@ -174,10 +174,10 @@ export function assertResidue(
 /**
  * What may keep an upstream name where a macOS user could see it. Each entry
  * is a path in the .app, or "path: string" for a value of a plist. Gecko and
- * Floorp's runtime find these by their fixed names (XUL holds them).
+ * Floorp's runtime find these by their fixed names.
  */
 export const MAC_EXCEPTIONS: readonly string[] = [
-  // Web apps launcher, looked up by XUL at this path.
+  // Web apps launcher, called by MacAppShimInstaller (omni.ja) at this path.
   "Contents/MacOS/floorp-app-shim",
   // Child process executables, named in XUL.
   "Contents/MacOS/gpu-helper.app/Contents/MacOS/Floorp GPU Helper",

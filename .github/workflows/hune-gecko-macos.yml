@@ -5,7 +5,8 @@
 # mounts the locked universal Floorp dmg with hdiutil, packages Hune.app with
 # hune/package.ts --target macos (iconutil, ditto), checks the signature and
 # both architectures, and smoke-tests the app unzipped from the final archive,
-# headless. The app is only ad-hoc signed: testers open it with right-click > Open (or
+# headless. The app is only ad-hoc signed: testers allow it once with "Open Anyway" in
+# System Settings > Privacy & Security (or
 # xattr -dr com.apple.quarantine); see gecko/TESTER-mac.md.
 
 name: "Hune Gecko: macOS package"
