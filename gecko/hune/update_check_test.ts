@@ -17,6 +17,8 @@ import { assert, assertEquals } from "@std/assert";
 import { encodeBase64 } from "@std/encoding/base64";
 import { toFileUrl } from "@std/path";
 import { createHash } from "node:crypto";
+import { cardModel } from "./chrome/modules/HuneUpdateCard.mjs";
+import { pickFile } from "./chrome/modules/HuneUpdateCore.mjs";
 import { type ReleaseBody, sign } from "./release.ts";
 
 const SOURCE = new URL("./chrome/modules/HuneUpdate.sys.mjs", import.meta.url);
@@ -30,13 +32,27 @@ interface Updater {
   check(): Promise<void>;
   startup(): void;
   accept(): Promise<void>;
-  readonly state: { status: string; version: string; security: boolean };
+  restartToUpdate(): Promise<void>;
+  readonly state: {
+    status: string;
+    version: string;
+    security: boolean;
+    manual?: boolean;
+    page: string;
+    checked: string;
+  };
 }
 
 interface Run {
   prefs: Map<string, string | boolean>;
   updater?: Updater;
   removed: string[];
+  /** The checks asked of the install script. */
+  asked: string[][];
+  /** Programs started: path, then arguments. */
+  started: string[][];
+  /** Folders created. */
+  made: string[];
   fetched: string[];
   errors: string[];
   /** Files on disk, by path. */
@@ -124,10 +140,14 @@ async function loadUpdater(dir: string, publicKey: string): Promise<Updater> {
 function fakeBrowser(
   manifest: string,
   prefs: Record<string, string | boolean>,
+  platform = "win",
 ): Run {
   const run: Run = {
     prefs: new Map(Object.entries(prefs)),
     removed: [],
+    made: [],
+    started: [],
+    asked: [],
     fetched: [],
     errors: [],
     disk: new Map(),
@@ -137,7 +157,7 @@ function fakeBrowser(
   const g = globalThis as unknown as Record<string, unknown>;
   g.ChromeUtils = {
     defineESModuleGetters(lazy: Record<string, unknown>) {
-      lazy.AppConstants = { platform: "win" };
+      lazy.AppConstants = { platform };
     },
   };
   g.Services = {
@@ -177,7 +197,10 @@ function fakeBrowser(
     [...run.disk.keys()].filter((k) => k === p || k.startsWith(`${p}\\`));
   g.IOUtils = {
     exists: (p: string) => Promise.resolve(under(p).length > 0),
-    makeDirectory: () => Promise.resolve(),
+    makeDirectory: (p: string) => {
+      run.made.push(p);
+      return Promise.resolve();
+    },
     stat: (p: string) => Promise.resolve({ size: run.disk.get(p)!.length }),
     read: (p: string) => Promise.resolve(run.disk.get(p)!),
     readUTF8: (p: string) =>
@@ -201,6 +224,82 @@ function fakeBrowser(
   return run;
 }
 
+/** The parts only Linux and macOS tests need: a download, a restart. */
+function fakeSystem(run: Run, options: Options) {
+  const g = globalThis as unknown as Record<string, Record<string, unknown>>;
+  const app = options.app ?? "/Applications/Hune.app";
+  const contents = { parent: { path: app } };
+  const exe = options.platform === "macosx"
+    ? {
+      leafName: "hune",
+      parent: { path: `${app}/Contents/MacOS`, parent: contents },
+    }
+    : { leafName: "hune-bin", parent: { path: "/home/u/Hune" } };
+  if (options.platform && options.platform !== "win") {
+    g.Services.dirsvc = { get: () => exe };
+  }
+  g.IOUtils.write = (p: string, bytes: Uint8Array) => {
+    run.disk.set(p, bytes.slice());
+    return Promise.resolve();
+  };
+  g.IOUtils.move = (from: string, to: string) => {
+    run.disk.set(to, run.disk.get(from)!);
+    run.disk.delete(from);
+    return Promise.resolve();
+  };
+  g.IOUtils.getChildren = () => Promise.resolve([]);
+  const fetchText = g.fetch as unknown as (url: string) => Promise<Response>;
+  (g as Record<string, unknown>).fetch = (url: string) => {
+    if (String(url).endsWith("hune-release.json") || !options.archive) {
+      return fetchText(url);
+    }
+    run.fetched.push(String(url));
+    return Promise.resolve(new Response(options.archive.slice()));
+  };
+  const observers = new Map<string, { observe(): void }>();
+  g.Services.obs = {
+    notifyObservers() {},
+    addObserver: (o: { observe(): void }, topic: string) =>
+      observers.set(topic, o),
+    removeObserver() {},
+  };
+  g.Services.appinfo = {
+    processID: 4242,
+    XPCOMABI: options.abi ?? "x86_64-gcc3",
+  };
+  g.Services.startup = {
+    shuttingDown: false,
+    quit() {
+      (g.Services.startup as { shuttingDown: boolean }).shuttingDown = true;
+      observers.get("quit-application-granted")?.observe();
+    },
+  };
+  g.Ci.nsIAppStartup = { eAttemptQuit: 2 };
+  let program = "";
+  g.Cc["@mozilla.org/supports-PRBool;1"] = {
+    createInstance: () => ({ data: false }),
+  };
+  g.Cc["@mozilla.org/file/local;1"] = {
+    createInstance: () => ({ initWithPath: (p: string) => program = p }),
+  };
+  g.Cc["@mozilla.org/process/util;1"] = {
+    createInstance: () => ({
+      init() {},
+      exitValue: options.refused ? 1 : 0,
+      runw: (_b: boolean, args: string[]) =>
+        run.started.push([program, ...args]),
+      runwAsync(
+        args: string[],
+        _n: number,
+        observer: { observe(s: null, topic: string): void },
+      ) {
+        run.asked.push([program, ...args]);
+        observer.observe(null, "process-finished");
+      },
+    }),
+  };
+}
+
 interface Options {
   /** The check of a launch (startup()), not the Check button. */
   atLaunch?: boolean;
@@ -208,6 +307,18 @@ interface Options {
   disk?: Record<string, Uint8Array>;
   /** The file being downloaded cannot be touched (locked by another program). */
   brokenDisk?: boolean;
+  /** AppConstants.platform; "win" by default. */
+  platform?: string;
+  /** Sign the manifest with another key than the build's. */
+  forged?: boolean;
+  /** Served for every address but the manifest's. */
+  archive?: Uint8Array;
+  /** The install script's check refuses the install folder. */
+  refused?: boolean;
+  /** The processor (XPCOMABI). */
+  abi?: string;
+  /** macOS: where Hune.app is. */
+  app?: string;
 }
 
 async function withUpdater(
@@ -222,13 +333,15 @@ async function withUpdater(
   const realInfo = console.info;
   try {
     const k = await keys();
-    const text = JSON.stringify(await sign(release, k.pkcs8));
+    const signer = options.forged ? (await keys()).pkcs8 : k.pkcs8;
+    const text = JSON.stringify(await sign(release, signer));
     const run = fakeBrowser(text, {
       "hune.update.baseUrl": "https://dl.example.org/updates/",
       "hune.update.manifest": "",
       ...prefs,
-    });
+    }, options.platform);
     run.disk = new Map(Object.entries(options.disk ?? {}));
+    fakeSystem(run, options);
     if (options.brokenDisk) {
       const io = (globalThis as unknown as {
         IOUtils: { remove(p: string): Promise<void> };
@@ -561,4 +674,170 @@ Deno.test("#366 automatic updates off: an accepted update that failed to install
   );
   assertEquals(next.fetched, []);
   assertEquals(next.status, "idle");
+});
+
+const ARCHIVE = new TextEncoder().encode("a stand-in for the archive");
+const SHA = createHash("sha256").update(ARCHIVE).digest("hex");
+
+/** A release with the three systems' files, Windows' as it always was. */
+function systems(sha256 = SHA): ReleaseBody {
+  const b = body("1.1.0", SEQ, 100);
+  for (const name of ["linux-x86_64.tar.xz", "macos-universal.zip"]) {
+    b.files.push({
+      name: `Hune-1.1.0-${name}`,
+      size: ARCHIVE.length,
+      sha256,
+    });
+  }
+  return b;
+}
+
+const PAGE = "https://hunebrowser.app/download";
+
+for (
+  const [platform, os, file, root] of [
+    ["linux", "linux", "Hune-1.1.0-linux-x86_64.tar.xz", "/home/u/Hune"],
+    [
+      "macosx",
+      "macos",
+      "Hune-1.1.0-macos-universal.zip",
+      "/Applications/Hune.app",
+    ],
+  ]
+) {
+  Deno.test(`#155 ${platform}: downloads its archive on a yes, installs it on restart`, async () => {
+    await check(systems(), {}, async (updater, run) => {
+      assertEquals(updater.state.status, "offered");
+      assertEquals(downloads(run), []);
+      // The script was asked about the install folder before any download.
+      const [[shell, , ...question]] = run.asked;
+      assertEquals([shell, ...question], [
+        "/bin/sh",
+        "check",
+        root,
+        PROFILE,
+        os,
+      ]);
+      await updater.accept();
+      assertEquals(updater.state.status, "ready");
+      assertEquals(downloads(run), [`https://dl.example.org/updates/${file}`]);
+      await updater.restartToUpdate();
+      const [[program, script, ...args]] = run.started;
+      assertEquals(program, "/bin/sh");
+      assert(script.endsWith("hune-update.sh"));
+      assert(run.disk.has(script));
+      assertEquals(args.slice(0, 2), ["4242", root]);
+      assert(args[2].endsWith(file));
+      assertEquals(args[3], SHA);
+      assertEquals(args.slice(6), ["1.1.0", os]);
+    }, { platform, archive: ARCHIVE });
+  });
+
+  Deno.test(`#155 ${platform}: an archive with another hash is not kept`, async () => {
+    await check(systems("b".repeat(64)), {}, async (updater, run) => {
+      await updater.accept();
+      assertEquals(updater.state.status, "failed");
+      assert([...run.disk.keys()].every((k) => k.endsWith("hune-update.sh")));
+      assertEquals(run.started, []);
+    }, { platform, archive: ARCHIVE });
+  });
+
+  Deno.test(`#155 ${platform}: where Hune cannot replace itself, or has no file, the download page`, async () => {
+    for (
+      const [release, refused] of [
+        [systems(), true],
+        [body("1.1.0", SEQ, 100), false],
+      ] as const
+    ) {
+      await check(release, {
+        "hune.update.auto": true,
+        "hune.update.page": "https://example.org/elsewhere",
+      }, (updater, run) => {
+        assertEquals(updater.state.status, "available");
+        assertEquals(updater.state.page, PAGE);
+        assertEquals(downloads(run), []);
+        // Only the script it asked.
+        assert([...run.disk.keys()].every((k) => k.endsWith("hune-update.sh")));
+        const card = cardModel(updater.state, "en-US", false)!;
+        assertEquals(card.text, "", "no installer to speak of");
+        assertEquals(card.actions.map(([a]) => a), ["later", "download"]);
+        return Promise.resolve();
+      }, { platform, refused, archive: ARCHIVE });
+    }
+  });
+
+  Deno.test(`#155 ${platform}: a manifest signed by another key shows nothing`, async () => {
+    await check(systems(), {}, (updater, run) => {
+      assertEquals(updater.state.status, "failed");
+      assertEquals(cardModel(updater.state, "en-US", false), null);
+      assertEquals(downloads(run), []);
+      return Promise.resolve();
+    }, { platform, forged: true, atLaunch: true, archive: ARCHIVE });
+  });
+}
+
+Deno.test("#155 macOS: an app run from a read-only copy (App Translocation) is not replaced", async () => {
+  await check(systems(), {}, (updater) => {
+    assertEquals(updater.state.status, "available");
+    assertEquals(updater.state.page, PAGE);
+    return Promise.resolve();
+  }, {
+    platform: "macosx",
+    app: "/private/var/folders/x/AppTranslocation/1/d/Hune.app",
+  });
+});
+
+Deno.test("#155 Windows still picks its zip from a manifest with the three systems", async () => {
+  await check(systems(), {}, (updater) => {
+    assertEquals(updater.state.status, "offered");
+    assert(!updater.state.manual);
+    return Promise.resolve();
+  });
+  const release = systems() as Parameters<typeof pickFile>[0];
+  assertEquals(pickFile(release), release.files[0]);
+  assertEquals(pickFile(release, "linux"), release.files[1]);
+  assertEquals(pickFile(release, "macos"), release.files[2]);
+});
+
+Deno.test("#155 Linux on another processor: announced, never downloaded", async () => {
+  await check(systems(), {}, (updater, run) => {
+    assertEquals(updater.state.status, "available");
+    assertEquals(downloads(run), []);
+    return Promise.resolve();
+  }, { platform: "linux", abi: "aarch64-gcc3" });
+});
+
+Deno.test("#155 the new version asks the script to remove the one it replaced", async () => {
+  const work = "/home/u/Hune.hune-update";
+  const marked = { [`${work}\\.hune-update`]: new Uint8Array(0) };
+  for (const disk of [marked, {} as typeof marked]) {
+    await check(systems(), { "hune.update.enabled": false }, (_u, run) => {
+      assertEquals(
+        run.asked.map(([sh, , ...args]) => [sh, ...args]),
+        Object.keys(disk).length
+          ? [["/bin/sh", "clean", "/home/u/Hune", "linux"]]
+          : [],
+      );
+      return Promise.resolve();
+    }, { platform: "linux", atLaunch: true, disk });
+  }
+});
+
+Deno.test("#155 an update put off is tried again; a failed one is not", async () => {
+  for (
+    const [line, failed] of [["later: busy", undefined], ["failed: x", "1.1.0"]]
+  ) {
+    await check(systems(), { "hune.update.attempted": "1.1.0" }, (_u, run) => {
+      assertEquals(run.prefs.get("hune.update.failedVersion"), failed);
+      assertEquals(run.prefs.get("hune.update.attempted"), undefined);
+      return Promise.resolve();
+    }, {
+      platform: "linux",
+      disk: {
+        [`${UPDATE_DIR}\\install.log`]: new TextEncoder().encode(
+          `start\n${line}\n`,
+        ),
+      },
+    });
+  }
 });

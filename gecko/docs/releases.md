@@ -205,7 +205,56 @@ which turns it into "Update stopped". `hune.update.enabled` = `false` turns off
 the check at launch; "Check" in Settings still asks and offers the release,
 downloaded only after "Download and update"; once accepted, the next launches
 finish it (`docs/auto-update.md`, "Off switch").
-Windows only for now; on Linux the updater only says so in the console.
+
+## Linux and macOS
+
+The same signed manifest, the same Ed25519, replay and rollout checks, the
+same card, Settings and "Restart to update". No changed-files updates: the
+whole archive is downloaded and checked against the manifest. What the
+release must attach, listed in the manifest's `files` (`name`, `size`,
+`sha256`; no other new field, Windows' entries unchanged, served next to
+the manifest like the zip):
+
+| System | Name | Holds |
+|---|---|---|
+| Linux | `Hune-<version>-linux-x86_64.tar.xz` | `Hune/` with an executable `hune-bin` |
+| macOS | `Hune-<version>-macos-universal.zip` | `Hune.app`, signed at least ad hoc |
+
+`UNIX_INSTALL_SCRIPT` (`HuneUpdateCore.mjs`) replaces the whole folder, so it
+refuses, and Hune only announces the release, when a user file could be lost:
+
+- asked before any download (`script check`) and again before the swap: the
+  profile or the home folder inside the install folder (links resolved); a
+  file the package did not ship (Linux: `hune-files.txt`, written by
+  `package.ts`, `hune/files-list.ts`; macOS: `codesign --verify` of the
+  installed app) or another user's file; a mount point; a parent that cannot
+  be written; a `<install>.hune-update` folder that is not Hune's;
+- it waits until no process of the folder runs, one script at a time (lock),
+  checks the SHA-256 again, refuses any entry or link leaving the folder,
+  checks the new copy (`codesign` on macOS) and that it answers `--version`,
+  then `sync` and swaps;
+- the previous version stays in `<install>.hune-update` until the new one has
+  started (`script clean`). Another Hune of the folder, or one reopened during
+  the wait, only postpones the update to a later restart;
+- on Linux with coreutils 9.5 or later, `mv --exchange` swaps the two folders
+  at once. On older Linux and on macOS it takes two renames: a watchdog, or a
+  later run, puts the previous version back if the script dies in between, but
+  a power cut in that instant is not recovered by itself (the previous version
+  is `<install>.hune-update/old`, `old.app` on macOS).
+
+A Linux package without `hune-files.txt`, or holding a file it does not list,
+never updates itself: `linux.ts` must call `writeFileList` once its own files
+(`hune`, `install.sh`, `uninstall.sh`, the desktop entry) are in the folder,
+right before the tarball. The script starts Hune through `hune`, and the
+folder keeps its path, so the menu entry still points at it. Tests:
+`hune/update_unix_test.ts` (Ubuntu and macOS in CI).
+
+Where Hune cannot replace itself (Flatpak, `.deb`, a system install, a
+non-writable `/Applications`, App Translocation), or a release has no file
+for the system, the card only announces the version and opens
+`https://hunebrowser.app/download`, fixed in the code. Automatic updates for
+the Flatpak would need a hosted Flatpak repository, for the `.deb` an apt
+repository.
 
 The release workflow fails if the tag's version differs from
 `hune/version.json`: a build that reported an older version than its

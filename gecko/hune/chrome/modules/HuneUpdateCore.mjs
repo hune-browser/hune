@@ -395,16 +395,24 @@ export function compareVersions(a, b) {
 }
 
 /**
- * The portable zip of this platform in a manifest, or null.
+ * The archive of this platform in a manifest, or null. Windows' name must
+ * not change: installed copies look for it.
  * @param {ReleaseBody} body
- * @param {string} [target]
+ * @param {string} [target] "windows", "linux" or "macos"
  * @returns {ReleaseFile | null}
  */
 export function pickFile(body, target = "windows") {
-  return body.files.find((f) =>
-    f.name.endsWith(`-${target}-x86_64-portable.zip`)
-  ) ?? null;
+  const suffix = ARCHIVES[/** @type {keyof typeof ARCHIVES} */ (target)];
+  return suffix
+    ? body.files.find((f) => f.name.endsWith(suffix)) ?? null
+    : null;
 }
+
+const ARCHIVES = {
+  windows: "-windows-x86_64-portable.zip",
+  linux: "-linux-x86_64.tar.xz",
+  macos: "-macos-universal.zip",
+};
 
 /**
  * Whether a downloaded file is the one the signed manifest describes:
@@ -729,6 +737,408 @@ export function safeScriptArgument(text) {
   // Quoted (it holds a space or a tab): the rest is safe inside quotes.
   return /[ \t]/.test(text) || !/[&|<>^()]/.test(text);
 }
+
+/**
+ * The install script of Linux and macOS, run by /bin/sh. The whole install
+ * folder, or the whole Hune.app, is replaced, so it refuses whenever a
+ * user's file could be moved or lost: then Hune only announces the release.
+ *
+ *   script check <install folder or Hune.app> <profile> <linux|macos>
+ *     exits 0 when an update may replace it (asked before any download)
+ *   script <pid> <install> <archive> <sha256> <profile> <log> <version>
+ *     <linux|macos>    installs, at the same moment as Windows
+ *   script clean <install> <linux|macos>    removes the previous version,
+ *     asked by the new one once it has started
+ *
+ * Refused: the profile or the home folder inside the install folder (physical
+ * paths, links resolved); anything in it the package did not ship
+ * (hune-files.txt on Linux, the bundle's signature on macOS) or owned by
+ * someone else; a mount point; a parent that cannot be written.
+ *
+ * Everything the script creates is in `<install>.hune-update`, marked as its
+ * own; a folder of that name that is neither empty nor marked is never
+ * touched, and the marker is removed last. It holds a lock (one script at a
+ * time, held by a process and its start time), the new copy, and the previous
+ * version, which stays until the new one has started. Nothing is relaunched
+ * before the Hune that asked has quit. Before the swap: no Hune of this folder
+ * runs, the new copy answers `--version`, `sync`. Linux exchanges the two
+ * folders at once where `mv --exchange` exists (coreutils 9.5); elsewhere a
+ * watchdog, or a later run, puts the previous version back if the script dies
+ * between the two renames. A log ending in "later:" is tried again.
+ */
+export const UNIX_INSTALL_SCRIPT = String.raw`#!/bin/sh
+# Hune update (hune/chrome/modules/HuneUpdateCore.mjs). Do not edit.
+set -uf
+# Hune is started again with the user's own PATH and locale.
+USER_PATH=${"$"}{PATH-}
+USER_LC=${"$"}{LC_ALL-}
+USER_LC_SET=${"$"}{LC_ALL+yes}
+PATH=/usr/bin:/bin:/usr/sbin:/sbin
+export PATH
+# File names are bytes: one that is not UTF-8 is still a file.
+LC_ALL=C
+export LC_ALL
+NL='
+'
+
+# $1 as a physical path, links resolved; a missing last part is kept.
+physical() {
+  if [ -d "$1" ]; then
+    (cd -P "$1" && pwd -P)
+  else
+    up=$(cd -P "$(dirname "$1")" && pwd -P) || return 1
+    printf '%s/%s\n' "$up" "$(basename "$1")"
+  fi
+}
+
+user_locale() {
+  if [ -n "$USER_LC_SET" ]; then LC_ALL=$USER_LC; else unset LC_ALL; fi
+}
+
+# Hune's own folder: marked, or still empty (cut before its marker, or after).
+ours() {
+  [ -d "$W" ] && [ ! -L "$W" ] &&
+    { [ -f "$W/.hune-update" ] || [ -z "$(ls -A "$W" 2>&1)" ]; }
+}
+
+# The marker goes last: what is left of an interrupted removal is still ours.
+remove_work() {
+  find "$W" -mindepth 1 -maxdepth 1 ! -name .hune-update ! -name lock \
+    -exec rm -rf {} + || return 1
+  rm -rf "$W/lock" && rm -f "$W/.hune-update" && rmdir "$W"
+}
+
+# What tells a process from a later one given the same number.
+identity() {
+  if [ "$OS" = macos ]; then
+    ps -o lstart= -p "$1"
+  else
+    printf '%s %s\n' "$(cat /proc/sys/kernel/random/boot_id)" \
+      "$(sed 's/.*) //' "/proc/$1/stat" | cut -d ' ' -f 20)"
+  fi
+}
+holder_alive() {
+  holder=$(cat "$W/lock/pid" 2>/dev/null)
+  [ -n "$holder" ] && kill -0 "$holder" 2>/dev/null &&
+    [ "$(identity "$holder" 2>/dev/null)" = "$(cat "$W/lock/id" 2>/dev/null)" ]
+}
+
+# Whether $APP may be replaced; WHY says why not. Changes no file of Hune's.
+replaceable() {
+  WHY="the install folder cannot be read"
+  [ -d "$APP" ] || return 1
+  profile=$(physical "$PROFILE") || return 1
+  home=$(physical "${"$"}{HOME:-/}") || return 1
+  WHY="the profile is inside the install folder"
+  case "$profile/" in "$APP"/*) return 1 ;; esac
+  WHY="the install folder holds the home folder"
+  case "$home/" in "$APP"/*) return 1 ;; esac
+  parent=$(dirname "$APP")
+  WHY="the install folder or its parent cannot be written"
+  [ -w "$APP" ] && [ -w "$parent" ] && [ -x "$parent" ] || return 1
+  WHY="the install folder holds files of another user"
+  [ -O "$APP" ] || return 1
+  others=$(find "$APP" ! -user "$(id -u)" 2>&1) && [ -z "$others" ] || return 1
+  WHY="the install folder is a mount point"
+  [ "$(df -P "$APP" | tail -n 1 | sed 's/.*% *//')" != "$APP" ] || return 1
+  WHY="a folder of the update's name is not Hune's"
+  if [ -e "$W" ] || [ -L "$W" ]; then
+    ours || return 1
+  fi
+  if [ "$OS" = macos ]; then
+    WHY="Hune.app holds files that are not Hune's"
+    # A Finder label or .DS_Store is not content of the app, goes with it at
+    # the update anyway, and the signature is then checked as strictly.
+    xattr -d com.apple.FinderInfo "$APP" 2>/dev/null
+    rm -f "$APP/.DS_Store" "$APP/Contents/.DS_Store"
+    codesign --verify --deep --strict "$APP" >/dev/null 2>&1 || return 1
+  else
+    WHY="this folder has no list of its files"
+    [ -f "$APP/hune-files.txt" ] || return 1
+    WHY="the install folder holds files that are not Hune's"
+    # Anything unexpected (an error, a message) refuses.
+    odd=$(find "$APP" -name "*$NL*" 2>&1) && [ -z "$odd" ] || return 1
+    listing=$( (cd "$APP" && find . -mindepth 1) 2>&1) || return 1
+    extra=$(printf '%s\n' "$listing" | sed 's|^\./||' |
+      grep -Fxv -f "$APP/hune-files.txt" 2>&1)
+    [ "$?" = 1 ] && [ -z "$extra" ] || return 1
+  fi
+}
+
+if [ "$1" = clean ]; then
+  OS=$3
+  APP=$(physical "$2") || exit 1
+  W="$APP.hune-update"
+  # Never without an app in place: the previous version would be the only one.
+  [ -d "$APP" ] && ours || exit 0
+  if holder_alive; then exit 0; fi
+  remove_work
+  exit
+fi
+
+if [ "$1" = check ]; then
+  PROFILE=$3 OS=$4
+  APP=$(physical "$2") || exit 1
+  W="$APP.hune-update"
+  replaceable || { printf '%s\n' "$WHY" >&2; exit 1; }
+  exit 0
+fi
+
+PID=$1 ARCHIVE=$3 SHA=$4 PROFILE=$5 LOG=$6 OS=$8
+APP=$(physical "$2") || exit 1
+W="$APP.hune-update"
+NEW="$W/new"
+if [ "$OS" = macos ]; then
+  OLD="$W/old.app"
+  TOP=Hune.app
+else
+  OLD="$W/old"
+  TOP=Hune
+fi
+LOCKED=
+cd /
+
+log() { printf '%s\n' "$1" >>"$LOG"; }
+launch() {
+  if [ -n "$USER_PATH" ]; then path=$USER_PATH; else path=$PATH; fi
+  if [ "$OS" = macos ]; then
+    (user_locale; PATH=$path /usr/bin/open -n "$1" --args -profile "$PROFILE")
+  else
+    (user_locale; PATH=$path exec "$1/hune" -profile "$PROFILE") \
+      >/dev/null 2>&1 </dev/null &
+  fi
+}
+unlock() { [ -z "$LOCKED" ] || rm -rf "$W/lock"; LOCKED=; }
+trap unlock EXIT
+fail() {
+  log "failed: $1, nothing changed"
+  if [ -n "$LOCKED" ]; then
+    rm -rf "$NEW"
+    if [ ! -e "$OLD" ]; then
+      LOCKED=
+      remove_work
+    fi
+    unlock
+  fi
+  launch "$APP"
+  exit 1
+}
+
+# Not this time, nothing wrong with the version: Hune offers it again.
+later() {
+  log "later: $1"
+  unlock
+  launch "$APP"
+  exit 0
+}
+
+# One script at a time: mkdir is atomic; a lock whose process is gone is
+# taken over (renamed first, so only one of two can).
+lock() {
+  if mkdir "$W/lock" 2>/dev/null; then
+    LOCKED=1
+  else
+    # Its holder may be writing its name.
+    [ -s "$W/lock/pid" ] || sleep 2
+    if holder_alive; then return 1; fi
+    mv "$W/lock" "$W/stale.$$" 2>/dev/null || return 1
+    rm -rf "$W/stale.$$"
+    mkdir "$W/lock" 2>/dev/null || return 1
+    LOCKED=1
+  fi
+  identity "$$" >"$W/lock/id"
+  echo "$$" >"$W/lock/pid"
+}
+
+# Processes running a file of the install folder.
+running() {
+  if [ "$OS" = macos ]; then
+    # The whole path: not cut at a width (-ww), and not escaped, as ps does
+    # under the C locale with a name that is not ASCII.
+    LC_ALL=en_US.UTF-8 ps -axww -o comm= | grep -Fq "$APP/"
+  else
+    for p in $(ls /proc); do
+      case "$(readlink "/proc/$p/exe" 2>/dev/null)" in "$APP"/*) return 0 ;; esac
+    done
+    return 1
+  fi
+}
+
+# Every link stays inside the new folder: relative, ".." only first and
+# never above it.
+safe_links() {
+  find "$NEW/$TOP" -type l | while IFS= read -r link; do
+    target=$(readlink "$link") || exit 1
+    case "$target" in /*) exit 1 ;; esac
+    inside=${"$"}{link#"$NEW/$TOP/"}
+    depth=$(($(printf '%s' "$inside" | tr -cd / | wc -c)))
+    up=0 down=0
+    IFS=/
+    for part in $target; do
+      case "$part" in
+        ..)
+          [ "$down" = 0 ] || exit 1
+          up=$((up + 1))
+          ;;
+        "" | .) ;;
+        *) down=1 ;;
+      esac
+    done
+    unset IFS
+    [ "$up" -le "$depth" ] || exit 1
+  done
+}
+
+# The new copy runs on this computer: it answers --version within a minute.
+starts() {
+  if [ "$OS" = macos ]; then
+    name=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' \
+      "$NEW/$TOP/Contents/Info.plist") || return 1
+    bin="$NEW/$TOP/Contents/MacOS/$name"
+  else
+    bin="$NEW/$TOP/hune"
+  fi
+  (user_locale; PATH=${"$"}{USER_PATH:-$PATH} exec "$bin" --version) \
+    >/dev/null 2>&1 </dev/null &
+  child=$!
+  (sleep 60 && kill -9 "$child") >/dev/null 2>&1 </dev/null &
+  timer=$!
+  wait "$child"
+  status=$?
+  kill "$timer" 2>/dev/null
+  return "$status"
+}
+
+log start
+# First of all: nothing is relaunched while the Hune that asked still closes.
+n=0
+while kill -0 "$PID" 2>/dev/null; do
+  if [ "$n" -ge 120 ]; then
+    log "later: Hune did not quit"
+    exit 0
+  fi
+  n=$((n + 1))
+  sleep 1
+done
+# A script that died between the two renames: the previous version goes back.
+if [ ! -e "$APP" ] && [ -f "$W/.hune-update" ] && [ -d "$OLD" ]; then
+  lock || exit 0
+  if ! mv "$OLD" "$APP"; then
+    launch "$OLD"
+    exit 1
+  fi
+  log "recovered the previous version"
+fi
+if [ -z "$LOCKED" ]; then
+  mkdir "$W" 2>/dev/null
+  ours || fail "could not make Hune's folder next to the install folder"
+  : >"$W/.hune-update"
+  if ! lock; then
+    log "later: another update is running"
+    n=0
+    while holder_alive && [ "$n" -lt 600 ]; do
+      n=$((n + 1))
+      sleep 1
+    done
+    # Gone without unlocking: this one goes on. Unlocked: it started Hune.
+    [ -d "$W/lock" ] || exit 0
+    lock || later "another update is stuck"
+  fi
+fi
+# The other script of two has already installed this archive.
+if [ ! -e "$ARCHIVE" ] && [ "$(cat "$W/installed" 2>/dev/null)" = "$SHA" ]; then
+  exit 0
+fi
+replaceable || fail "$WHY"
+
+n=0
+while running; do
+  [ "$n" -lt 120 ] || later "another Hune of this folder is running"
+  n=$((n + 1))
+  sleep 1
+done
+
+if [ "$OS" = macos ]; then
+  sum=$(shasum -a 256 "$ARCHIVE")
+else
+  sum=$(sha256sum "$ARCHIVE")
+fi
+if [ "${"$"}{sum%% *}" != "$SHA" ]; then
+  rm -f "$ARCHIVE"
+  fail "the archive does not match the signed manifest"
+fi
+
+if [ "$OS" = macos ]; then
+  names=$(unzip -Z1 "$ARCHIVE") || fail "could not read the archive"
+else
+  names=$(tar -tf "$ARCHIVE") || fail "could not read the archive"
+fi
+if printf '%s\n' "$names" | grep -Eq '^/|(^|/)\.\.(/|$)'; then
+  fail "the archive holds a path outside its folder"
+fi
+rm -rf "$NEW"
+mkdir "$NEW" || fail "could not write next to the install folder"
+if [ "$OS" = macos ]; then
+  ditto -x -k "$ARCHIVE" "$NEW" || fail "could not unpack the update"
+else
+  tar -xJf "$ARCHIVE" -C "$NEW" || fail "could not unpack the update"
+fi
+[ -d "$NEW/$TOP" ] && [ ! -L "$NEW/$TOP" ] || fail "the archive does not hold Hune"
+safe_links || fail "a link of the archive leaves its folder"
+if [ "$OS" = macos ]; then
+  codesign --verify --deep --strict "$NEW/$TOP" || fail "the signature of the new app is broken"
+fi
+starts || fail "the new version does not start on this computer"
+sync
+
+# Looked at again: the wait and the unpacking took time.
+replaceable || fail "$WHY"
+if running; then later "another Hune of this folder is running"; fi
+rm -rf "$OLD"
+[ ! -e "$OLD" ] || fail "a leftover of the last update cannot be deleted"
+# Both folders renamed at once (coreutils 9.5 and later): no moment without
+# an app. Elsewhere, or on a file system that cannot, two renames.
+exchanges() {
+  [ "$OS" = linux ] && mv --help 2>/dev/null | grep -q -e '--exchange'
+}
+# The watchdog: if this script dies holding the lock, the previous version is
+# put back when the folder is empty, and Hune is started.
+SELF=$$
+(
+  trap '' HUP INT TERM
+  while kill -0 "$SELF" 2>/dev/null; do sleep 1; done
+  [ "$(cat "$W/lock/pid" 2>/dev/null)" = "$SELF" ] || exit 0
+  if [ ! -e "$APP" ] && [ -d "$OLD" ] && mv "$OLD" "$APP"; then
+    log "recovered the previous version"
+  fi
+  rm -rf "$W/lock"
+  launch "$APP"
+) >/dev/null 2>&1 </dev/null &
+if exchanges && mv --exchange -T "$NEW/$TOP" "$APP" 2>/dev/null; then
+  # The new version is in place; the previous one takes its name. Should
+  # that fail, it stays in the new copy's folder, which is then kept.
+  mv "$NEW/$TOP" "$OLD"
+else
+  mv "$APP" "$OLD" || fail "could not replace the install folder"
+  if ! mv "$NEW/$TOP" "$APP"; then
+    rm -rf "$APP"
+    if mv "$OLD" "$APP"; then
+      fail "could not replace the install folder"
+    fi
+    log "failed: the old install folder could not be put back, it is next to it, Hune starts from there"
+    unlock
+    launch "$OLD"
+    exit 1
+  fi
+fi
+printf '%s\n' "$SHA" >"$W/installed"
+[ -e "$NEW/$TOP" ] || rm -rf "$NEW"
+rm -f "$ARCHIVE"
+sync
+log installed
+unlock
+launch "$APP"
+`;
 
 /**
  * The installer's AppId (hune/installer/hune.iss, HuneAppId): its uninstall
