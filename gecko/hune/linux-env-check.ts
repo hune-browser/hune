@@ -24,7 +24,8 @@ const port = 2828;
 
 const sandbox = isolatedEnv();
 const home = sandbox.HOME;
-const installed = new Deno.Command(path.join(dir, "install.sh"), {
+const installed = new Deno.Command("sh", {
+  args: [path.join(dir, "install.sh")],
   env: sandbox,
   stdout: "inherit",
   stderr: "inherit",
