@@ -953,7 +953,9 @@ lock() {
 # Processes running a file of the install folder.
 running() {
   if [ "$OS" = macos ]; then
-    ps -axo comm= | grep -Fq "$APP/"
+    # The whole path: not cut at a width (-ww), and not escaped, as ps does
+    # under the C locale with a name that is not ASCII.
+    LC_ALL=en_US.UTF-8 ps -axww -o comm= | grep -Fq "$APP/"
   else
     for p in $(ls /proc); do
       case "$(readlink "/proc/$p/exe" 2>/dev/null)" in "$APP"/*) return 0 ;; esac

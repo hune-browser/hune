@@ -296,13 +296,17 @@ for (const target of ["/etc/passwd", "../outside", "a/../../.."]) {
     ));
 }
 
+/** The two renames, even where mv can exchange. */
+const twoRenames = (s: string) =>
+  s.replace("exchanges() {", "exchanges() {\n  return 1");
+
 test("a swap that fails puts the old version back", () =>
   withFixture({}, async (f) => {
     const ok = await f.install({
       edit: (s) => {
         const move = 'mv "$NEW/$TOP" "$APP"';
         assert(s.includes(move));
-        return s.replace(move, "false");
+        return twoRenames(s).replace(move, "false");
       },
     });
     await unchanged(f, ok, "could not replace");
@@ -400,10 +404,6 @@ test("a new version that does not start is not installed", () =>
   }, async (f) => {
     await unchanged(f, await f.install(), "does not start");
   }));
-
-/** The two renames, even where mv can exchange. */
-const twoRenames = (s: string) =>
-  s.replace("exchanges() {", "exchanges() {\n  return 1");
 
 test("killed between the two renames: the previous version comes back", () =>
   withFixture({}, async (f) => {
