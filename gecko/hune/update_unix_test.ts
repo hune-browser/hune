@@ -34,10 +34,11 @@ async function makeApp(dir: string, version: string): Promise<string> {
   const app = `${dir}/${APP}`;
   const bin = MAC ? `${app}/Contents/MacOS` : app;
   Deno.mkdirSync(bin, { recursive: true });
-  // Started again on Linux: it writes what it was given.
+  // Started again on Linux: it writes what it was given, next to the
+  // profile ($2), whichever folder it was installed from.
   Deno.writeTextFileSync(
     `${bin}/hune-bin`,
-    `#!/bin/sh\necho "${version} $*" >> "${dir}/../started"\n`,
+    `#!/bin/sh\necho "${version} $*" >> "$2/../started"\n`,
   );
   Deno.chmodSync(`${bin}/hune-bin`, 0o755);
   Deno.symlinkSync("hune-bin", `${bin}/hune`);
