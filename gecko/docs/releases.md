@@ -205,7 +205,33 @@ which turns it into "Update stopped". `hune.update.enabled` = `false` turns off
 the check at launch; "Check" in Settings still asks and offers the release,
 downloaded only after "Download and update"; once accepted, the next launches
 finish it (`docs/auto-update.md`, "Off switch").
-Windows only for now; on Linux the updater only says so in the console.
+
+## Linux and macOS
+
+The same signed manifest, the same Ed25519, replay and rollout checks, the
+same card, Settings and "Restart to update". No changed-files updates: the
+whole archive is downloaded and checked against the manifest. What the
+release must attach, listed in the manifest's `files` (`name`, `size`,
+`sha256`; no other new field, Windows' entries unchanged, served next to
+the manifest like the zip):
+
+| System | Name | Holds |
+|---|---|---|
+| Linux | `Hune-<version>-linux-x86_64.tar.xz` | `Hune/` with an executable `hune-bin` |
+| macOS | `Hune-<version>-macos-universal.zip` | `Hune.app`, signed at least ad hoc |
+
+`UNIX_INSTALL_SCRIPT` (`HuneUpdateCore.mjs`) waits for Hune to quit, checks
+the SHA-256 again, refuses any entry or link leaving the folder, unpacks
+next to the install folder (macOS: `codesign --verify --deep --strict`),
+then swaps the whole folder or `Hune.app`; a failed swap puts the old one
+back. Tests: `hune/update_unix_test.ts` (Ubuntu and macOS in CI).
+
+Where Hune cannot replace itself (Flatpak, `.deb`, a system install, a
+non-writable `/Applications`, App Translocation), or a release has no file
+for the system, the card only announces the version and opens
+`https://hunebrowser.app/download`, fixed in the code. Automatic updates for
+the Flatpak would need a hosted Flatpak repository, for the `.deb` an apt
+repository.
 
 The release workflow fails if the tag's version differs from
 `hune/version.json`: a build that reported an older version than its

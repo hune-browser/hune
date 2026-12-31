@@ -295,8 +295,10 @@ export function formatSize(bytes, locale) {
  * Once the download runs the user has accepted: no "Later", just the progress
  * (`closable`: a small close mark, for people who cannot press Escape in a
  * card that never takes the focus).
+ * `manual` (Linux, macOS): the release is downloaded by hand, there is no
+ * installer to name; a security release says so.
  * @param {{ status: string, version: string, security?: boolean,
- *   done?: number, total?: number }} s
+ *   manual?: boolean, done?: number, total?: number }} s
  * @param {string} locale
  * @param {boolean} shown
  */
@@ -343,10 +345,11 @@ export function cardModel(s, locale, shown) {
     };
   }
   if (s.status === "available") {
+    const urgent = s.manual && s.security;
     return {
-      kind: "available",
-      title: v(t.available),
-      text: t.availableText,
+      kind: urgent ? "security" : "available",
+      title: v(urgent ? t.securityTitle : t.available),
+      text: urgent ? t.securityText : s.manual ? "" : t.availableText,
       progress: null,
       actions: [["later", t.later], ["download", t.download]],
       closeLabel: "",

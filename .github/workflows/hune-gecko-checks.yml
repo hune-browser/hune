@@ -111,6 +111,32 @@ jobs:
           path: ${{ env.DENO_DIR }}
           key: ${{ steps.deno-cache.outputs.cache-primary-key }}
 
+  # The install script of Linux and macOS updates on a real Mac (ditto,
+  # codesign, BSD tools); the Linux run is part of the checks above.
+  update-macos:
+    name: update script (macos)
+    if: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository }}
+    runs-on: macos-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: gecko
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: gecko
+          persist-credentials: false
+
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.9.x
+
+      - name: Install dependencies
+        run: deno install
+
+      - name: Install script tests
+        run: deno test -A hune/update_unix_test.ts
+
   # The workflows themselves: syntax, expressions, job graph, action inputs
   # (actionlint, pinned). Its shellcheck pass is off: the scripts predate it.
   actionlint:

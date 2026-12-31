@@ -48,6 +48,13 @@
 // a failure before (offline, refused manifest) shows nothing. The release
 // notes are not on the card: they are on the release page and in What's new.
 //
+// Linux and macOS update the same way, from the same signed manifest, with
+// their own archive (pickFile) and install script (UNIX_INSTALL_SCRIPT):
+// the whole install folder, or the whole Hune.app, is replaced. Where Hune
+// cannot replace it (Flatpak, a system package, an app macOS runs from a
+// read-only copy), or a release has no file for the system, it is only
+// announced (`manual`), the button opening DOWNLOAD_PAGE.
+//
 // Nothing is offered without a valid signature and a matching file. A
 // failure is written to the browser console ("[hune-update]").
 // hune.update.enabled = false turns off the check at launch. Settings'
@@ -77,6 +84,7 @@ import {
   rolloutDraw,
   safeScriptArgument,
   savedNotesFor,
+  UNIX_INSTALL_SCRIPT,
   updateUrls,
   verifyManifest,
 } from "resource://hune-modules/HuneUpdateCore.mjs";
@@ -100,6 +108,10 @@ const PREF_ACCEPTED = "hune.update.accepted";
 const PREF_MANIFEST = "hune.update.manifest";
 const PREF_PAGE = "hune.update.page";
 const PREF_BASE = "hune.update.baseUrl";
+/** Linux and macOS: fixed here, never a pref's or the manifest's. */
+const DOWNLOAD_PAGE = "https://hunebrowser.app/download";
+/** AppConstants.platform → the name in the release's file names. */
+const TARGET = { win: "windows", linux: "linux", macosx: "macos" };
 const PARALLEL = 4;
 const MENU_ITEM = "hune-appmenu-update";
 const MENU_BUTTON = "PanelUI-menu-button";
@@ -156,9 +168,10 @@ const LABEL_OFFERED = {
 
 function label() {
   const lang = Services.locale.appLocaleAsBCP47.split("-")[0];
-  const labels = state.status === "available"
+  // Off Windows there is no installer to speak of: "download it".
+  const labels = state.status === "available" && !state.manual
     ? LABEL_AVAILABLE
-    : state.status === "offered"
+    : state.status === "offered" || state.status === "available"
     ? LABEL_OFFERED
     : LABEL;
   return labels[lang] ?? labels.en;
@@ -223,6 +236,24 @@ function installDir() {
   return Services.dirsvc.get("XREExeF", Ci.nsIFile).parent.path;
 }
 
+function windows() {
+  return lazy.AppConstants.platform === "win";
+}
+
+/**
+ * What an update replaces: the install folder, on macOS the Hune.app bundle
+ * (its files are never patched one by one: that breaks its signature). ""
+ * when there is none to replace: not a bundle, or App Translocation (macOS
+ * runs a read-only copy, not the app the user sees).
+ */
+function installRoot() {
+  const exe = Services.dirsvc.get("XREExeF", Ci.nsIFile);
+  if (lazy.AppConstants.platform !== "macosx") return exe.parent.path;
+  // Hune.app/Contents/MacOS/<exe>
+  const app = exe.parent.parent.parent.path;
+  return app.endsWith(".app") && !app.includes("/AppTranslocation/") ? app : "";
+}
+
 function fail(message) {
   state.status = "failed";
   console.error(`${TAG} ${message}`);
@@ -243,10 +274,13 @@ function unreachable(message) {
 
 /**
  * Offers the release page (download the installer) for `version` instead
- * of an automatic update; false when no https page is set.
+ * of an automatic update; false when no https page is set. Linux and macOS:
+ * the download page, fixed here, and `security` is said on the card.
  */
-function offerInstaller(version, why) {
-  const page = Services.prefs.getStringPref(PREF_PAGE, "");
+function offerInstaller(version, why, security = false) {
+  const page = windows()
+    ? Services.prefs.getStringPref(PREF_PAGE, "")
+    : DOWNLOAD_PAGE;
   if (!allowedUrl(page)) return false;
   Object.assign(state, {
     status: "available",
@@ -254,6 +288,7 @@ function offerInstaller(version, why) {
     page,
     done: 0,
     total: 0,
+    ...(windows() ? {} : { manual: true, security }),
   });
   console.warn(`${TAG} Hune ${version}: ${why}; the release page is offered`);
   renderAll();
@@ -576,8 +611,9 @@ async function reportLastInstall() {
  * holds it must be writable. Not true for Program Files without admin.
  */
 async function installFolderReplaceable() {
-  const exe = Services.dirsvc.get("XREExeF", Ci.nsIFile);
-  const probe = `${exe.parent.path}.hune-write-test`;
+  const root = installRoot();
+  if (!root) return false;
+  const probe = `${root}.hune-write-test`;
   try {
     await IOUtils.makeDirectory(probe, { ignoreExisting: true });
     await IOUtils.remove(probe, { recursive: true });
@@ -631,6 +667,7 @@ function model() {
       status: state.status,
       version: state.version,
       security: state.security,
+      manual: state.manual,
       done: state.done,
       total: state.total,
     },
@@ -800,7 +837,9 @@ export const HuneUpdate = {
   accept() {
     if (state.status !== "offered" || running) return Promise.resolve();
     Services.prefs.setStringPref(PREF_ACCEPTED, state.version);
-    running = this._check({ asked: true }).catch((e) => fail(`update failed: ${e}`))
+    running = this._check({ asked: true }).catch((e) =>
+      fail(`update failed: ${e}`)
+    )
       .finally(() => {
         running = null;
         renderAll();
@@ -829,7 +868,9 @@ export const HuneUpdate = {
     if (state.status === "ready" || state.status === "downloading") {
       return running ?? Promise.resolve();
     }
-    running ??= this._check({ atLaunch }).catch((e) => fail(`check failed: ${e}`))
+    running ??= this._check({ atLaunch }).catch((e) =>
+      fail(`check failed: ${e}`)
+    )
       .finally(() => {
         running = null;
         renderAll();
@@ -850,10 +891,6 @@ export const HuneUpdate = {
     const automatic = Services.prefs.getBoolPref(PREF_ENABLED, true);
     if (atLaunch && !automatic && !(await acceptedWaits())) {
       console.info(`${TAG} off (${PREF_ENABLED} = false)`);
-      return;
-    }
-    if (lazy.AppConstants.platform !== "win") {
-      console.info(`${TAG} automatic updates are for Windows only for now`);
       return;
     }
     if (!PUBLIC_KEY) {
@@ -956,14 +993,21 @@ export const HuneUpdate = {
     } catch (e) {
       console.warn(`${TAG} could not save the release notes: ${e}`);
     }
+    const security = isSecurityRelease(body);
     if (
       body.version === Services.prefs.getStringPref(PREF_FAILED, "") &&
-      offerInstaller(body.version, "its automatic install failed last time")
+      offerInstaller(
+        body.version,
+        "its automatic install failed last time",
+        security,
+      )
     ) {
       return;
     }
     if (!(await installFolderReplaceable())) {
-      const page = Services.prefs.getStringPref(PREF_PAGE, "");
+      const page = windows()
+        ? Services.prefs.getStringPref(PREF_PAGE, "")
+        : DOWNLOAD_PAGE;
       if (!allowedUrl(page)) {
         fail(
           `${PREF_PAGE} is not an https address: Hune ${body.version} not offered`,
@@ -974,6 +1018,7 @@ export const HuneUpdate = {
         status: "available",
         version: body.version,
         page,
+        ...(windows() ? {} : { manual: true, security }),
       });
       console.info(
         `${TAG} Hune ${body.version} is out; this install folder cannot be replaced (installed for all users?): nothing downloaded, the release page is offered`,
@@ -981,7 +1026,11 @@ export const HuneUpdate = {
       renderAll();
       return;
     }
-    const file = pickFile(body, "windows");
+    const file = pickFile(body, TARGET[lazy.AppConstants.platform]);
+    if (!file && !windows()) {
+      offerInstaller(body.version, "it has no file for this system", security);
+      return;
+    }
     if (!file) {
       fail(`release ${body.version} has no Windows portable zip`);
       return;
@@ -1024,7 +1073,8 @@ export const HuneUpdate = {
   async _install({ body, urls, url, text, file, dir, zip, reason }) {
     // A zip already downloaded and checked is used as is; otherwise, with
     // an update server, only the changed files when that is smaller.
-    const index = urls.files ? pickIndex(body, "windows") : null;
+    // Changed files only: Windows. Elsewhere the whole archive.
+    const index = windows() && urls.files ? pickIndex(body, "windows") : null;
     if (reason && index) {
       let staged;
       try {
@@ -1191,11 +1241,16 @@ export const HuneUpdate = {
 
   async _restartToUpdate() {
     const exe = Services.dirsvc.get("XREExeF", Ci.nsIFile);
-    if (exe.leafName.toLowerCase() !== "hune.exe") {
+    if (windows() && exe.leafName.toLowerCase() !== "hune.exe") {
       fail(`not started from hune.exe (${exe.leafName}): not installed`);
       return;
     }
     const dir = updateDir();
+    const root = installRoot();
+    if (!root) {
+      fail("this Hune cannot replace itself: not installed");
+      return;
+    }
     if (state.mode === "files") {
       // changes.txt is written again from memory (whatever is on disk now)
       // and each staged file hashed again, right before the swap; the
@@ -1212,18 +1267,22 @@ export const HuneUpdate = {
         return;
       }
     }
-    const script = PathUtils.join(dir, "hune-update.cmd");
+    const script = PathUtils.join(
+      dir,
+      windows() ? "hune-update.cmd" : "hune-update.sh",
+    );
     const args = [
       String(Services.appinfo.processID),
-      exe.parent.path,
+      root,
       state.mode === "files" ? state.stage : state.zip,
       state.sha256,
       PathUtils.profileDir,
       PathUtils.join(dir, "install.log"),
       state.version,
-      state.mode,
+      windows() ? state.mode : TARGET[lazy.AppConstants.platform],
     ];
-    if (!args.every(safeScriptArgument)) {
+    // /bin/sh gets each argument as it is: only cmd.exe needs this.
+    if (windows() && !args.every(safeScriptArgument)) {
       await clearDownloads(dir);
       if (
         !offerInstaller(
@@ -1236,7 +1295,10 @@ export const HuneUpdate = {
       }
       return;
     }
-    await IOUtils.writeUTF8(script, INSTALL_SCRIPT);
+    await IOUtils.writeUTF8(
+      script,
+      windows() ? INSTALL_SCRIPT : UNIX_INSTALL_SCRIPT,
+    );
     // The script starts only once the quit is certain: a quit cancelled
     // by a page ("Leave page?") leaves everything as it was.
     const observer = {
@@ -1246,7 +1308,8 @@ export const HuneUpdate = {
         // The next start runs this version: What's new opens there (#252).
         Services.prefs.setStringPref("hune.update.pendingWhatsNew", state.version);
         try {
-          launchScript(script, args);
+          if (windows()) launchScript(script, args);
+          else launchScript("/bin/sh", [script, ...args]);
         } catch (e) {
           console.error(`${TAG} could not start the install script: ${e}`);
         }

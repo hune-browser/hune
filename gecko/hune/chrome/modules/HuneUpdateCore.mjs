@@ -395,16 +395,24 @@ export function compareVersions(a, b) {
 }
 
 /**
- * The portable zip of this platform in a manifest, or null.
+ * The archive of this platform in a manifest, or null. Windows' name must
+ * not change: installed copies look for it.
  * @param {ReleaseBody} body
- * @param {string} [target]
+ * @param {string} [target] "windows", "linux" or "macos"
  * @returns {ReleaseFile | null}
  */
 export function pickFile(body, target = "windows") {
-  return body.files.find((f) =>
-    f.name.endsWith(`-${target}-x86_64-portable.zip`)
-  ) ?? null;
+  const suffix = ARCHIVES[/** @type {keyof typeof ARCHIVES} */ (target)];
+  return suffix
+    ? body.files.find((f) => f.name.endsWith(suffix)) ?? null
+    : null;
 }
+
+const ARCHIVES = {
+  windows: "-windows-x86_64-portable.zip",
+  linux: "-linux-x86_64.tar.xz",
+  macos: "-macos-universal.zip",
+};
 
 /**
  * Whether a downloaded file is the one the signed manifest describes:
@@ -729,6 +737,138 @@ export function safeScriptArgument(text) {
   // Quoted (it holds a space or a tab): the rest is safe inside quotes.
   return /[ \t]/.test(text) || !/[&|<>^()]/.test(text);
 }
+
+/**
+ * The install script of Linux and macOS, run by /bin/sh at the same moment
+ * as the Windows one. It waits for Hune to exit, checks the archive's
+ * SHA-256 again, refuses any entry or link that leaves the new folder,
+ * unpacks next to the install folder (on macOS, checks the bundle with
+ * codesign), then swaps the two by renaming them; a swap that fails puts
+ * the old one back. Arguments are never part of the script's text.
+ *
+ *   $1 pid of the Hune that asked   $2 install folder or Hune.app
+ *   $3 verified archive   $4 its sha256   $5 profile folder   $6 log file
+ *   $7 new version   $8 "linux" or "macos"
+ */
+export const UNIX_INSTALL_SCRIPT = String.raw`#!/bin/sh
+# Hune update (hune/chrome/modules/HuneUpdateCore.mjs). Do not edit.
+set -uf
+PATH=/usr/bin:/bin:/usr/sbin:/sbin
+export PATH
+PID=$1 APP=$2 ARCHIVE=$3 SHA=$4 PROFILE=$5 LOG=$6 OS=$8
+NEW="$APP.update"
+if [ "$OS" = macos ]; then
+  OLD="$(dirname "$APP")/$(basename "$APP" .app).old.app"
+  TOP=Hune.app
+else
+  OLD="$APP.old"
+  TOP=Hune
+fi
+cd /
+
+log() { printf '%s\n' "$1" >>"$LOG"; }
+launch() {
+  if [ "$OS" = macos ]; then
+    /usr/bin/open -n "$1" --args -profile "$PROFILE"
+  else
+    "$1/hune-bin" -profile "$PROFILE" >/dev/null 2>&1 </dev/null &
+  fi
+}
+fail() {
+  log "failed: $1, nothing changed"
+  rm -rf "$NEW"
+  launch "$APP"
+  exit 1
+}
+# Every link stays inside the new folder: relative, ".." only first and
+# never above it.
+safe_links() {
+  find "$NEW/$TOP" -type l | while IFS= read -r link; do
+    target=$(readlink "$link") || exit 1
+    case "$target" in /*) exit 1 ;; esac
+    inside=${"$"}{link#"$NEW/$TOP/"}
+    depth=$(($(printf '%s' "$inside" | tr -cd / | wc -c)))
+    up=0 down=0
+    IFS=/
+    for part in $target; do
+      case "$part" in
+        ..)
+          [ "$down" = 0 ] || exit 1
+          up=$((up + 1))
+          ;;
+        "" | .) ;;
+        *) down=1 ;;
+      esac
+    done
+    unset IFS
+    [ "$up" -le "$depth" ] || exit 1
+  done
+}
+
+log start
+n=0
+while kill -0 "$PID" 2>/dev/null; do
+  if [ "$n" -ge 120 ]; then
+    log "failed: Hune did not exit within 2 minutes, nothing changed"
+    exit 1
+  fi
+  n=$((n + 1))
+  sleep 1
+done
+case "$PROFILE/" in "$APP"/*) fail "the profile is inside the install folder" ;; esac
+[ "$APP" != "$HOME" ] || fail "the install folder is the home folder"
+
+if [ "$OS" = macos ]; then
+  sum=$(shasum -a 256 "$ARCHIVE")
+else
+  sum=$(sha256sum "$ARCHIVE")
+fi
+if [ "${"$"}{sum%% *}" != "$SHA" ]; then
+  rm -f "$ARCHIVE"
+  fail "the archive does not match the signed manifest"
+fi
+
+if [ "$OS" = macos ]; then
+  names=$(unzip -Z1 "$ARCHIVE") || fail "could not read the archive"
+else
+  names=$(tar -tf "$ARCHIVE") || fail "could not read the archive"
+fi
+if printf '%s\n' "$names" | grep -Eq '^/|(^|/)\.\.(/|$)'; then
+  fail "the archive holds a path outside its folder"
+fi
+rm -rf "$NEW"
+mkdir "$NEW" || fail "could not write next to the install folder"
+if [ "$OS" = macos ]; then
+  ditto -x -k "$ARCHIVE" "$NEW" || fail "could not unpack the update"
+else
+  tar -xJf "$ARCHIVE" -C "$NEW" || fail "could not unpack the update"
+fi
+[ -d "$NEW/$TOP" ] && [ ! -L "$NEW/$TOP" ] || fail "the archive does not hold Hune"
+safe_links || fail "a link of the archive leaves its folder"
+if [ "$OS" = macos ]; then
+  codesign --verify --deep --strict "$NEW/$TOP" || fail "the signature of the new app is broken"
+else
+  [ -x "$NEW/$TOP/hune-bin" ] || fail "the archive does not hold Hune"
+fi
+
+rm -rf "$OLD"
+[ ! -e "$OLD" ] || fail "a leftover of the last update cannot be deleted"
+mv "$APP" "$OLD" || fail "could not replace the install folder"
+if ! mv "$NEW/$TOP" "$APP"; then
+  rm -rf "$APP"
+  if mv "$OLD" "$APP"; then
+    fail "could not replace the install folder"
+  fi
+  log "failed: the old install folder could not be put back, it is next to it, Hune starts from there"
+  rm -rf "$NEW"
+  launch "$OLD"
+  exit 1
+fi
+log installed
+rm -rf "$NEW" "$OLD"
+rm -f "$ARCHIVE"
+launch "$APP"
+`;
 
 /**
  * The installer's AppId (hune/installer/hune.iss, HuneAppId): its uninstall
