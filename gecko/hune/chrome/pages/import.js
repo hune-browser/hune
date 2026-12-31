@@ -31,6 +31,7 @@
   const fmt = (s, values) => t(s).replace(/\{(\w+)\}/g, (_, k) => String(values[k] ?? ""));
   const load = (uri) => ChromeUtils.importESModule(uri);
   const MIGRATION = "moz-src:///browser/components/migration/MigrationUtils.sys.mjs";
+  const CHROMIUM_MIGRATORS = "moz-src:///browser/components/migration/ChromeProfileMigrator.sys.mjs";
 
   const OS = Services.appinfo.OS; // WINNT, Darwin, Linux
   const core = load("resource://hune-modules/HuneImportCore.mjs");
@@ -121,6 +122,55 @@
     vivaldi: { win: "Vivaldi/User Data", mac: "Vivaldi", linux: "vivaldi" },
     arc: { win: "Arc/User Data", mac: "Arc/User Data" },
   };
+
+  // Linux: a browser from Snap or Flatpak keeps its profiles in its own
+  // folder, which Firefox's migrator does not all know. From the home folder.
+  const CHROMIUM_LINUX = {
+    chrome: {
+      migrator: "ChromeProfileMigrator",
+      roots: [".config/google-chrome", ".var/app/com.google.Chrome/config/google-chrome"],
+    },
+    chromium: {
+      migrator: "ChromiumProfileMigrator",
+      roots: [
+        ".config/chromium",
+        "snap/chromium/common/chromium",
+        ".var/app/org.chromium.Chromium/config/chromium",
+      ],
+    },
+    brave: {
+      migrator: "BraveProfileMigrator",
+      roots: [
+        ".config/BraveSoftware/Brave-Browser",
+        "snap/brave/current/.config/BraveSoftware/Brave-Browser",
+        ".var/app/com.brave.Browser/config/BraveSoftware/Brave-Browser",
+      ],
+    },
+  };
+
+  // The one used last among those installed, or null.
+  async function chromiumLinuxDir(key) {
+    if (OS !== "Linux" || !Object.hasOwn(CHROMIUM_LINUX, key)) return null;
+    let best = null;
+    let newest = -1;
+    for (const rel of CHROMIUM_LINUX[key].roots) {
+      const dir = join(baseDir(), rel);
+      const state = PathUtils.join(dir, "Local State");
+      if (!(await exists(state))) continue;
+      const date = await mtime(state);
+      if (date > newest) [best, newest] = [dir, date];
+    }
+    return best;
+  }
+
+  // Firefox's migrator for that folder: its own instance, told where to read.
+  async function chromiumLinuxMigrator(key) {
+    const dir = await chromiumLinuxDir(key);
+    if (!dir) return null;
+    const migrator = new (load(CHROMIUM_MIGRATORS)[CHROMIUM_LINUX[key].migrator])();
+    migrator._chromeUserDataPath = dir;
+    return await migrator.isSourceAvailable() ? migrator : null;
+  }
 
   // The extensions of a Chromium profile, read from their folders: name,
   // store id, icon (RC6, A10). They are not Firefox extensions: the
@@ -286,9 +336,12 @@
     const platform = OS === "WINNT" ? "win" : OS === "Darwin" ? "mac" : "linux";
     if (!entry[platform]) return null;
     let base;
+    const linuxDir = await chromiumLinuxDir(key);
     if (key === "arc" && OS === "WINNT") {
       base = await arcUserDataDir();
       if (!base) return null;
+    } else if (linuxDir) {
+      base = linuxDir;
     } else {
       const root = OS === "WINNT"
         ? Services.dirsvc.get(entry.roaming ? ROAMING_KEY : "LocalAppData", Ci.nsIFile).path
@@ -490,7 +543,7 @@
     for (const key of MigrationUtils.availableMigratorKeys) {
       if (!(key in CHROMIUM_NAMES)) continue;
       try {
-        const migrator = await MigrationUtils.getMigrator(key);
+        const migrator = await chromiumLinuxMigrator(key) ?? await MigrationUtils.getMigrator(key);
         if (!migrator) continue;
         const raw = (await migrator.getSourceProfiles()) ?? [null];
         const profiles = [];
