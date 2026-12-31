@@ -22,13 +22,17 @@ stamp() {
   fi
 }
 
+# A path may have several lines (several installs): any of them will do.
 while IFS="$tab" read -r made path; do
   [ -e "$path" ] || [ -L "$path" ] || continue
   if [ "$(stamp "$path")" = "$made" ]; then
     rm -f -- "$path"
-  else
-    echo "kept: $path (changed since install.sh)"
   fi
 done <"$receipt"
+cut -f2- "$receipt" | sort -u | while IFS= read -r path; do
+  if [ -e "$path" ] || [ -L "$path" ]; then
+    echo "kept: $path (changed since install.sh)"
+  fi
+done
 rm -f -- "$receipt"
 echo "Removed. Your profile (~/.hune) and Hune's folder are still there."

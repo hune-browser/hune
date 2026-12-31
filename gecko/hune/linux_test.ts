@@ -366,13 +366,41 @@ Deno.test({
       // Through a link, as ~/.local/bin/hune is.
       const link = path.join(root, "hune");
       Deno.symlinkSync(path.join(dir, "hune"), link);
-      const out = new Deno.Command(link, { args: ["a b"] }).outputSync();
+      const out = new Deno.Command(link, {
+        args: ["a b"],
+        clearEnv: true,
+        env: { PATH: Deno.env.get("PATH") ?? "" },
+      }).outputSync();
       assertEquals(
         new TextDecoder().decode(out.stdout).trim(),
         `1|${
           Deno.realPathSync(dir)
         }/hune|--name ${APP_ID} --class ${APP_ID} a b`,
       );
+    } finally {
+      Deno.removeSync(root, { recursive: true });
+    }
+  },
+});
+
+Deno.test({
+  name: "#155 linux: an install cut short is finished by a rerun, then removed",
+  ignore: Deno.build.os === "windows",
+  fn() {
+    const { root, run, at, there } = unpacked();
+    try {
+      // A file where the icons' folder goes: the script stops after the entry.
+      Deno.mkdirSync(at(".local/share"), { recursive: true });
+      Deno.writeTextFileSync(at(".local/share/icons"), "in the way");
+      assertThrows(() => run("install.sh"));
+      assert(there(ENTRY), "cut after the first file");
+      assertEquals(there(COMMAND), false);
+      Deno.removeSync(at(".local/share/icons"));
+      assertEquals(run("install.sh").includes("kept:"), false);
+      run("uninstall.sh");
+      for (const rel of [ENTRY, ICON, COMMAND]) {
+        assertEquals(there(rel), false, rel);
+      }
     } finally {
       Deno.removeSync(root, { recursive: true });
     }

@@ -10,6 +10,11 @@
 # Gecko's shell service registers and looks for as the default browser.
 # --name and --class: the windows match the desktop entry install.sh writes.
 dir=$(dirname -- "$(readlink -f -- "$0")")
-export MOZ_LEGACY_HOME=1
+# Both are for this Gecko alone: Hune takes them out of its environment once
+# started (HuneDefaultBrowser.sys.mjs), so the programs it opens do not get
+# them. A MOZ_LEGACY_HOME of the user's own stays.
+if [ -z "${MOZ_LEGACY_HOME:-}" ]; then
+  export MOZ_LEGACY_HOME=1 HUNE_LEGACY_HOME=1
+fi
 export MOZ_APP_LAUNCHER="$dir/hune"
 exec "$dir/hune-bin" --name app.hunebrowser.Hune --class app.hunebrowser.Hune "$@"

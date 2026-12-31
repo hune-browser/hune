@@ -38,24 +38,35 @@ ours() {
 }
 
 mkdir -p "$data/applications" "$HOME/.local/bin"
-made=$(mktemp)
-trap 'rm -f "$made" "$made.file"' EXIT
+entry=$(mktemp)
+tmp=
+trap 'rm -f "$entry" ${tmp:+"$tmp"}' EXIT
+
+# Written down before the file is there, so that a run cut short leaves
+# nothing that neither this script nor uninstall.sh would touch.
+record() {
+  grep -qxF -- "$1$tab$2" "$receipt" 2>/dev/null ||
+    printf '%s\t%s\n' "$1" "$2" >>"$receipt"
+}
 
 # put <path> link <target> | put <path> file (content on standard input)
 put() {
-  if [ -e "$1" ] || [ -L "$1" ]; then
-    if ! ours "$1"; then
-      echo "kept: $1 (not made by this script)"
-      return 0
-    fi
-    rm -f -- "$1"
+  if { [ -e "$1" ] || [ -L "$1" ]; } && ! ours "$1"; then
+    echo "kept: $1 (not made by this script)"
+    return 0
   fi
   if [ "$2" = link ]; then
+    record "link:$3" "$1"
+    rm -f -- "$1"
     ln -s -- "$3" "$1"
   else
-    cat >"$1"
+    tmp=$(mktemp "$1.XXXXXX")
+    cat >"$tmp"
+    chmod 644 "$tmp"
+    record "$(stamp "$tmp")" "$1"
+    mv -f -- "$tmp" "$1"
+    tmp=
   fi
-  printf '%s\t%s\n' "$(stamp "$1")" "$1" >>"$made"
 }
 
 # The package's desktop entry, its commands pointed at this folder.
@@ -66,8 +77,8 @@ while IFS= read -r line; do
       ;;
     *) printf '%s\n' "$line" ;;
   esac
-done <"$dir/$id.desktop" >"$made.file"
-put "$data/applications/$id.desktop" file <"$made.file"
+done <"$dir/$id.desktop" >"$entry"
+put "$data/applications/$id.desktop" file <"$entry"
 
 for icon in "$dir"/browser/chrome/icons/default/default*.png; do
   size=${icon##*/default}
@@ -78,5 +89,4 @@ done
 
 put "$HOME/.local/bin/hune" link "$dir/hune"
 
-cp -- "$made" "$receipt"
 echo "Hune is in the applications menu. Remove it with $dir/uninstall.sh"

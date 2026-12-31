@@ -64,6 +64,14 @@ function regKey() {
 const Cc: Record<string, unknown> = new Proxy({}, {
   get(_t, id: string) {
     created.push(id);
+    if (id === "@mozilla.org/browser/shell-service;1") {
+      return {
+        getService() {
+          launcherRead = env.get("MOZ_APP_LAUNCHER") ?? "";
+          return {};
+        },
+      };
+    }
     if (id === "@mozilla.org/windows-registry-key;1") {
       return { createInstance: () => regKey() };
     }
@@ -94,7 +102,12 @@ const Cc: Record<string, unknown> = new Proxy({}, {
 
 /** What the system outside Windows is asked, and the environment. */
 const shellCalls: boolean[] = [];
-const env = new Set<string>();
+const env = new Map<string, string>();
+/** How the system answers: the call fails, and whether Hune then is default. */
+const system = { fails: false, isDefault: true };
+/** MOZ_APP_LAUNCHER as it was when the shell service was made. */
+let launcherRead = "";
+const observers: ((s: unknown, t: string, data: string) => void)[] = [];
 const app = { platform: "win" };
 
 Object.assign(globalThis, {
@@ -108,8 +121,11 @@ Object.assign(globalThis, {
       ShellService: {
         setDefaultBrowser(forAllUsers: boolean) {
           shellCalls.push(forAllUsers);
-          return Promise.resolve();
+          return system.fails
+            ? Promise.reject(new Error("no"))
+            : Promise.resolve();
         },
+        isDefaultBrowser: () => system.isDefault,
       },
       ctypes: {
         open: () => ({
@@ -123,7 +139,15 @@ Object.assign(globalThis, {
     }),
   },
   Services: {
-    env: { exists: (name: string) => env.has(name) },
+    env: {
+      exists: (name: string) => env.has(name),
+      get: (name: string) => env.get(name) ?? "",
+      set: (name: string, value: string) => env.set(name, value),
+    },
+    obs: {
+      addObserver: (f: (s: unknown, t: string, data: string) => void) =>
+        observers.push(f),
+    },
     dirsvc: {
       get: () => ({
         path: EXE,
@@ -196,7 +220,7 @@ Deno.test("a copy that is not the registered hune.exe opens nothing", () => {
 /** Runs `f` as on another system, with these environment variables. */
 function on(platform: string, vars: string[], f: () => void) {
   app.platform = platform;
-  vars.forEach((v) => env.add(v));
+  vars.forEach((v) => env.set(v, "1"));
   shellCalls.length = 0;
   launched.length = 0;
   try {
@@ -225,6 +249,61 @@ Deno.test("#155 Flatpak: the sandbox cannot set the default, and nothing pretend
     assertThrows(() => HuneDefaultBrowser.openSettings(), Error, "system");
     assertEquals(shellCalls, []);
   });
+});
+
+Deno.test("#155 what came of it is told: done, asked, failed or impossible", async () => {
+  const outcome = async (platform: string, vars: string[] = []) => {
+    app.platform = platform;
+    vars.forEach((v) => env.set(v, "1"));
+    try {
+      return await HuneDefaultBrowser.makeDefault();
+    } finally {
+      app.platform = "win";
+      env.clear();
+    }
+  };
+  try {
+    registry = {};
+    assertEquals(await outcome("linux"), "done");
+    assertEquals(await outcome("macosx"), "asked");
+    assertEquals(await outcome("linux", ["FLATPAK_ID"]), "impossible");
+    assertEquals(await outcome("win"), "impossible");
+    register("HKCU");
+    assertEquals(await outcome("win"), "asked");
+    system.isDefault = false;
+    assertEquals(await outcome("linux"), "failed", "the system kept another");
+    system.isDefault = true;
+    system.fails = true;
+    assertEquals(await outcome("linux"), "failed");
+    assertEquals(await outcome("macosx"), "failed");
+  } finally {
+    system.fails = false;
+    system.isDefault = true;
+  }
+});
+
+Deno.test("#155 Linux: what the hune command set leaves the environment", () => {
+  // The stub's XREExeF is in DIR, and its parent takes "\\hune".
+  const command = `${DIR}\\hune`;
+  env.set("MOZ_LEGACY_HOME", "1");
+  env.set("HUNE_LEGACY_HOME", "1");
+  env.set("MOZ_APP_LAUNCHER", command);
+  app.platform = "linux";
+  try {
+    HuneDefaultBrowser.startup();
+    assertEquals(launcherRead, command, "read by the shell service first");
+    for (const name of ["MOZ_LEGACY_HOME", "MOZ_APP_LAUNCHER"]) {
+      assertEquals(env.get(name), "", name);
+    }
+    observers.forEach((f) => f(null, "quit-application", "shutdown"));
+    assertEquals(env.get("MOZ_LEGACY_HOME"), "");
+    observers.forEach((f) => f(null, "quit-application", "restart"));
+    assertEquals(env.get("MOZ_LEGACY_HOME"), "1", "back for the restart");
+    assertEquals(env.get("MOZ_APP_LAUNCHER"), command);
+  } finally {
+    app.platform = "win";
+    env.clear();
+  }
 });
 
 Deno.test("#155 Windows: only a registered copy can, as before", () => {

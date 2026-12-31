@@ -145,7 +145,9 @@ runtime's compiled profile name is `Hune`, and Gecko takes that folder, which
 it creates, as the sign that the profile is `~/.hune`
 (`nsXREDirProvider::GetLegacyOrXDGHomePath`; never delete it while Hune
 runs). The tarball's `hune` command sets `MOZ_LEGACY_HOME=1`, which gives
-`~/.hune` without it. In the Flatpak the folder lands in the sandbox's own
+`~/.hune` without it, and Hune takes it (and `MOZ_APP_LAUNCHER`) out of its
+environment once started, so the programs it opens do not get them
+(`hune/linux-env-check.ts`, run on CI). In the Flatpak the folder lands in the sandbox's own
 home and is not kept.
 
 This is part of issue #36 ("Linux and macOS builds"). Its Linux list: the
