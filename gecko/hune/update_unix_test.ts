@@ -42,7 +42,7 @@ async function makeApp(dir: string, version: string): Promise<string> {
   Deno.chmodSync(`${bin}/hune-bin`, 0o755);
   Deno.symlinkSync("hune-bin", `${bin}/hune`);
   Deno.writeTextFileSync(
-    `${bin}/../${MAC ? "Info.plist" : "version"}`,
+    MAC ? `${app}/Contents/Info.plist` : `${app}/version`,
     MAC
       ? `<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict>
 <key>CFBundleExecutable</key><string>hune-bin</string>
