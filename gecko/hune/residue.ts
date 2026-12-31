@@ -171,6 +171,61 @@ export function assertResidue(
   return { counts, line };
 }
 
+/**
+ * What may keep an upstream name where a macOS user could see it. Each entry
+ * is a path in the .app, or "path: string" for a value of a plist. Gecko and
+ * Floorp's runtime find these by their fixed names.
+ */
+export const MAC_EXCEPTIONS: readonly string[] = [
+  // Web apps launcher, called by MacAppShimInstaller (omni.ja) at this path.
+  "Contents/MacOS/floorp-app-shim",
+  // Child process executables, named in XUL.
+  "Contents/MacOS/gpu-helper.app/Contents/MacOS/Floorp GPU Helper",
+  "Contents/MacOS/media-plugin-helper.app/Contents/MacOS/Floorp Media Plugin Helper",
+  "Contents/MacOS/gpu-helper.app/Contents/Info.plist: Floorp GPU Helper",
+  "Contents/MacOS/media-plugin-helper.app/Contents/Info.plist: Floorp Media Plugin Helper",
+  // Bundle identifiers of the child processes, never shown.
+  "Contents/MacOS/gpu-helper.app/Contents/Info.plist: app.floorp.floorp-gpu-helper",
+  "Contents/MacOS/media-plugin-helper.app/Contents/Info.plist: app.floorp.floorp-media-plugin-helper",
+  "Contents/MacOS/plugin-container.app/Contents/Info.plist: app.floorp.plugincontainer",
+];
+
+const VISIBLE = /floorp|firefox|noraneko|ablaze/i;
+
+/**
+ * The upstream names in what macOS shows of a whole .app: file names, plist
+ * strings and .strings files, outside MAC_EXCEPTIONS. Archives and binaries
+ * are the counted baseline's job.
+ */
+export function macVisibleResidue(appDir: string): string[] {
+  const hits: string[] = [];
+  const visit = (rel: string) => {
+    for (const e of Deno.readDirSync(path.join(appDir, rel))) {
+      const child = rel ? `${rel}/${e.name}` : e.name;
+      if (VISIBLE.test(e.name)) hits.push(child);
+      if (e.isDirectory) visit(child);
+      else if (/\.(plist|strings)$/i.test(e.name)) {
+        const bytes = Deno.readFileSync(path.join(appDir, child));
+        const encoding = bytes[0] === 0xff && bytes[1] === 0xfe
+          ? "utf-16le"
+          : bytes[0] === 0xfe && bytes[1] === 0xff
+          ? "utf-16be"
+          : "utf-8";
+        const text = new TextDecoder(encoding).decode(bytes)
+          .replace(/\/\*[\s\S]*?\*\/|<!--[\s\S]*?-->/g, "");
+        const values = /\.plist$/i.test(e.name)
+          ? text.matchAll(/<(?:key|string)>([^<]*)</g)
+          : text.matchAll(/"((?:[^"\\]|\\.)*)"/g);
+        for (const [, value] of values) {
+          if (VISIBLE.test(value)) hits.push(`${child}: ${value}`);
+        }
+      }
+    }
+  };
+  visit("");
+  return hits.filter((h) => !MAC_EXCEPTIONS.includes(h)).sort();
+}
+
 if (import.meta.main) {
   const dir = Deno.args.find((a, i) =>
     !a.startsWith("--") && Deno.args[i - 1] !== "--top" &&

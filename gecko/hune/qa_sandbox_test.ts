@@ -229,7 +229,12 @@ const NOT_A_BROWSER: Record<string, Record<string, string>> = {
     "Deno.execPath()":
       "a second deno process that only holds a lock on a fixture database",
   },
-  "package.ts": { "cmd": "build tools", '"git"': "git" },
+  "package.ts": {
+    "cmd": "build tools",
+    '"git"': "git",
+    '"unzip"': "unpacks the macOS runtime omni.ja archives",
+  },
+  "smoke.ts": { '"ps"': "lists processes to find Hune's content process" },
   "perfmon.ts": {
     '"powershell"':
       "measures processes, and starts the bench browsers in their own temporary APPDATA, LOCALAPPDATA and USERPROFILE (isolatedEnv)",

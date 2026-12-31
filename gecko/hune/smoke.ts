@@ -2,9 +2,14 @@
 //
 // Smoke test of a packaged Hune (hune/package.ts output): start it headless,
 // take a screenshot, and check that the profile went to Hune's own folder
-// (%APPDATA%\Hune on Windows, ~/.hune on Linux) and never to Floorp's.
+// (%APPDATA%\Hune on Windows, ~/.hune on Linux, ~/Library/Application
+// Support/Hune on macOS) and never to Floorp's.
 //
-//   deno run -A hune/smoke.ts [--target windows|linux] [--url https://example.org]
+//   deno run -A hune/smoke.ts [--target windows|linux|macos] [--url https://example.org]
+//     [--app <Hune.app>]
+//
+// On macOS a second start loads the page and checks that a content process
+// (a helper app of the bundle) runs.
 //
 // Writes _dist/hune-smoke/{shot.png,stdout.txt,result.json}. Exit code 1 on
 // failure.
@@ -26,11 +31,24 @@ function arg(name: string, fallback: string): string {
 
 const target = arg(
   "--target",
-  Deno.build.os === "windows" ? "windows" : "linux",
+  Deno.build.os === "windows"
+    ? "windows"
+    : Deno.build.os === "darwin"
+    ? "macos"
+    : "linux",
 );
 const url = arg("--url", "https://example.org/");
-const binDir = path.join(ROOT, "_dist", "hune-package", target, "Hune");
-const exe = path.join(binDir, target === "windows" ? "hune.exe" : "hune-bin");
+const macApp = path.resolve(
+  arg("--app", path.join(ROOT, "_dist", "hune-package", "macos", "Hune.app")),
+);
+const binDir = target === "macos"
+  ? path.join(macApp, "Contents", "Resources")
+  : path.join(ROOT, "_dist", "hune-package", target, "Hune");
+const exe = target === "windows"
+  ? path.join(binDir, "hune.exe")
+  : target === "macos"
+  ? path.join(macApp, "Contents", "MacOS", "hune")
+  : path.join(binDir, "hune-bin");
 
 Deno.mkdirSync(OUT, { recursive: true });
 const env: Record<string, string> = { MOZ_CRASHREPORTER_DISABLE: "1" };
@@ -42,6 +60,19 @@ let floorpRoot: string;
 if (target === "windows") {
   profileRoot = path.join(sandbox.APPDATA, "Hune");
   floorpRoot = path.join(sandbox.APPDATA, "Floorp");
+} else if (target === "macos") {
+  profileRoot = path.join(
+    sandbox.HOME,
+    "Library",
+    "Application Support",
+    "Hune",
+  );
+  floorpRoot = path.join(
+    sandbox.HOME,
+    "Library",
+    "Application Support",
+    "Floorp",
+  );
 } else {
   profileRoot = path.join(sandbox.HOME, ".hune");
   floorpRoot = path.join(sandbox.HOME, ".floorp");
@@ -78,7 +109,43 @@ const text = new TextDecoder().decode(out.stdout) +
   new TextDecoder().decode(out.stderr);
 Deno.writeTextFileSync(path.join(OUT, "stdout.txt"), text);
 
+/** Starts Hune on the page and waits for a content process of this app. */
+async function contentProcessRuns(): Promise<boolean> {
+  const { child } = launchHune(exe, {
+    sandbox,
+    args: ["--headless", "--no-remote", url],
+    env,
+  });
+  const found = () =>
+    new TextDecoder().decode(
+      new Deno.Command("ps", { args: ["-axww", "-o", "command="] })
+        .outputSync().stdout,
+    ).split("\n").some((line) =>
+      line.includes("Hune.app/Contents/MacOS/plugin-container.app/") &&
+      line.includes("-isForBrowser")
+    );
+  const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  let ran = false;
+  for (let i = 0; i < 60 && !ran; i++) {
+    await wait(1000);
+    ran = found();
+  }
+  // Still there once the page has had time to load: not a crash loop.
+  if (ran) {
+    await wait(10_000);
+    ran = found();
+  }
+  try {
+    child.kill();
+  } catch { /* already gone */ }
+  await child.status;
+  return ran;
+}
+
+const contentProcess = target === "macos" ? await contentProcessRuns() : true;
+
 const checks = {
+  contentProcess,
   exitCode: out.code,
   seconds,
   screenshot: existsSync(shot),
@@ -91,7 +158,8 @@ Deno.writeTextFileSync(
   JSON.stringify(checks, null, 2),
 );
 console.log(JSON.stringify(checks, null, 2));
-const ok = checks.screenshot && checks.huneProfile && checks.noFloorpProfile;
+const ok = checks.screenshot && checks.huneProfile && checks.noFloorpProfile &&
+  checks.contentProcess;
 const touched = await endGuard(guard);
 if (touched) Deno.exit(1);
 if (!ok) {
