@@ -31,6 +31,15 @@ milestone: `PROGRESS.md`. Windows checks for Thomas: `TESTER.md`.
   - with this pull request merged: "Hune 1.0.2 moves Hune to Firefox 162.0.1, which fixes a high-rated security bug in page layout (CVE-2026-151049): https://www.mozilla.org/security/advisories/mfsa2026-142/"
   - without it: "Firefox 162.0.1 not yet in the Floorp runtime: Hune 1.0.2 still runs on Firefox 162.0 and does not carry the fix of MFSA 2026-142 (CVE-2026-151049, rated high). It comes with the next update, once Floorp ships it."
 
+## Linux base and Flatpak (2026-12-14, branch `dev/linux-flatpak` on Erwan's fork, part of #36)
+
+- **What is there**: `hune/linux.ts` makes `Hune-<version>-linux-x86_64.tar.xz` (executable bits, a `hune` link to `hune-bin`) and the Flatpak sources from `hune/linux/` (manifest `app.hunebrowser.Hune.yml` on the freedesktop 25.08 runtime and Firefox's BaseApp, desktop entry, AppStream data, command). Workflow `hune-gecko-linux.yml` (tarball with both smoke tests, then `flatpak-builder`). Everything, with what is proven: `docs/linux.md`.
+- **Two Linux faults fixed on the way**: the `hune` launcher copy was overwritten by Hune's resource folder of the same name (`apply.ts`); the window icons went into `browser/omni.ja`, where GTK cannot read them (`omni.ts`, `LINUX_LOOSE`).
+- **Seen by hand** (Erwan, Fedora 44, Wayland): the tarball starts; the Flatpak builds with `flatpak-builder`, installs and runs; icon and name, a link from another program, default browser, a download, video with sound.
+- **Left of #36**: add the tarball to the release workflow (the issue is done when a Linux package is attached to a release), the macOS decision.
+- **Workflow green** (run 53024379271): tarball with both smoke tests, Flatpak built.
+- **Not proven**: the workflow's Flatpak was not started, X11, media keys, the file chooser and a camera were not tried, nothing is published (the release workflow does not know the tarball; Flathub needs PNG screenshots). Order in `docs/linux.md`, "Checked, and not".
+
 ## Where it stands (2026-12-13 night, pause until Wednesday 2026-12-16)
 
 - **Released**: 1.0.0 and 1.0.1 (Firefox 162), unsigned. The SignPath Foundation declined (too little visibility); Thomas asked them for a threshold. Launch week (Reddit, Hacker News, Discords) moves to about 2026-12-20 (#143).

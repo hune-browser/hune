@@ -573,10 +573,11 @@ function rebrandLauncher(binDir: string, options: ApplyOptions): void {
   Deno.writeFileSync(dst, bytes, { mode: 0o755 });
   Deno.removeSync(src);
   if (options.target === "linux" && existsSync(path.join(binDir, "floorp"))) {
-    // Linux ships the launcher twice (floorp and floorp-bin).
+    // Linux ships the launcher twice (floorp and floorp-bin). The second
+    // one cannot be named `hune` here: that is the folder of Hune's own
+    // resources (applyChrome) until omni.ja holds it. hune/linux.ts adds a
+    // `hune` link to hune-bin in the packed folder.
     Deno.removeSync(path.join(binDir, "floorp"));
-    Deno.copyFileSync(dst, path.join(binDir, "hune"));
-    Deno.chmodSync(path.join(binDir, "hune"), 0o755);
   }
   log(`[hune] launcher: ${from} → ${to}, app data Hune/Hune/hune`);
 }

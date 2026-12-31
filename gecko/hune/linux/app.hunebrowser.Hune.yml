@@ -1,0 +1,101 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# Hune as a Flatpak. Nothing is compiled: the module unpacks the Linux
+# tarball made by hune/linux.ts (the same folder as the portable package)
+# into /app/lib/hune and adds the command, the desktop entry, the AppStream
+# data and the icons.
+#
+# This file is a template: hune/linux.ts writes the buildable copy into
+# _dist/hune-package/flatpak/, with the tarball's SHA-256 and its path (or,
+# with --url, the address of a release file) in the archive source
+# (docs/linux.md).
+
+app-id: app.hunebrowser.Hune
+runtime: org.freedesktop.Platform
+runtime-version: "25.08"
+sdk: org.freedesktop.Sdk
+# What Firefox needs and the runtime lacks (Kerberos, smart cards, speech,
+# sounds), built by Mozilla's packagers for Firefox's own Flatpak.
+base: org.mozilla.firefox.BaseApp
+base-version: "25.08"
+command: hune
+# The built-in languages are inside omni.ja: no locale extension to split.
+separate-locales: false
+finish-args:
+  # Windows: Wayland, X11 only when there is no Wayland; shared memory for X11.
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --share=ipc
+  - --share=network
+  - --socket=pulseaudio
+  # Printing, smart cards.
+  - --socket=cups
+  - --socket=pcsc
+  # Cameras, game pads and security keys (WebRTC, WebAuthn) have no portal
+  # that covers them all; GPU acceleration is part of it.
+  - --device=all
+  # The profile stays where the portable package puts it (~/.hune), kept in
+  # the application's own folder (~/.var/app/app.hunebrowser.Hune/.hune).
+  - --persist=.hune
+  # Downloads go to the Downloads folder without a file dialog each time;
+  # every other folder is reached through the file chooser portal.
+  - --filesystem=xdg-download:rw
+  # Spell-checking dictionaries of the runtime; speech synthesis.
+  - --env=DICPATH=/usr/share/hunspell
+  - --filesystem=xdg-run/speech-dispatcher:ro
+  # Kerberos sign-in on sites that ask for it (the BaseApp's library).
+  - --filesystem=/run/.heim_org.h5l.kcm-socket
+  # "Show in folder", online/offline state, screen readers, GVfs files.
+  - --talk-name=org.freedesktop.FileManager1
+  - --system-talk-name=org.freedesktop.NetworkManager
+  - --talk-name=org.a11y.Bus
+  - --talk-name=org.gtk.vfs.*
+  # Media keys and the desktop's player controls (Gecko's MPRIS name), and
+  # opening a link in the Hune that already runs (Gecko's remote service,
+  # named after the application's remoting name, hune).
+  - --own-name=org.mpris.MediaPlayer2.firefox.*
+  - --own-name=org.mozilla.hune.*
+cleanup:
+  - /include
+  - /lib/pkgconfig
+  - /share/pkgconfig
+  - /share/aclocal
+  - /share/gtk-doc
+  - /share/doc
+  - /share/info
+  - /man
+  - /share/man
+  - "*.la"
+  - "*.a"
+modules:
+  - name: hune
+    buildsystem: simple
+    build-options:
+      # A finished build: its binaries are not stripped or split again.
+      strip: false
+      no-debuginfo: true
+    build-commands:
+      - mkdir -p ${FLATPAK_DEST}/lib
+      - cp -a Hune ${FLATPAK_DEST}/lib/hune
+      - install -Dm0755 hune.sh ${FLATPAK_DEST}/bin/hune
+      - install -Dm0644 ${FLATPAK_ID}.desktop ${FLATPAK_DEST}/share/applications/${FLATPAK_ID}.desktop
+      - install -Dm0644 ${FLATPAK_ID}.metainfo.xml ${FLATPAK_DEST}/share/metainfo/${FLATPAK_ID}.metainfo.xml
+      - install -Dm0644 icons/icon.svg ${FLATPAK_DEST}/share/icons/hicolor/scalable/apps/${FLATPAK_ID}.svg
+      - for s in 16 24 32 48 64 128 256; do install -Dm0644 icons/icon$s.png ${FLATPAK_DEST}/share/icons/hicolor/${s}x${s}/apps/${FLATPAK_ID}.png; done
+    sources:
+      - type: archive
+        path: "@ARCHIVE@"
+        sha256: "@SHA256@"
+        # Keeps the tarball's top folder, Hune/.
+        strip-components: 0
+        only-arches:
+          - x86_64
+      - type: file
+        path: hune.sh
+      - type: file
+        path: app.hunebrowser.Hune.desktop
+      - type: file
+        path: app.hunebrowser.Hune.metainfo.xml
+      - type: dir
+        path: icons
+        dest: icons

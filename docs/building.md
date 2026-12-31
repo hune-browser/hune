@@ -45,7 +45,9 @@ in Floorp's folder.
   layer (theme, pages, prefs, branding) to an unpacked package;
   `deno run -A hune/langpacks.ts <unpacked folder>` unpacks the built-in
   languages again (run apply.ts after it).
-- On Linux: `--target linux`, binary `hune-bin`.
+- On Linux: `--target linux`, binary `hune-bin`. `deno run -A hune/linux.ts`
+  then makes the tarball (`Hune-<version>-linux-x86_64.tar.xz`) and the
+  Flatpak sources: `gecko/docs/linux.md`.
 
 ### Installer
 
