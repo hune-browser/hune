@@ -37,7 +37,8 @@ milestone: `PROGRESS.md`. Windows checks for Thomas: `TESTER.md`.
 - **Two Linux faults fixed on the way**: the `hune` launcher copy was overwritten by Hune's resource folder of the same name (`apply.ts`); the window icons went into `browser/omni.ja`, where GTK cannot read them (`omni.ts`, `LINUX_LOOSE`).
 - **Seen by hand** (Erwan, Fedora 44, Wayland): the tarball starts; the Flatpak builds with `flatpak-builder`, installs and runs; icon and name, a link from another program, default browser, a download, video with sound.
 - **Left of #36**: add the tarball to the release workflow (the issue is done when a Linux package is attached to a release), the macOS decision.
-- **Not proven**: the workflow has never run, X11, media keys, the file chooser and a camera were not tried, nothing is published (the release workflow does not know the tarball; Flathub needs PNG screenshots). Order in `docs/linux.md`, "Checked, and not".
+- **Workflow green** (run 53024379271): tarball with both smoke tests, Flatpak built.
+- **Not proven**: the workflow's Flatpak was not started, X11, media keys, the file chooser and a camera were not tried, nothing is published (the release workflow does not know the tarball; Flathub needs PNG screenshots). Order in `docs/linux.md`, "Checked, and not".
 
 ## Where it stands (2026-12-13 night, pause until Wednesday 2026-12-16)
 

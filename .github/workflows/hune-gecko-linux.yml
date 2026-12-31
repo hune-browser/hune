@@ -35,6 +35,7 @@ on:
       - gecko/hune/package.ts
       - gecko/hune/apply.ts
       - gecko/hune/omni.ts
+      - gecko/floorp-runtime.lock.json
       - .github/workflows/hune-gecko-linux.yml
 
 # Deno's cache folder, next to the checkout (actions/cache refuses "..").

@@ -145,9 +145,10 @@ the executable bits and the `hune` link.
 
 Not checked, in the order to do it:
 
-1. **The workflow has never run.** The manifest builds by hand (above); the
-   image tag `freedesktop-25.08` and the builder action's inputs are from
-   their documentation, not from a run.
+1. **The Flatpak made by the workflow has never been started.** The workflow
+   is green (run 53024379271: the tarball starts headless and passes both
+   smoke tests, the Flatpak builds); only a Flatpak built by hand was run
+   (above).
 2. **The rest of a real Linux session**: an X11 session, other desktops
    than Fedora's, media keys, the file chooser, a camera.
 3. **Flathub.** The AppStream data has no screenshot yet (Flathub asks for
