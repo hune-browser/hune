@@ -34,18 +34,31 @@ const read = (p: string) =>
 
 const same = (s: string) => s;
 
+/** localKeys() as the browser of a system runs it. */
+function keysOn(os: string, combo: string, lang: string): string {
+  const g = globalThis as Record<string, unknown>;
+  g.ChromeUtils = {
+    importESModule: () => ({ keysFor: (s: string) => keysFor(s, os) }),
+  };
+  try {
+    return localKeys(combo, lang);
+  } finally {
+    delete g.ChromeUtils;
+  }
+}
+
 Deno.test("Windows gets every string and every key back untouched", () => {
   for (const en of [...Object.keys(NEUTRAL_TEXT), ...Object.keys(MAC_TEXT)]) {
     assertEquals(systemText(en, same, "WINNT"), en);
   }
   for (const os of ["WINNT", "Linux"]) {
     assertEquals(keysFor("Ctrl+Shift+P", os), "Ctrl+Shift+P");
-    assertEquals(localKeys("Ctrl+H", "fr", "+", os), "Ctrl+H");
+    assertEquals(keysOn(os, "Ctrl+H", "fr"), "Ctrl+H");
   }
 });
 
 Deno.test("Mac keys: the symbols, in Apple's order", () => {
-  assertEquals(localKeys("Ctrl+Shift+P", "fr", "+", "Darwin"), "⇧⌘P");
+  assertEquals(keysOn("Darwin", "Ctrl+Shift+P", "fr"), "⇧⌘P");
   assertEquals(macKeys("Ctrl+1 to 9"), "⌘1 to 9");
   assertEquals(macKeys("Ctrl+Tab"), "⌃⇥");
   assertEquals(macKeys("Alt+click"), "⌥-click");
@@ -70,7 +83,7 @@ Deno.test("no line of the shortcut list names a Windows key on a Mac", () => {
     for (const e of SHORTCUT_LIST) {
       const combo = (MAC_LIST as Record<string, string | null>)[e.keys];
       if (combo === null) continue;
-      const shown = localKeys(combo ?? e.keys, lang, "+", "Darwin");
+      const shown = keysOn("Darwin", combo ?? e.keys, lang);
       assert(
         !/Ctrl|Strg|Alt|Shift|Maj|Umschalt|Mayús|Maiusc|Control/.test(shown),
         `${lang} ${e.keys}: ${shown}`,
