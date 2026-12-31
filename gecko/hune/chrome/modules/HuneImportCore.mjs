@@ -2889,16 +2889,6 @@ export function linkSpacesRows(sourceKey, kinds, rows, onChange) {
 }
 
 
-/**
- * Whether a Chromium-family browser's passwords come through an exported
- * file. On Windows always: Chrome and Edge 127+ lock them with app-bound
- * encryption, so the migrator imports none and still reports success, and the
- * other browsers of the family are no safer. Elsewhere, as the migrator says.
- */
-export function chromiumPasswordsViaCsv(os, migratorSaysManual) {
-  return os === "WINNT" || Boolean(migratorSaysManual);
-}
-
 function parseCsv(text, delimiter) {
   const rows = [];
   let row = [];

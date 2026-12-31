@@ -32,7 +32,6 @@ import {
   chromiumCookieValue,
   chromiumExtension,
   chromiumExtensionName,
-  chromiumPasswordsViaCsv,
   chromiumSameSite,
   chromiumSchemeMap,
   chromiumSessionTabs,
@@ -2897,25 +2896,6 @@ Deno.test("import: the capability note strings are in every language", () => {
     );
     for (const k of keys) assert(text.includes(`"${k}": "`), `${l}: ${k}`);
   }
-});
-
-Deno.test("import: on Windows every Chromium-family browser gives its passwords through a file, never the migrator", () => {
-  // Chrome and Edge 127+ use app-bound encryption: the migrator imports none
-  // and still says it succeeded.
-  assertEquals(chromiumPasswordsViaCsv("WINNT", false), true);
-  assertEquals(chromiumPasswordsViaCsv("WINNT", true), true);
-  assertEquals(chromiumPasswordsViaCsv("Darwin", false), false);
-  assertEquals(chromiumPasswordsViaCsv("Darwin", true), true);
-  const src = Deno.readTextFileSync(
-    new URL("./chrome/pages/import.js", import.meta.url),
-  );
-  assert(
-    src.includes(
-      "core.chromiumPasswordsViaCsv(OS, migrator.showsManualPasswordImport)",
-    ),
-  );
-  // A passwords row on the file path is never sent to the migrator.
-  assert(src.includes('!(k === "passwords" && profile.csvPasswords)'));
 });
 
 Deno.test("import: a passwords file with a byte-order mark or semicolons is put in the form LoginCSVImport reads (fake data)", () => {
