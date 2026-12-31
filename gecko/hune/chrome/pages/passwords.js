@@ -50,12 +50,36 @@
     );
   }
 
-  // ----- Windows sign-in before a password is shown, copied, edited or exported.
+  // ----- Sign-in before a password is shown, copied, edited or exported.
 
   // apply.ts turns this to false in every build packaged without --test-page:
   // the stub below has no effect in a release.
   const TEST_BUILD = true;
   const TEST_PREF = "hune.test.reauth";
+
+  /**
+   * Linux only: Gecko has no system re-authentication there (it answers
+   * false without asking). The primary password, when one is set, is asked
+   * for again; refused or cancelled, the page locks.
+   */
+  async function primaryAuthenticate() {
+    const token = Cc["@mozilla.org/security/internalkeytoken;1"]
+      .createInstance(Ci.nsIPKCS11Token);
+    if (!token.hasPassword) return true;
+    // A prompt is already open: no second one.
+    if (Services.logins.uiBusy) return false;
+    await token.logout();
+    try {
+      await token.login();
+    } catch (_) { /* cancelled */ }
+    if (token.isLoggedIn) return true;
+    lock();
+    return false;
+  }
+
+  async function authenticate() {
+    return Services.appinfo.OS === "Linux" ? primaryAuthenticate() : osAuthenticate();
+  }
 
   async function osAuthenticate() {
     // Bound first: a build where Gecko's service moved fails here, stub or not.
@@ -78,7 +102,7 @@
   }
 
   const reauth = core.createReauth({
-    authenticate: osAuthenticate,
+    authenticate,
     // The sign-in lapses: what it opened closes, and a typed password goes.
     onExpire: () => {
       hide();
