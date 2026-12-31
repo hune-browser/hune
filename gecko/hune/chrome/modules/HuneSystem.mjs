@@ -83,14 +83,34 @@ const MAC_BINDINGS = {
 };
 
 /**
- * The shortcut list's lines the Mac writes otherwise, or does not have (null).
- * @type {Record<string, string | null>}
+ * The lines of the shortcut list a system writes otherwise, or does not have
+ * (null). The space keys are those of hune-theme/shortcuts.ts.
+ * @type {Record<string, Record<string, string | null>>}
  */
-export const MAC_LIST = {
-  "Alt+D": null,
-  "Ctrl+F5": null,
-  "F11": "Ctrl+Control+F",
+const LIST_BY_SYSTEM = {
+  Darwin: {
+    "Alt+D": null,
+    "Ctrl+F5": null,
+    "F11": "Ctrl+Control+F",
+    "Ctrl+Alt+Right": "Ctrl+Control+Right",
+    "Ctrl+Alt+Left": "Ctrl+Control+Left",
+  },
+  Linux: {
+    "Ctrl+Alt+Right": "Ctrl+Alt+PageDown",
+    "Ctrl+Alt+Left": "Ctrl+Alt+PageUp",
+  },
 };
+
+/**
+ * The keys of one line of the shortcut list on this system, or null.
+ * @param {string} combo as the list spells it
+ * @param {string} [os]
+ * @returns {string | null}
+ */
+export function listCombo(combo, os = systemName()) {
+  const other = LIST_BY_SYSTEM[os]?.[combo];
+  return other === undefined ? combo : other;
+}
 
 /**
  * Every key combination of a text, in the Mac's symbols: "Ctrl+Shift+P" is
@@ -140,7 +160,11 @@ export function keysFor(text, os = systemName()) {
 export const NEUTRAL_TEXT = {
   "Hune is not your default browser yet. The button opens Windows' Default apps.":
     "Hune is not your default browser yet. Use the button to choose it.",
+  // After "Make default": macOS asks first, Linux just does it.
   "Pick Hune in Windows' default apps.":
+    "Confirm Hune as your default browser if your system asks.",
+  // "Make default" cannot do it here (a Flatpak).
+  "Use the installed version for this.":
     "Pick Hune as your default browser in your system's settings.",
   "Like Windows": "System",
   "Follows Windows' mode": "Follows the system's mode",

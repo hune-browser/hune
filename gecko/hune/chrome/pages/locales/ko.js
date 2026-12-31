@@ -1193,6 +1193,7 @@ globalThis.HuneLocales.ko = {
 
   // Linux and macOS (modules/HuneSystem.mjs).
   "Hune is not your default browser yet. Use the button to choose it.": "Hune은 아직 기본 브라우저가 아닙니다. 버튼으로 선택하세요.",
+  "Confirm Hune as your default browser if your system asks.": "시스템에서 물으면 Hune을 기본 브라우저로 확인하세요.",
   "Pick Hune as your default browser in your system's settings.": "시스템 설정에서 Hune을 기본 브라우저로 선택하세요.",
   "Follows the system's mode": "시스템 모드를 따릅니다",
   "Sites that have a dark look show it at night in Hune. Off: they follow the system's mode.": "어두운 화면이 있는 사이트는 Hune의 밤 모드에서 어둡게 표시됩니다. 끄면 시스템 모드를 따릅니다.",

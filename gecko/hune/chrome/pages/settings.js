@@ -2329,10 +2329,10 @@
       const title = make("div", "group-title", t(section));
       const list = document.createElement("dl");
       list.className = "keys";
-      // Some lines are other keys on a Mac, or none.
+      // Some lines are other keys on a Mac or on Linux, or none.
       const own = keys.flatMap(([combo, action]) => {
-        const mac = isMac ? System.MAC_LIST[combo] : undefined;
-        return mac === null ? [] : [[mac ?? combo, action]];
+        const here = System.listCombo(combo);
+        return here === null ? [] : [[here, action]];
       });
       const lines = own.map(([combo, action]) => {
         const dt = document.createElement("dt");

@@ -1206,6 +1206,7 @@ globalThis.HuneLocales.ru = {
 
   // Linux and macOS (modules/HuneSystem.mjs).
   "Hune is not your default browser yet. Use the button to choose it.": "Hune пока не ваш браузер по умолчанию. Выберите его с помощью кнопки.",
+  "Confirm Hune as your default browser if your system asks.": "Подтвердите выбор Hune браузером по умолчанию, если система спросит.",
   "Pick Hune as your default browser in your system's settings.": "Выберите Hune браузером по умолчанию в настройках системы.",
   "Follows the system's mode": "Следует режиму системы",
   "Sites that have a dark look show it at night in Hune. Off: they follow the system's mode.": "Сайты с тёмным оформлением показывают его в Hune ночью. Выключено: они следуют режиму системы.",

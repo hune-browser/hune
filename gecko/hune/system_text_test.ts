@@ -12,7 +12,7 @@ import { assert, assertEquals } from "@std/assert";
 import * as path from "@std/path";
 import {
   keysFor,
-  MAC_LIST,
+  listCombo,
   MAC_TEXT,
   macKeys,
   NEUTRAL_TEXT,
@@ -78,12 +78,19 @@ Deno.test("Mac keys: where Firefox binds another key on the Mac", () => {
   assertEquals(macKeys("Control+M"), "⌃M");
 });
 
+Deno.test("the space keys of the list are those each system binds", () => {
+  assertEquals(listCombo("Ctrl+Alt+Right", "WINNT"), "Ctrl+Alt+Right");
+  assertEquals(listCombo("Ctrl+Alt+Left", "Linux"), "Ctrl+Alt+PageUp");
+  assertEquals(macKeys(listCombo("Ctrl+Alt+Right", "Darwin")!), "⌃⌘→");
+  assertEquals(listCombo("Alt+D", "Darwin"), null);
+});
+
 Deno.test("no line of the shortcut list names a Windows key on a Mac", () => {
   for (const lang of Object.keys(KEY_NAMES)) {
     for (const e of SHORTCUT_LIST) {
-      const combo = (MAC_LIST as Record<string, string | null>)[e.keys];
+      const combo = listCombo(e.keys, "Darwin");
       if (combo === null) continue;
-      const shown = keysOn("Darwin", combo ?? e.keys, lang);
+      const shown = keysOn("Darwin", combo, lang);
       assert(
         !/Ctrl|Strg|Alt|Shift|Maj|Umschalt|Mayús|Maiusc|Control/.test(shown),
         `${lang} ${e.keys}: ${shown}`,
@@ -164,7 +171,7 @@ Deno.test("the settings and what's new pages use the one helper", () => {
   const settings = read("./chrome/pages/settings.js");
   assert(!settings.includes("`Ctrl+${"), "space keys");
   assert(settings.includes("System.keysFor("));
-  assert(settings.includes("System.MAC_LIST"));
+  assert(settings.includes("System.listCombo("));
   assert(read("./chrome/pages/whatsnew.js").includes("keysFor(line.text)"));
 });
 

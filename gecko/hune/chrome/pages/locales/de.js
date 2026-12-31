@@ -1200,6 +1200,7 @@ globalThis.HuneLocales.de = {
 
   // Linux and macOS (modules/HuneSystem.mjs).
   "Hune is not your default browser yet. Use the button to choose it.": "Hune ist noch nicht Ihr Standardbrowser. Wählen Sie ihn über die Schaltfläche aus.",
+  "Confirm Hune as your default browser if your system asks.": "Bestätigen Sie Hune als Standardbrowser, falls Ihr System danach fragt.",
   "Pick Hune as your default browser in your system's settings.": "Wählen Sie Hune in den Einstellungen Ihres Systems als Standardbrowser.",
   "Follows the system's mode": "Folgt dem Modus des Systems",
   "Sites that have a dark look show it at night in Hune. Off: they follow the system's mode.": "Websites mit dunklem Aussehen zeigen es nachts in Hune. Aus: Sie folgen dem Modus des Systems.",
