@@ -1199,12 +1199,11 @@ globalThis.HuneLocales.fr = {
   // Linux and macOS (modules/HuneSystem.mjs).
   "Hune is not your default browser yet. Use the button to choose it.": "Hune n'est pas encore votre navigateur par défaut. Utilisez le bouton pour le choisir.",
   "Pick Hune as your default browser in your system's settings.": "Choisissez Hune comme navigateur par défaut dans les réglages de votre système.",
-  "Like the system": "Comme le système",
   "Follows the system's mode": "Suit le mode du système",
   "Sites that have a dark look show it at night in Hune. Off: they follow the system's mode.": "Les sites qui ont un look sombre l’affichent la nuit dans Hune. Désactivé : ils suivent le mode du système.",
   "Use the system's settings": "Utiliser les réglages du système",
   "Blur, the see-through window frame and wide shadows. On is lighter for the graphics card and smoother when you move the window. Automatic follows the system's transparency effects.": "Flou, cadre de fenêtre translucide et grandes ombres. Activé, c’est plus léger pour la carte graphique et plus fluide quand vous déplacez la fenêtre. Automatique suit les effets de transparence du système.",
-  "A fixed size ignores the system's scale and also scales pages. Like the system follows the display scaling.": "Une taille fixe ignore l'échelle du système et agrandit ou réduit aussi les pages. « Comme le système » suit l'échelle d'affichage.",
+  "A fixed size ignores the system's scale and also scales pages. System follows the display scaling.": "Une taille fixe ignore l'échelle du système et agrandit ou réduit aussi les pages. « Système » suit l'échelle d'affichage.",
   "This size is well below the system's scale ({w} %): the interface may look too small.": "Cette taille est bien en dessous de l'échelle du système ({w} %) : l'interface peut sembler trop petite.",
   "This size is well above the system's scale ({w} %): the interface may look too big.": "Cette taille est bien au-dessus de l'échelle du système ({w} %) : l'interface peut sembler trop grande.",
   "Together with the default zoom, pages come out much smaller than at the system's scale ({w} %).": "Avec le zoom par défaut, les pages deviennent bien plus petites qu'à l'échelle du système ({w} %).",

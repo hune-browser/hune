@@ -1200,12 +1200,11 @@ globalThis.HuneLocales.hi = {
   // Linux and macOS (modules/HuneSystem.mjs).
   "Hune is not your default browser yet. Use the button to choose it.": "Hune अभी आपका डिफ़ॉल्ट ब्राउज़र नहीं है। इसे चुनने के लिए बटन का उपयोग करें।",
   "Pick Hune as your default browser in your system's settings.": "अपने सिस्टम की सेटिंग्स में Hune को डिफ़ॉल्ट ब्राउज़र चुनें।",
-  "Like the system": "सिस्टम जैसा",
   "Follows the system's mode": "सिस्टम के मोड का पालन करता है",
   "Sites that have a dark look show it at night in Hune. Off: they follow the system's mode.": "गहरे रूप वाली साइटें Hune में रात को वही रूप दिखाती हैं। बंद: वे सिस्टम के मोड का पालन करती हैं।",
   "Use the system's settings": "सिस्टम की सेटिंग्स का उपयोग करें",
   "Blur, the see-through window frame and wide shadows. On is lighter for the graphics card and smoother when you move the window. Automatic follows the system's transparency effects.": "धुंधलापन, पारदर्शी विंडो फ़्रेम और चौड़ी छायाएँ। चालू रखने पर ग्राफ़िक्स कार्ड पर भार कम होता है और विंडो खिसकाना सहज होता है। स्वचालित सिस्टम के पारदर्शिता प्रभावों का पालन करता है।",
-  "A fixed size ignores the system's scale and also scales pages. Like the system follows the display scaling.": "तय आकार सिस्टम के स्केल को अनदेखा करता है और पेजों का आकार भी बदलता है। “सिस्टम जैसा” डिस्प्ले स्केलिंग का पालन करता है।",
+  "A fixed size ignores the system's scale and also scales pages. System follows the display scaling.": "तय आकार सिस्टम के स्केल को अनदेखा करता है और पेजों का आकार भी बदलता है। “सिस्टम” डिस्प्ले स्केलिंग का पालन करता है।",
   "This size is well below the system's scale ({w} %): the interface may look too small.": "यह आकार सिस्टम के स्केल ({w} %) से बहुत कम है: इंटरफ़ेस बहुत छोटा दिख सकता है।",
   "This size is well above the system's scale ({w} %): the interface may look too big.": "यह आकार सिस्टम के स्केल ({w} %) से बहुत अधिक है: इंटरफ़ेस बहुत बड़ा दिख सकता है।",
   "Together with the default zoom, pages come out much smaller than at the system's scale ({w} %).": "डिफ़ॉल्ट ज़ूम के साथ पेज सिस्टम के स्केल ({w} %) की तुलना में बहुत छोटे दिखते हैं।",

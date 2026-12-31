@@ -142,7 +142,7 @@ export const NEUTRAL_TEXT = {
     "Hune is not your default browser yet. Use the button to choose it.",
   "Pick Hune in Windows' default apps.":
     "Pick Hune as your default browser in your system's settings.",
-  "Like Windows": "Like the system",
+  "Like Windows": "System",
   "Follows Windows' mode": "Follows the system's mode",
   "Sites that have a dark look show it at night in Hune. Off: they follow Windows' mode.":
     "Sites that have a dark look show it at night in Hune. Off: they follow the system's mode.",
@@ -150,7 +150,7 @@ export const NEUTRAL_TEXT = {
   "Blur, the see-through window frame and wide shadows. On is lighter for the graphics card and smoother when you move the window. Automatic follows Windows' transparency effects.":
     "Blur, the see-through window frame and wide shadows. On is lighter for the graphics card and smoother when you move the window. Automatic follows the system's transparency effects.",
   "A fixed size ignores the Windows scale and also scales pages. Like Windows follows the display scaling.":
-    "A fixed size ignores the system's scale and also scales pages. Like the system follows the display scaling.",
+    "A fixed size ignores the system's scale and also scales pages. System follows the display scaling.",
   "This size is well below the Windows scale ({w} %): the interface may look too small.":
     "This size is well below the system's scale ({w} %): the interface may look too small.",
   "This size is well above the Windows scale ({w} %): the interface may look too big.":

@@ -83,6 +83,11 @@ export function applyMacMenu(doc, open = openInWindow) {
       const item = doc.getElementById(id);
       if (item && !item.hidden) item.hidden = true;
     }
+    // Firefox's feedback is off by policy; here the entry is Hune's own.
+    const feedback = doc.getElementById("feedbackPage");
+    if (feedback?.hasAttribute("disabled")) {
+      feedback.removeAttribute("disabled");
+    }
   };
   hide();
   // Firefox shows some of them again when a menu opens.
@@ -91,7 +96,7 @@ export function applyMacMenu(doc, open = openInWindow) {
     new win.MutationObserver(hide).observe(bar, {
       subtree: true,
       childList: true,
-      attributeFilter: ["hidden"],
+      attributeFilter: ["hidden", "disabled"],
     });
     bar.addEventListener("popupshowing", hide);
   }

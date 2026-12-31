@@ -155,7 +155,7 @@ Deno.test("t() of the pages reads the system's words and keys", () => {
     return t;
   };
   assertEquals(load("WINNT")("Like Windows"), "Like Windows");
-  assertEquals(load("Linux")("Like Windows"), "Like the system");
+  assertEquals(load("Linux")("Like Windows"), "System");
   assertEquals(load("Linux")("Ctrl+D"), "Ctrl+D");
   assertEquals(load("Darwin")("Ctrl+D"), "⌘D");
 });
@@ -169,18 +169,27 @@ Deno.test("the settings and what's new pages use the one helper", () => {
 });
 
 Deno.test("Mac menu bar: Firefox's and Floorp's entries go, Hune's pages open", () => {
-  const items = new Map(HIDDEN_ITEMS.map((id) => [id, { hidden: false }]));
+  const items = new Map<string, Record<string, unknown>>(
+    HIDDEN_ITEMS.map((id) => [id, { hidden: false }]),
+  );
+  let disabled = true;
+  const feedback = {
+    hasAttribute: () => disabled,
+    removeAttribute: () => disabled = false,
+  };
   let command: (e: unknown) => void = () => {};
   const opened: string[] = [];
   const g = globalThis as Record<string, unknown>;
   g.Services = { prefs: { getStringPref: (_: string, d: string) => d } };
   applyMacMenu({
-    getElementById: (id: string) => items.get(id) ?? null,
+    getElementById: (id: string) =>
+      id === "feedbackPage" ? feedback : items.get(id) ?? null,
     defaultView: {
       addEventListener: (_: string, f: (e: unknown) => void) => command = f,
     },
   }, (url: string) => opened.push(url));
   for (const [id, item] of items) assert(item.hidden, id);
+  assert(!disabled, "Hune's feedback entry can be chosen");
   let stopped = 0;
   const event = (id: string) => ({
     target: { id },

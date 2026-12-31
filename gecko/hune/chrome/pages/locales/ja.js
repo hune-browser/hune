@@ -1194,12 +1194,11 @@ globalThis.HuneLocales.ja = {
   // Linux and macOS (modules/HuneSystem.mjs).
   "Hune is not your default browser yet. Use the button to choose it.": "Hune はまだ既定のブラウザーではありません。ボタンで選んでください。",
   "Pick Hune as your default browser in your system's settings.": "システムの設定で Hune を既定のブラウザーに選んでください。",
-  "Like the system": "システムに合わせる",
   "Follows the system's mode": "システムのモードに合わせます",
   "Sites that have a dark look show it at night in Hune. Off: they follow the system's mode.": "ダーク表示のあるサイトは、Hune の夜モードでダーク表示になります。オフ: システムのモードに合わせます。",
   "Use the system's settings": "システムの設定を使う",
   "Blur, the see-through window frame and wide shadows. On is lighter for the graphics card and smoother when you move the window. Automatic follows the system's transparency effects.": "ぼかし、半透明のウィンドウ枠、広い影。オンにすると GPU の負担が軽くなり、ウィンドウの移動が滑らかになります。自動はシステムの透明効果に合わせます。",
-  "A fixed size ignores the system's scale and also scales pages. Like the system follows the display scaling.": "固定サイズはシステムの拡大率を無視し、ページも拡大縮小します。「システムに合わせる」は画面の拡大率に従います。",
+  "A fixed size ignores the system's scale and also scales pages. System follows the display scaling.": "固定サイズはシステムの拡大率を無視し、ページも拡大縮小します。「システム」は画面の拡大率に従います。",
   "This size is well below the system's scale ({w} %): the interface may look too small.": "このサイズはシステムの拡大率（{w} %）を大きく下回ります。画面が小さすぎるかもしれません。",
   "This size is well above the system's scale ({w} %): the interface may look too big.": "このサイズはシステムの拡大率（{w} %）を大きく上回ります。画面が大きすぎるかもしれません。",
   "Together with the default zoom, pages come out much smaller than at the system's scale ({w} %).": "既定のズームと合わせると、ページはシステムの拡大率（{w} %）よりずっと小さく表示されます。",

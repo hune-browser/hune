@@ -1194,12 +1194,11 @@ globalThis.HuneLocales.ko = {
   // Linux and macOS (modules/HuneSystem.mjs).
   "Hune is not your default browser yet. Use the button to choose it.": "Hune은 아직 기본 브라우저가 아닙니다. 버튼으로 선택하세요.",
   "Pick Hune as your default browser in your system's settings.": "시스템 설정에서 Hune을 기본 브라우저로 선택하세요.",
-  "Like the system": "시스템 설정 따름",
   "Follows the system's mode": "시스템 모드를 따릅니다",
   "Sites that have a dark look show it at night in Hune. Off: they follow the system's mode.": "어두운 화면이 있는 사이트는 Hune의 밤 모드에서 어둡게 표시됩니다. 끄면 시스템 모드를 따릅니다.",
   "Use the system's settings": "시스템 설정 사용",
   "Blur, the see-through window frame and wide shadows. On is lighter for the graphics card and smoother when you move the window. Automatic follows the system's transparency effects.": "흐림 효과, 반투명 창 테두리, 넓은 그림자입니다. 켜면 그래픽 카드 부담이 줄고 창 이동이 부드러워집니다. 자동은 시스템의 투명 효과를 따릅니다.",
-  "A fixed size ignores the system's scale and also scales pages. Like the system follows the display scaling.": "고정 크기는 시스템 배율을 무시하고 페이지도 함께 조절합니다. '시스템 설정 따름'은 화면 배율을 따릅니다.",
+  "A fixed size ignores the system's scale and also scales pages. System follows the display scaling.": "고정 크기는 시스템 배율을 무시하고 페이지도 함께 조절합니다. '시스템'은 화면 배율을 따릅니다.",
   "This size is well below the system's scale ({w} %): the interface may look too small.": "이 크기는 시스템 배율({w} %)보다 훨씬 작아 화면이 너무 작아 보일 수 있습니다.",
   "This size is well above the system's scale ({w} %): the interface may look too big.": "이 크기는 시스템 배율({w} %)보다 훨씬 커서 화면이 너무 커 보일 수 있습니다.",
   "Together with the default zoom, pages come out much smaller than at the system's scale ({w} %).": "기본 확대/축소와 함께 적용하면 페이지가 시스템 배율({w} %)일 때보다 훨씬 작게 보입니다.",

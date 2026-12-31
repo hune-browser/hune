@@ -1215,12 +1215,11 @@ globalThis.HuneLocales.ar = {
   // Linux and macOS (modules/HuneSystem.mjs).
   "Hune is not your default browser yet. Use the button to choose it.": "ليس Hune متصفحك الافتراضي بعد. استخدم الزر لاختياره.",
   "Pick Hune as your default browser in your system's settings.": "اختر Hune متصفحًا افتراضيًا من إعدادات نظامك.",
-  "Like the system": "مثل النظام",
   "Follows the system's mode": "يتبع وضع النظام",
   "Sites that have a dark look show it at night in Hune. Off: they follow the system's mode.": "المواقع ذات المظهر الداكن تعرضه ليلًا في Hune. عند الإيقاف: تتبع وضع النظام.",
   "Use the system's settings": "استخدام إعدادات النظام",
   "Blur, the see-through window frame and wide shadows. On is lighter for the graphics card and smoother when you move the window. Automatic follows the system's transparency effects.": "تمويه وإطار نافذة شبه شفاف وظلال عريضة. تشغيله أخف على بطاقة الرسوميات وأسلس عند تحريك النافذة. الوضع التلقائي يتبع تأثيرات الشفافية في النظام.",
-  "A fixed size ignores the system's scale and also scales pages. Like the system follows the display scaling.": "الحجم الثابت يتجاهل مقياس النظام ويغيّر حجم الصفحات أيضًا. «مثل النظام» يتبع مقياس الشاشة.",
+  "A fixed size ignores the system's scale and also scales pages. System follows the display scaling.": "الحجم الثابت يتجاهل مقياس النظام ويغيّر حجم الصفحات أيضًا. «النظام» يتبع مقياس الشاشة.",
   "This size is well below the system's scale ({w} %): the interface may look too small.": "هذا الحجم أصغر بكثير من مقياس النظام ({w} %): قد تبدو الواجهة صغيرة جدًا.",
   "This size is well above the system's scale ({w} %): the interface may look too big.": "هذا الحجم أكبر بكثير من مقياس النظام ({w} %): قد تبدو الواجهة كبيرة جدًا.",
   "Together with the default zoom, pages come out much smaller than at the system's scale ({w} %).": "مع التكبير الافتراضي تظهر الصفحات أصغر بكثير مما هي عليه بمقياس النظام ({w} %).",
