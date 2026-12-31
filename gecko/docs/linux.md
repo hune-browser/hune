@@ -31,6 +31,12 @@ the executable bits nor the link.
 The tarball unpacks to `Hune/`; `Hune/hune` starts the browser. Its profile
 is in `~/.hune`.
 
+`Hune/install.sh` adds, for the current user only and without `sudo`, the
+applications menu entry, its icon and the `hune` command
+(`~/.local/bin/hune`), all pointing at the folder where it is (run it again
+after moving the folder). `Hune/uninstall.sh` removes what it added. Neither
+touches a file it did not create, nor the profile.
+
 ## What differs from the Windows package
 
 - **The command.** The runtime ships its launcher twice (`floorp`,
@@ -54,6 +60,7 @@ is in `~/.hune`.
 | --- | --- |
 | `app.hunebrowser.Hune.desktop` | Desktop entry: name, command, the http and https schemes (what "default browser" asks for), "New window" and "New private window" actions; English and French |
 | `app.hunebrowser.Hune.metainfo.xml` | AppStream data for software centres. `linux.ts` writes the release line from `hune/version.json` and the day's date (`--date`) |
+| `install.sh`, `uninstall.sh` | Shipped in the tarball's folder: the menu entry, icon and `hune` command of the current user |
 | `hune.sh` | The command inside the Flatpak: starts `hune-bin` with `--name` and `--class` set to the application id, so windows get Hune's icon and name from the desktop entry |
 | `app.hunebrowser.Hune.yml` | The Flatpak manifest, a template: `linux.ts` fills in the tarball and its SHA-256 |
 

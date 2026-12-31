@@ -14,7 +14,7 @@ StartupWMClass=app.hunebrowser.Hune
 Categories=Network;WebBrowser;
 Keywords=web;browser;internet;
 Keywords[fr]=web;navigateur;internet;
-MimeType=text/html;text/xml;application/xhtml+xml;x-scheme-handler/http;x-scheme-handler/https;
+MimeType=text/html;text/xml;application/xhtml+xml;application/pdf;x-scheme-handler/http;x-scheme-handler/https;
 Actions=new-window;new-private-window;
 
 [Desktop Action new-window]

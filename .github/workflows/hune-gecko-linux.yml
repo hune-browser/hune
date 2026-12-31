@@ -93,6 +93,10 @@ jobs:
       - name: Format, lint and types first
         run: deno run -A hune/check.ts --only format,lint,types
 
+      # The tests that need executable bits and links (skipped on Windows).
+      - name: Linux packaging tests
+        run: deno test -A hune/linux_test.ts
+
       - name: Build UI and package
         run: deno run -A hune/package.ts --target linux
 
