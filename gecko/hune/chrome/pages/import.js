@@ -178,10 +178,10 @@
     return best;
   }
 
-  // Firefox's migrator for that folder: its own instance, told where to read.
-  async function chromiumLinuxMigrator(key) {
-    const dir = await chromiumLinuxDir(key);
-    if (!dir) return null;
+  // Firefox's migrator for that folder: its own instance, told where to read;
+  // null when it finds nothing there. Never another install's: Hune's readers
+  // use the same folder.
+  async function chromiumLinuxMigrator(key, dir) {
     const migrator = new (load(CHROMIUM_MIGRATORS)[CHROMIUM_LINUX[key].migrator])();
     migrator._chromeUserDataPath = dir;
     return await migrator.isSourceAvailable() ? migrator : null;
@@ -558,7 +558,10 @@
     for (const key of MigrationUtils.availableMigratorKeys) {
       if (!(key in CHROMIUM_NAMES)) continue;
       try {
-        const migrator = await chromiumLinuxMigrator(key) ?? await MigrationUtils.getMigrator(key);
+        const dir = await chromiumLinuxDir(key);
+        const migrator = dir
+          ? await chromiumLinuxMigrator(key, dir)
+          : await MigrationUtils.getMigrator(key);
         if (!migrator) continue;
         const raw = (await migrator.getSourceProfiles()) ?? [null];
         const profiles = [];

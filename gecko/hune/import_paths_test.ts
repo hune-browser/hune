@@ -42,8 +42,12 @@ class FakeMigrator {
   };
 }
 
-// What getMigrator finds by itself: nothing, as with a Snap or Flatpak only.
-function load(os: string, home: string) {
+// What getMigrator finds by itself: nothing unless a test says so.
+function load(
+  os: string,
+  home: string,
+  { native = null as FakeMigrator | null, Migrator = FakeMigrator } = {},
+) {
   const globals = {
     Services: {
       appinfo: { OS: os },
@@ -75,12 +79,12 @@ function load(os: string, home: string) {
         if (uri.endsWith("HuneFirstRun.sys.mjs")) return { MAX_TABS: 100 };
         if (uri.endsWith("ChromeProfileMigrator.sys.mjs")) {
           return {
-            ChromeProfileMigrator: FakeMigrator,
-            ChromiumProfileMigrator: FakeMigrator,
-            BraveProfileMigrator: FakeMigrator,
-            ChromiumEdgeMigrator: FakeMigrator,
-            OperaProfileMigrator: FakeMigrator,
-            VivaldiProfileMigrator: FakeMigrator,
+            ChromeProfileMigrator: Migrator,
+            ChromiumProfileMigrator: Migrator,
+            BraveProfileMigrator: Migrator,
+            ChromiumEdgeMigrator: Migrator,
+            OperaProfileMigrator: Migrator,
+            VivaldiProfileMigrator: Migrator,
           };
         }
         return {
@@ -93,7 +97,8 @@ function load(os: string, home: string) {
               "opera",
               "vivaldi",
             ],
-            getMigrator: () => Promise.resolve(null),
+            getMigrator: (key: string) =>
+              Promise.resolve(key === "chrome" ? native : null),
             resourceTypes: {
               BOOKMARKS: 1,
               HISTORY: 2,
@@ -178,6 +183,36 @@ Deno.test("CA-15 : of two installs, the one used last is read", () =>
     Deno.utimeSync(path.join(native, "Local State"), 1000, 1000);
     const [source] = await load("Linux", home).chromiumSources();
     assertEquals(source.migrator._chromeUserDataPath, flatpak);
+  }));
+
+Deno.test("CA-15 : a chosen folder that cannot be read never falls back to another install", () =>
+  withHome(async (home) => {
+    chromium(path.join(home, ".config", "google-chrome"));
+    class Unavailable extends FakeMigrator {
+      override isSourceAvailable = () => Promise.resolve(false);
+    }
+    const found = await load("Linux", home, {
+      native: new FakeMigrator(),
+      Migrator: Unavailable,
+    }).chromiumSources();
+    assertEquals(found, []);
+  }));
+
+Deno.test("CA-14 : on macOS, a Chromium browser's passwords come through a CSV file", () =>
+  withHome(async (home) => {
+    const native = new FakeMigrator();
+    native._chromeUserDataPath = path.join(
+      home,
+      "Library/Application Support/Google/Chrome",
+    );
+    chromium(native._chromeUserDataPath);
+    // The migrator offers them itself (Keychain); Hune still asks for a file.
+    const bits = await native.getMigrateData();
+    native.getMigrateData = () => Promise.resolve(bits | 4);
+    const [source] = await load("Darwin", home, { native }).chromiumSources();
+    const [profile] = source.profiles;
+    assert(profile.kinds.includes("passwords"));
+    assertEquals(profile.csvPasswords, true);
   }));
 
 for (
