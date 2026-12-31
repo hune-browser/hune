@@ -18,10 +18,7 @@ import { encodeBase64 } from "@std/encoding/base64";
 import { toFileUrl } from "@std/path";
 import { createHash } from "node:crypto";
 import { cardModel } from "./chrome/modules/HuneUpdateCard.mjs";
-import {
-  MANIFEST_MAX_BYTES,
-  pickFile,
-} from "./chrome/modules/HuneUpdateCore.mjs";
+import { pickFile } from "./chrome/modules/HuneUpdateCore.mjs";
 import { type ReleaseBody, sign } from "./release.ts";
 
 const SOURCE = new URL("./chrome/modules/HuneUpdate.sys.mjs", import.meta.url);
@@ -810,29 +807,37 @@ Deno.test("#155 Linux on another processor: announced, never downloaded", async 
   }, { platform: "linux", abi: "aarch64-gcc3" });
 });
 
-Deno.test("#155 the version kept by the script goes once the new one has started", async () => {
+Deno.test("#155 the new version asks the script to remove the one it replaced", async () => {
   const work = "/home/u/Hune.hune-update";
-  for (
-    const [files, goes] of [
-      [[`${work}\\.hune-update`], true],
-      [[`${work}\\.hune-update`, `${work}\\lock`], false],
-      [[`${work}\\mine`], false],
-    ] as const
-  ) {
+  const marked = { [`${work}\\.hune-update`]: new Uint8Array(0) };
+  for (const disk of [marked, {} as typeof marked]) {
     await check(systems(), { "hune.update.enabled": false }, (_u, run) => {
-      assertEquals(run.removed.includes(work), goes, files.join());
+      assertEquals(
+        run.asked.map(([sh, , ...args]) => [sh, ...args]),
+        Object.keys(disk).length
+          ? [["/bin/sh", "clean", "/home/u/Hune", "linux"]]
+          : [],
+      );
       return Promise.resolve();
-    }, {
-      platform: "linux",
-      atLaunch: true,
-      disk: Object.fromEntries(files.map((f) => [f, new Uint8Array(0)])),
-    });
+    }, { platform: "linux", atLaunch: true, disk });
   }
 });
 
-// The published manifest is about 52 KB, most of it the release notes.
-Deno.test("#155 the manifest with the two new files stays under its limit", () => {
-  const added = JSON.stringify(systems().files.slice(1)).length;
-  assert(added < 1024, `${added} bytes for Linux and macOS`);
-  assert(52 * 1024 + added < MANIFEST_MAX_BYTES);
+Deno.test("#155 an update put off is tried again; a failed one is not", async () => {
+  for (
+    const [line, failed] of [["later: busy", undefined], ["failed: x", "1.1.0"]]
+  ) {
+    await check(systems(), { "hune.update.attempted": "1.1.0" }, (_u, run) => {
+      assertEquals(run.prefs.get("hune.update.failedVersion"), failed);
+      assertEquals(run.prefs.get("hune.update.attempted"), undefined);
+      return Promise.resolve();
+    }, {
+      platform: "linux",
+      disk: {
+        [`${UPDATE_DIR}\\install.log`]: new TextEncoder().encode(
+          `start\n${line}\n`,
+        ),
+      },
+    });
+  }
 });

@@ -592,13 +592,15 @@ async function reportLastInstall() {
     Services.prefs.clearUserPref(PREF_FAILED);
   } else if (last.startsWith("failed")) {
     console.error(`${TAG} the last update was not installed: ${last}`);
+  } else if (last.startsWith("later")) {
+    console.info(`${TAG} the update is tried again: ${last}`);
   } else {
     console.error(`${TAG} the install script stopped before its end`);
   }
   // Not installed: the same version is not tried again automatically,
   // the installer is offered instead (check()).
   const attempted = Services.prefs.getStringPref(PREF_ATTEMPT, "");
-  if (last !== "installed" && attempted) {
+  if (last !== "installed" && !last.startsWith("later") && attempted) {
     Services.prefs.setStringPref(PREF_FAILED, attempted);
   }
   Services.prefs.clearUserPref(PREF_ATTEMPT);
@@ -615,7 +617,7 @@ async function installFolderReplaceable() {
   if (!root) return false;
   // Linux and macOS: the install script itself says, before any download,
   // with the same tests it makes again before the swap.
-  if (!windows()) return await scriptAccepts(root);
+  if (!windows()) return await runScript(["check", root, PathUtils.profileDir]);
   const probe = `${root}.hune-write-test`;
   try {
     await IOUtils.makeDirectory(probe, { ignoreExisting: true });
@@ -626,8 +628,10 @@ async function installFolderReplaceable() {
   }
 }
 
-/** `/bin/sh hune-update.sh check …`: true when it exits with 0. */
-async function scriptAccepts(root) {
+/**
+ * `/bin/sh hune-update.sh <args> <linux|macos>`: true when it exits with 0.
+ */
+async function runScript(args) {
   const script = PathUtils.join(updateDir(), "hune-update.sh");
   await IOUtils.makeDirectory(updateDir(), { ignoreExisting: true });
   await IOUtils.writeUTF8(script, UNIX_INSTALL_SCRIPT);
@@ -637,15 +641,9 @@ async function scriptAccepts(root) {
     Ci.nsIProcess,
   );
   process.init(file);
-  const args = [
-    script,
-    "check",
-    root,
-    PathUtils.profileDir,
-    TARGET[lazy.AppConstants.platform],
-  ];
+  const all = [script, ...args, TARGET[lazy.AppConstants.platform]];
   return await new Promise((resolve) => {
-    process.runwAsync(args, args.length, {
+    process.runwAsync(all, all.length, {
       observe: (_subject, topic) =>
         resolve(topic === "process-finished" && process.exitValue === 0),
     });
@@ -654,18 +652,13 @@ async function scriptAccepts(root) {
 
 /**
  * Linux and macOS: the install script keeps the previous version in
- * `<install>.hune-update` until the new one has started. This is that start.
- * Only a folder carrying the script's marker, and no script at work.
+ * `<install>.hune-update` until the new one has started. This is that start;
+ * the script removes it, unless one is at work.
  */
 async function removePreviousVersion() {
   const root = installRoot();
-  if (!root) return;
-  const work = `${root}.hune-update`;
-  if (
-    await IOUtils.exists(PathUtils.join(work, ".hune-update")) &&
-    !(await IOUtils.exists(PathUtils.join(work, "lock")))
-  ) {
-    await IOUtils.remove(work, { recursive: true });
+  if (root && await IOUtils.exists(`${root}.hune-update`)) {
+    await runScript(["clean", root]);
   }
 }
 

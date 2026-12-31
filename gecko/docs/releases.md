@@ -234,9 +234,13 @@ refuses, and Hune only announces the release, when a user file could be lost:
   checks the new copy (`codesign` on macOS) and that it answers `--version`,
   then `sync` and swaps;
 - the previous version stays in `<install>.hune-update` until the new one has
-  started. A watchdog, or a later run, puts it back if the script dies between
-  the two renames. A power cut in that instant is not recovered by itself:
-  the previous version is `<install>.hune-update/old` (`old.app`).
+  started (`script clean`). Another Hune of the folder, or one reopened during
+  the wait, only postpones the update to a later restart;
+- on Linux with coreutils 9.5 or later, `mv --exchange` swaps the two folders
+  at once. On older Linux and on macOS it takes two renames: a watchdog, or a
+  later run, puts the previous version back if the script dies in between, but
+  a power cut in that instant is not recovered by itself (the previous version
+  is `<install>.hune-update/old`, `old.app` on macOS).
 
 A Linux package without `hune-files.txt`, or holding a file it does not list,
 never updates itself: `linux.ts` must call `writeFileList` once its own files

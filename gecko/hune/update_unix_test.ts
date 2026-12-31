@@ -56,7 +56,7 @@ async function makeApp(dir: string, version: string, helper = false) {
   // profile ($2), whichever folder it runs from.
   Deno.writeTextFileSync(
     `${bin}/hune-bin`,
-    `#!/bin/sh\n[ "$1" = --version ] && exit 0\necho "${version} $* HOME_FLAG=$MOZ_LEGACY_HOME PATH=$PATH" >> "$2/../started"\n`,
+    `#!/bin/sh\n[ "$1" = --version ] && exit 0\necho "${version} $* HOME_FLAG=$MOZ_LEGACY_HOME LOCALE=$LC_ALL PATH=$PATH" >> "$2/../started"\n`,
   );
   Deno.chmodSync(`${bin}/hune-bin`, 0o755);
   // A program of the folder that can be left running.
@@ -114,6 +114,8 @@ interface Fixture {
   install(o?: Run): Promise<boolean>;
   /** `script check`: what Hune asks before a download. */
   check(o?: Run): Promise<{ ok: boolean; why: string }>;
+  /** `script clean`: what the new version asks once started. */
+  clean(): Promise<boolean>;
 }
 
 interface Options {
@@ -184,7 +186,7 @@ async function withFixture(
       Deno.writeTextFileSync(file, o.edit?.(script) ?? script);
       return new Deno.Command("/bin/sh", {
         args: [file, ...args],
-        env: { PATH, ...o.env },
+        env: { PATH, LC_ALL: "C.UTF-8", ...o.env },
       }).output();
     };
     await then({
@@ -222,6 +224,9 @@ async function withFixture(
           OS,
         ]);
         return { ok: out.success, why: new TextDecoder().decode(out.stderr) };
+      },
+      async clean() {
+        return (await run({}, ["clean", app, OS])).success;
       },
     });
   } finally {
@@ -263,6 +268,7 @@ test("the new version replaces the old one, which is kept; links, modes, PATH", 
     assertEquals(names(`${f.root}/install`), [APP, `${APP}.hune-update`]);
     assert(!exists(f.archive));
     const started = read(`${f.root}/started`);
+    if (!MAC) assert(started.includes("LOCALE=C.UTF-8 "), started);
     assert(started.includes(`-profile ${f.root}/profile`), started);
     assert(started.includes(`PATH=${f.root}/userbin:`), started);
     // Linux: started through the `hune` command, never hune-bin alone.
@@ -395,22 +401,73 @@ test("a new version that does not start is not installed", () =>
     await unchanged(f, await f.install(), "does not start");
   }));
 
+/** The two renames, even where mv can exchange. */
+const twoRenames = (s: string) =>
+  s.replace("exchanges() {", "exchanges() {\n  return 1");
+
 test("killed between the two renames: the previous version comes back", () =>
   withFixture({}, async (f) => {
     const ok = await f.install({
       edit: (s) => {
-        const line = s.split("\n").find((l) =>
-          l.startsWith('mv "$APP" "$OLD"')
-        )!;
+        const at = 'mv "$APP" "$OLD" ||';
+        const line = s.split("\n").find((l) => l.trim().startsWith(at))!;
         assert(line);
-        return s.replace(line, () => `${line}\nkill -9 $$`);
+        return twoRenames(s).replace(line, () => `${line}\nkill -9 $$`);
       },
     });
     assert(!ok);
     await until(() => exists(`${f.root}/started`));
     assertEquals(versionOf(f.app), "1.0.0");
     assert(f.log().includes("recovered"), f.log());
+    assert(!exists(`${f.work}/lock`));
   }));
+
+test("killed after the swap: the new version starts, then lock and old go", () =>
+  withFixture({}, async (f) => {
+    const ok = await f.install({
+      edit: (s) => {
+        const line = 'printf \'%s\\n\' "$SHA" >"$W/installed"';
+        assert(s.includes(line));
+        return s.replace(line, () => `kill -9 $$\n${line}`);
+      },
+    });
+    assert(!ok);
+    await until(() => exists(`${f.root}/started`));
+    assertEquals(versionOf(f.app), "1.1.0");
+    assert(!exists(`${f.work}/lock`));
+    assert(await f.clean());
+    assertEquals(names(`${f.root}/install`), [APP]);
+  }));
+
+Deno.test({
+  name: "Linux: where mv can exchange, the folders are swapped at once",
+  ignore: Deno.build.os !== "linux",
+  fn: () =>
+    withFixture({}, async (f) => {
+      // A stand-in for the mv of coreutils 9.5: CI's is older.
+      Deno.writeTextFileSync(
+        `${f.root}/userbin/mv`,
+        `#!/bin/sh
+case "$1" in
+  --help) echo " --exchange" ;;
+  --exchange)
+    echo "$3 $4" >>"${f.root}/exchanged"
+    /bin/mv "$3" "$3.x" && /bin/mv "$4" "$3" && /bin/mv "$3.x" "$4"
+    ;;
+  *) exec /bin/mv "$@" ;;
+esac
+`,
+      );
+      Deno.chmodSync(`${f.root}/userbin/mv`, 0o755);
+      const ok = await f.install({
+        edit: (s) =>
+          s.replace("PATH=/usr/bin", `PATH="${f.root}/userbin":/usr/bin`),
+      });
+      assert(ok, f.log());
+      assert(read(`${f.root}/exchanged`).endsWith(`${f.app}\n`));
+      await installed(f);
+    }),
+});
 
 test("a later run recovers a cut between the two renames", () =>
   withFixture({}, async (f) => {
@@ -449,19 +506,120 @@ test("it waits for any other Hune running from the folder", () =>
     await installed(f);
   }));
 
-test("two scripts at once: one installs, the other does nothing", () =>
+/** The script stays a while once it holds the lock. */
+const slow = (s: string) =>
+  s.replace('replaceable || fail "$WHY"\n\nn=0', (m) => `sleep 4\n${m}`);
+
+test("two scripts at once: one installs, the other leaves it to it", () =>
   withFixture({}, async (f) => {
-    const hune = new Deno.Command("sleep", { args: ["4"] }).spawn();
-    const first = f.install({ pid: hune.pid });
+    const first = f.install({ edit: slow });
     await until(() => exists(`${f.work}/lock/pid`));
-    assert(await f.install({ pid: hune.pid }), f.log());
+    assert(await f.clean(), "a clean leaves a script at work alone");
+    assert(exists(`${f.work}/lock/pid`));
+    assert(await f.install(), f.log());
     assert(f.log().includes("another update is running"), f.log());
-    assertEquals(versionOf(f.app), "1.0.0");
     assert(await first, f.log());
-    await hune.status;
     await installed(f);
+    await pause(300);
     assertEquals(read(`${f.root}/started`).trim().split("\n").length, 1);
   }));
+
+test("a lock whose number went to another process is taken over", () =>
+  withFixture({}, async (f) => {
+    // After a reboot, say: the number is alive, but it is not that script.
+    const other = new Deno.Command("sleep", { args: ["20"] }).spawn();
+    Deno.mkdirSync(`${f.work}/lock`, { recursive: true });
+    Deno.writeTextFileSync(`${f.work}/.hune-update`, "");
+    Deno.writeTextFileSync(`${f.work}/lock/pid`, `${other.pid}\n`);
+    Deno.writeTextFileSync(`${f.work}/lock/id`, "an earlier boot\n");
+    assert(await f.install(), f.log());
+    other.kill("SIGKILL");
+    await other.status;
+    await installed(f);
+  }));
+
+test("nothing is started again while the Hune that asked is closing", () =>
+  withFixture({}, async (f) => {
+    Deno.writeTextFileSync(`${f.app}/${MAC ? "holiday.jpg" : "mine"}`, "mine");
+    const hune = new Deno.Command("sleep", { args: ["3"] }).spawn();
+    const done = f.install({ pid: hune.pid });
+    await pause(1500);
+    assert(!exists(`${f.root}/started`), "started too early");
+    await hune.status;
+    assert(!await done);
+    await until(() => exists(`${f.root}/started`));
+  }));
+
+test("an empty folder of the update's name is Hune's", () =>
+  withFixture({}, async (f) => {
+    // Cut between its mkdir and its marker, or in the middle of its removal.
+    Deno.mkdirSync(f.work);
+    assertEquals(await f.check(), { ok: true, why: "" });
+    assert(await f.install(), f.log());
+    await installed(f);
+  }));
+
+test("a removal cut short leaves the marker, and is finished later", () =>
+  withFixture({}, async (f) => {
+    assert(await f.install(), f.log());
+    await installed(f);
+    const stuck = `${f.previous}/${BIN}`;
+    Deno.chmodSync(stuck, 0o500);
+    assert(!await f.clean());
+    assert(exists(`${f.work}/.hune-update`));
+    Deno.chmodSync(stuck, 0o755);
+    assert(await f.clean());
+    assert(!exists(f.work));
+  }));
+
+test("another Hune that stays puts the update off, without blaming it", () =>
+  withFixture({ helper: true }, async (f) => {
+    const other = new Deno.Command(`${f.app}/${BIN}/helper`, {
+      args: ["eval", "setTimeout(() => {}, 60000)"],
+    }).spawn();
+    const ok = await f.install({
+      edit: (s) => s.replaceAll('"$n" -lt 120', '"$n" -lt 2'),
+    });
+    other.kill("SIGKILL");
+    await other.status;
+    assert(ok, f.log());
+    assert(f.log().trim().split("\n").at(-1)!.startsWith("later:"), f.log());
+    assert(exists(f.archive), "kept for the next restart");
+    assertEquals(versionOf(f.app), "1.0.0");
+    await until(() => exists(`${f.root}/started`));
+  }));
+
+Deno.test({
+  name: "Linux: a file whose name is not UTF-8 is seen, and nothing is moved",
+  ignore: Deno.build.os !== "linux",
+  fn: () =>
+    withFixture({}, async (f) => {
+      // Deno cannot name such a file; printf can.
+      await sh(f.app, "sh", "-c", 'echo mine >"$(printf "x\\377y")"');
+      const { ok, why } = await f.check();
+      assert(!ok);
+      assert(why.includes("not Hune's"), why);
+      assert(!await f.install());
+      await sh(f.app, "sh", "-c", 'grep -q mine "$(printf "x\\377y")"');
+      assertEquals(versionOf(f.app), "1.0.0");
+    }),
+});
+
+Deno.test({
+  name: "macOS: a Finder label and .DS_Store do not stop updates",
+  ignore: !MAC,
+  fn: () =>
+    withFixture({}, async (f) => {
+      // The label "red" of the Finder, on the app itself.
+      const label = "0".repeat(18) + "0C" + "0".repeat(44);
+      await sh(f.root, "xattr", "-wx", "com.apple.FinderInfo", label, f.app);
+      Deno.writeTextFileSync(`${f.app}/.DS_Store`, "x");
+      Deno.writeTextFileSync(`${f.app}/Contents/.DS_Store`, "x");
+      assertEquals(await f.check(), { ok: true, why: "" });
+      assert(await f.install(), f.log());
+      await installed(f);
+    }),
+});
 
 Deno.test({
   name: "macOS: a new bundle changed after it was signed is refused",
