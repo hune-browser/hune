@@ -49,7 +49,8 @@ const sign = (app: string) =>
 /** A Hune of `version` in `dir`: an executable, a link to it, a data file. */
 async function makeApp(dir: string, version: string, helper = false) {
   const app = `${dir}/${APP}`;
-  const bin = `${app}/${BIN}`;
+  // Not "Hune/.": mkdir refuses it on Linux.
+  const bin = MAC ? `${app}/${BIN}` : app;
   Deno.mkdirSync(bin, { recursive: true });
   // It answers --version; started, it writes what it was given next to the
   // profile ($2), whichever folder it runs from.
