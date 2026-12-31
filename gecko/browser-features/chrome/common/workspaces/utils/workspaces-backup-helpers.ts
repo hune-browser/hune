@@ -143,6 +143,18 @@ const ALLOWED_ABOUT_PAGES: ReadonlySet<string> = new Set([
 ]);
 
 /**
+ * #378: a session with nothing to lose (one space at most, only blank and new
+ * tabs, as after a loss). No automatic copy is made of it.
+ */
+export const isEmptySession = (file: WorkspaceBackupFile): boolean =>
+  (file.workspaceState?.order.length ?? 0) <= 1 &&
+  file.windows.every((window) =>
+    window.tabs.every((tab) =>
+      /^about:(blank|newtab|home)([?#]|$)/.test(tab.url ?? "about:blank")
+    )
+  );
+
+/**
  * True for URLs that may be re-opened from a backup file: http, https,
  * moz-extension and a few harmless about: pages (blank, newtab, home, reader
  * wrapping an http(s) URL). Everything else (javascript:, data:, chrome:,

@@ -420,6 +420,8 @@
 //               holds only what is typed in it (hune/qa-launcher-loading.ts).
 //   backup-thin  #411: 120 copies of tabs and spaces thinned at the next
 //               start, and listed in days (hune/qa-backup-thin.ts).
+//   backup-kill  #378: tabs and spaces found in a copy after Hune is killed
+//               (hune/qa-backup-thin.ts).
 //   urlbar-typed, zoom-pill-shown, icon-fade  Thomas's RC16 test (RC17,
 //               hune/qa-rc17urlbar.ts): the address field and the words
 //               typed in it painted sharp above their results in compact
@@ -865,7 +867,7 @@ import {
 } from "./qa-rc17urlbar.ts";
 import { checkUrlbarIcons } from "./qa-urlbar-icons.ts";
 import { checkUrlbarRest } from "./qa-urlbar-rest.ts";
-import { checkBackupThin } from "./qa-backup-thin.ts";
+import { checkBackupKill, checkBackupThin } from "./qa-backup-thin.ts";
 import {
   checkRuleFieldGap,
   checkRuleHoverStatus,
@@ -1394,6 +1396,7 @@ async function main(): Promise<void> {
     await go("urlbar-icons", (d, f) => checkUrlbarIcons(bin, d, f));
     await go("urlbar-rest", (d, f) => checkUrlbarRest(bin, d, f));
     await go("backup-thin", (d, f) => checkBackupThin(bin, d, f));
+    await go("backup-kill", (d, f) => checkBackupKill(bin, d, f));
     await go("fullscreen-keys", (d, f) => checkFullscreenKeys(bin, d, f));
     await go("zoom-pill-shown", (d, f) => checkZoomPillShown(bin, d, f));
     await go("zoom-relaunch", (d, f) => checkZoomRelaunch(bin, d, f));
