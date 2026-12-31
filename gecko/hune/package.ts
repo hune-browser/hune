@@ -40,6 +40,7 @@ import { encodeHex } from "@std/encoding/hex";
 import { applyHune, findEngineNames, type Target } from "./apply.ts";
 import { PRIVATE_ICON_GROUP, replaceIconGroup } from "./exe-icons.ts";
 import { installLangpacks } from "./langpacks.ts";
+import { writeFileList } from "./files-list.ts";
 import { packOmni } from "./omni.ts";
 import { findDevUrls } from "./devurls.ts";
 import { minifyScripts } from "./minify.ts";
@@ -585,6 +586,8 @@ async function main(): Promise<void> {
     // packed folder, the one the zip and the installer hold.
     log(assertResidue(finalDir, target).line);
   }
+  // What the package ships, for the Linux update (hune/files-list.ts).
+  if (target === "linux") writeFileList(finalDir);
   const zipName = `Hune-${version}-${target}-x86_64-portable.zip`;
   const zip = path.join(OUT, zipName);
   if (existsSync(zip)) Deno.removeSync(zip);

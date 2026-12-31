@@ -613,6 +613,9 @@ async function reportLastInstall() {
 async function installFolderReplaceable() {
   const root = installRoot();
   if (!root) return false;
+  // Linux and macOS: the install script itself says, before any download,
+  // with the same tests it makes again before the swap.
+  if (!windows()) return await scriptAccepts(root);
   const probe = `${root}.hune-write-test`;
   try {
     await IOUtils.makeDirectory(probe, { ignoreExisting: true });
@@ -620,6 +623,49 @@ async function installFolderReplaceable() {
     return true;
   } catch {
     return false;
+  }
+}
+
+/** `/bin/sh hune-update.sh check …`: true when it exits with 0. */
+async function scriptAccepts(root) {
+  const script = PathUtils.join(updateDir(), "hune-update.sh");
+  await IOUtils.makeDirectory(updateDir(), { ignoreExisting: true });
+  await IOUtils.writeUTF8(script, UNIX_INSTALL_SCRIPT);
+  const file = Cc["@mozilla.org/file/local;1"].createInstance(Ci.nsIFile);
+  file.initWithPath("/bin/sh");
+  const process = Cc["@mozilla.org/process/util;1"].createInstance(
+    Ci.nsIProcess,
+  );
+  process.init(file);
+  const args = [
+    script,
+    "check",
+    root,
+    PathUtils.profileDir,
+    TARGET[lazy.AppConstants.platform],
+  ];
+  return await new Promise((resolve) => {
+    process.runwAsync(args, args.length, {
+      observe: (_subject, topic) =>
+        resolve(topic === "process-finished" && process.exitValue === 0),
+    });
+  });
+}
+
+/**
+ * Linux and macOS: the install script keeps the previous version in
+ * `<install>.hune-update` until the new one has started. This is that start.
+ * Only a folder carrying the script's marker, and no script at work.
+ */
+async function removePreviousVersion() {
+  const root = installRoot();
+  if (!root) return;
+  const work = `${root}.hune-update`;
+  if (
+    await IOUtils.exists(PathUtils.join(work, ".hune-update")) &&
+    !(await IOUtils.exists(PathUtils.join(work, "lock")))
+  ) {
+    await IOUtils.remove(work, { recursive: true });
   }
 }
 
@@ -819,6 +865,11 @@ export const HuneUpdate = {
       { observe: renderAll },
       "intl:app-locales-changed",
     );
+    if (!windows()) {
+      removePreviousVersion().catch((e) =>
+        console.warn(`${TAG} could not remove the previous version: ${e}`)
+      );
+    }
     this.check({ atLaunch: true });
   },
 
@@ -1026,7 +1077,12 @@ export const HuneUpdate = {
       renderAll();
       return;
     }
-    const file = pickFile(body, TARGET[lazy.AppConstants.platform]);
+    // The only Linux build is x86_64.
+    const otherCpu = lazy.AppConstants.platform === "linux" &&
+      !Services.appinfo.XPCOMABI.startsWith("x86_64");
+    const file = otherCpu
+      ? null
+      : pickFile(body, TARGET[lazy.AppConstants.platform]);
     if (!file && !windows()) {
       offerInstaller(body.version, "it has no file for this system", security);
       return;

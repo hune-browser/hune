@@ -18,7 +18,10 @@ import { encodeBase64 } from "@std/encoding/base64";
 import { toFileUrl } from "@std/path";
 import { createHash } from "node:crypto";
 import { cardModel } from "./chrome/modules/HuneUpdateCard.mjs";
-import { pickFile } from "./chrome/modules/HuneUpdateCore.mjs";
+import {
+  MANIFEST_MAX_BYTES,
+  pickFile,
+} from "./chrome/modules/HuneUpdateCore.mjs";
 import { type ReleaseBody, sign } from "./release.ts";
 
 const SOURCE = new URL("./chrome/modules/HuneUpdate.sys.mjs", import.meta.url);
@@ -47,6 +50,8 @@ interface Run {
   prefs: Map<string, string | boolean>;
   updater?: Updater;
   removed: string[];
+  /** The checks asked of the install script. */
+  asked: string[][];
   /** Programs started: path, then arguments. */
   started: string[][];
   /** Folders created. */
@@ -145,6 +150,7 @@ function fakeBrowser(
     removed: [],
     made: [],
     started: [],
+    asked: [],
     fetched: [],
     errors: [],
     disk: new Map(),
@@ -235,12 +241,6 @@ function fakeSystem(run: Run, options: Options) {
   if (options.platform && options.platform !== "win") {
     g.Services.dirsvc = { get: () => exe };
   }
-  if (options.readOnly) {
-    g.IOUtils.makeDirectory = (p: string) =>
-      p.endsWith(".hune-write-test")
-        ? Promise.reject(new Error("read-only"))
-        : Promise.resolve();
-  }
   g.IOUtils.write = (p: string, bytes: Uint8Array) => {
     run.disk.set(p, bytes.slice());
     return Promise.resolve();
@@ -266,7 +266,10 @@ function fakeSystem(run: Run, options: Options) {
       observers.set(topic, o),
     removeObserver() {},
   };
-  g.Services.appinfo = { processID: 4242 };
+  g.Services.appinfo = {
+    processID: 4242,
+    XPCOMABI: options.abi ?? "x86_64-gcc3",
+  };
   g.Services.startup = {
     shuttingDown: false,
     quit() {
@@ -285,8 +288,17 @@ function fakeSystem(run: Run, options: Options) {
   g.Cc["@mozilla.org/process/util;1"] = {
     createInstance: () => ({
       init() {},
+      exitValue: options.refused ? 1 : 0,
       runw: (_b: boolean, args: string[]) =>
         run.started.push([program, ...args]),
+      runwAsync(
+        args: string[],
+        _n: number,
+        observer: { observe(s: null, topic: string): void },
+      ) {
+        run.asked.push([program, ...args]);
+        observer.observe(null, "process-finished");
+      },
     }),
   };
 }
@@ -304,8 +316,10 @@ interface Options {
   forged?: boolean;
   /** Served for every address but the manifest's. */
   archive?: Uint8Array;
-  /** The folder next to the install folder cannot be written. */
-  readOnly?: boolean;
+  /** The install script's check refuses the install folder. */
+  refused?: boolean;
+  /** The processor (XPCOMABI). */
+  abi?: string;
   /** macOS: where Hune.app is. */
   app?: string;
 }
@@ -698,6 +712,15 @@ for (
     await check(systems(), {}, async (updater, run) => {
       assertEquals(updater.state.status, "offered");
       assertEquals(downloads(run), []);
+      // The script was asked about the install folder before any download.
+      const [[shell, , ...question]] = run.asked;
+      assertEquals([shell, ...question], [
+        "/bin/sh",
+        "check",
+        root,
+        PROFILE,
+        os,
+      ]);
       await updater.accept();
       assertEquals(updater.state.status, "ready");
       assertEquals(downloads(run), [`https://dl.example.org/updates/${file}`]);
@@ -717,14 +740,14 @@ for (
     await check(systems("b".repeat(64)), {}, async (updater, run) => {
       await updater.accept();
       assertEquals(updater.state.status, "failed");
-      assertEquals([...run.disk.keys()], []);
+      assert([...run.disk.keys()].every((k) => k.endsWith("hune-update.sh")));
       assertEquals(run.started, []);
     }, { platform, archive: ARCHIVE });
   });
 
   Deno.test(`#155 ${platform}: where Hune cannot replace itself, or has no file, the download page`, async () => {
     for (
-      const [release, readOnly] of [
+      const [release, refused] of [
         [systems(), true],
         [body("1.1.0", SEQ, 100), false],
       ] as const
@@ -736,12 +759,13 @@ for (
         assertEquals(updater.state.status, "available");
         assertEquals(updater.state.page, PAGE);
         assertEquals(downloads(run), []);
-        assertEquals([...run.disk.keys()], []);
+        // Only the script it asked.
+        assert([...run.disk.keys()].every((k) => k.endsWith("hune-update.sh")));
         const card = cardModel(updater.state, "en-US", false)!;
         assertEquals(card.text, "", "no installer to speak of");
         assertEquals(card.actions.map(([a]) => a), ["later", "download"]);
         return Promise.resolve();
-      }, { platform, readOnly, archive: ARCHIVE });
+      }, { platform, refused, archive: ARCHIVE });
     }
   });
 
@@ -776,4 +800,39 @@ Deno.test("#155 Windows still picks its zip from a manifest with the three syste
   assertEquals(pickFile(release), release.files[0]);
   assertEquals(pickFile(release, "linux"), release.files[1]);
   assertEquals(pickFile(release, "macos"), release.files[2]);
+});
+
+Deno.test("#155 Linux on another processor: announced, never downloaded", async () => {
+  await check(systems(), {}, (updater, run) => {
+    assertEquals(updater.state.status, "available");
+    assertEquals(downloads(run), []);
+    return Promise.resolve();
+  }, { platform: "linux", abi: "aarch64-gcc3" });
+});
+
+Deno.test("#155 the version kept by the script goes once the new one has started", async () => {
+  const work = "/home/u/Hune.hune-update";
+  for (
+    const [files, goes] of [
+      [[`${work}\\.hune-update`], true],
+      [[`${work}\\.hune-update`, `${work}\\lock`], false],
+      [[`${work}\\mine`], false],
+    ] as const
+  ) {
+    await check(systems(), { "hune.update.enabled": false }, (_u, run) => {
+      assertEquals(run.removed.includes(work), goes, files.join());
+      return Promise.resolve();
+    }, {
+      platform: "linux",
+      atLaunch: true,
+      disk: Object.fromEntries(files.map((f) => [f, new Uint8Array(0)])),
+    });
+  }
+});
+
+// The published manifest is about 52 KB, most of it the release notes.
+Deno.test("#155 the manifest with the two new files stays under its limit", () => {
+  const added = JSON.stringify(systems().files.slice(1)).length;
+  assert(added < 1024, `${added} bytes for Linux and macOS`);
+  assert(52 * 1024 + added < MANIFEST_MAX_BYTES);
 });

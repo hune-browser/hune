@@ -220,11 +220,26 @@ the manifest like the zip):
 | Linux | `Hune-<version>-linux-x86_64.tar.xz` | `Hune/` with an executable `hune-bin` |
 | macOS | `Hune-<version>-macos-universal.zip` | `Hune.app`, signed at least ad hoc |
 
-`UNIX_INSTALL_SCRIPT` (`HuneUpdateCore.mjs`) waits for Hune to quit, checks
-the SHA-256 again, refuses any entry or link leaving the folder, unpacks
-next to the install folder (macOS: `codesign --verify --deep --strict`),
-then swaps the whole folder or `Hune.app`; a failed swap puts the old one
-back. Tests: `hune/update_unix_test.ts` (Ubuntu and macOS in CI).
+`UNIX_INSTALL_SCRIPT` (`HuneUpdateCore.mjs`) replaces the whole folder, so it
+refuses, and Hune only announces the release, when a user file could be lost:
+
+- asked before any download (`script check`) and again before the swap: the
+  profile or the home folder inside the install folder (links resolved); a
+  file the package did not ship (Linux: `hune-files.txt`, written by
+  `package.ts`, `hune/files-list.ts`; macOS: `codesign --verify` of the
+  installed app) or another user's file; a mount point; a parent that cannot
+  be written; a `<install>.hune-update` folder that is not Hune's;
+- it waits until no process of the folder runs, one script at a time (lock),
+  checks the SHA-256 again, refuses any entry or link leaving the folder,
+  checks the new copy (`codesign` on macOS) and that it answers `--version`,
+  then `sync` and swaps;
+- the previous version stays in `<install>.hune-update` until the new one has
+  started. A watchdog, or a later run, puts it back if the script dies between
+  the two renames. A power cut in that instant is not recovered by itself:
+  the previous version is `<install>.hune-update/old` (`old.app`).
+
+A Linux package without `hune-files.txt` never updates itself. Tests:
+`hune/update_unix_test.ts` (Ubuntu and macOS in CI).
 
 Where Hune cannot replace itself (Flatpak, `.deb`, a system install, a
 non-writable `/Applications`, App Translocation), or a release has no file
