@@ -214,3 +214,10 @@ Deno.test("Mac menu bar: Firefox's and Floorp's entries go, Hune's pages open", 
   delete g.Services;
   assert(read("./chrome/hune.manifest").includes("HuneMacMenu.initWindow"));
 });
+
+Deno.test("on a Mac the top bar keeps room at its far end too", () => {
+  assert(
+    /@media \(-moz-platform: macos\) \{\s*:root\[hune-theme\] #nav-bar \{\s*padding-inline: var\(--s-2\) !important;/
+      .test(read("./chrome/theme/frame.css")),
+  );
+});
