@@ -1195,4 +1195,21 @@ globalThis.HuneLocales.it = {
   "{n} tab, asleep": "{n} scheda, in stop",
   "your {n} space": "il tuo {n} spazio",
   "your {n} spaces": "i tuoi {n} spazi",
+
+  // Linux and macOS (modules/HuneSystem.mjs).
+  "Hune is not your default browser yet. Use the button to choose it.": "Hune non è ancora il tuo browser predefinito. Usa il pulsante per sceglierlo.",
+  "Confirm Hune as your default browser if your system asks.": "Conferma Hune come browser predefinito se il sistema lo chiede.",
+  "Pick Hune as your default browser in your system's settings.": "Scegli Hune come browser predefinito nelle impostazioni del sistema.",
+  "Follows the system's mode": "Segue la modalità del sistema",
+  "Sites that have a dark look show it at night in Hune. Off: they follow the system's mode.": "I siti con un aspetto scuro lo mostrano di notte in Hune. Disattivato: seguono la modalità del sistema.",
+  "Use the system's settings": "Usa le impostazioni del sistema",
+  "Blur, the see-through window frame and wide shadows. On is lighter for the graphics card and smoother when you move the window. Automatic follows the system's transparency effects.": "Sfocatura, cornice della finestra traslucida e ombre ampie. Attivato è più leggero per la scheda grafica e più fluido quando sposti la finestra. Automatico segue gli effetti di trasparenza del sistema.",
+  "A fixed size ignores the system's scale and also scales pages. System follows the display scaling.": "Una dimensione fissa ignora la scala del sistema e ridimensiona anche le pagine. «Sistema» segue la scala dello schermo.",
+  "This size is well below the system's scale ({w} %): the interface may look too small.": "Questa dimensione è molto al di sotto della scala del sistema ({w} %): l’interfaccia può sembrare troppo piccola.",
+  "This size is well above the system's scale ({w} %): the interface may look too big.": "Questa dimensione è molto al di sopra della scala del sistema ({w} %): l’interfaccia può sembrare troppo grande.",
+  "Together with the default zoom, pages come out much smaller than at the system's scale ({w} %).": "Con lo zoom predefinito, le pagine risultano molto più piccole che con la scala del sistema ({w} %).",
+  "Together with the default zoom, pages come out much larger than at the system's scale ({w} %).": "Con lo zoom predefinito, le pagine risultano molto più grandi che con la scala del sistema ({w} %).",
+  "With previews of your tabs.": "Con le anteprime delle tue schede.",
+  "The figure is the private memory of each Hune process, added up.": "Il valore è la memoria privata di ogni processo di Hune, sommata.",
+  "Use ⌘, ⌥ or ⌃ with a letter or a digit, or a function key.": "Usa ⌘, ⌥ o ⌃ con una lettera o una cifra, oppure un tasto funzione.",
 };

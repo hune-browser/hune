@@ -1188,4 +1188,21 @@ globalThis.HuneLocales.zh = {
   "{n} tab, asleep": "{n} 个标签页，休眠",
   "your {n} space": "你的 {n} 个空间",
   "your {n} spaces": "你的 {n} 个空间",
+
+  // Linux and macOS (modules/HuneSystem.mjs).
+  "Hune is not your default browser yet. Use the button to choose it.": "Hune 还不是你的默认浏览器。请用按钮选择它。",
+  "Confirm Hune as your default browser if your system asks.": "如果系统询问，请确认将 Hune 设为默认浏览器。",
+  "Pick Hune as your default browser in your system's settings.": "请在系统设置中将 Hune 设为默认浏览器。",
+  "Follows the system's mode": "跟随系统的模式",
+  "Sites that have a dark look show it at night in Hune. Off: they follow the system's mode.": "带深色外观的网站在 Hune 夜间模式下显示深色。关闭：它们跟随系统的模式。",
+  "Use the system's settings": "使用系统设置",
+  "Blur, the see-through window frame and wide shadows. On is lighter for the graphics card and smoother when you move the window. Automatic follows the system's transparency effects.": "模糊、半透明窗口边框和大面积阴影。开启后显卡负担更轻，移动窗口更流畅。自动则跟随系统的透明效果。",
+  "A fixed size ignores the system's scale and also scales pages. System follows the display scaling.": "固定大小会忽略系统缩放，并同时缩放网页。“系统”则按屏幕缩放显示。",
+  "This size is well below the system's scale ({w} %): the interface may look too small.": "此大小远小于系统缩放（{w} %）：界面可能显得太小。",
+  "This size is well above the system's scale ({w} %): the interface may look too big.": "此大小远大于系统缩放（{w} %）：界面可能显得太大。",
+  "Together with the default zoom, pages come out much smaller than at the system's scale ({w} %).": "加上默认缩放后，网页会比按系统缩放（{w} %）小很多。",
+  "Together with the default zoom, pages come out much larger than at the system's scale ({w} %).": "加上默认缩放后，网页会比按系统缩放（{w} %）大很多。",
+  "With previews of your tabs.": "带标签页预览。",
+  "The figure is the private memory of each Hune process, added up.": "该数值是 Hune 各进程专用内存的总和。",
+  "Use ⌘, ⌥ or ⌃ with a letter or a digit, or a function key.": "请使用 ⌘、⌥ 或 ⌃ 加字母或数字，或功能键。",
 };

@@ -2073,7 +2073,10 @@
     ["compact", "Compact mode", "viewBookmarksSidebarKb", "hune-key-compact"],
     ["history", "History", "key_gotoHistory", "hune-key-history"],
   ];
-  const isMac = Services.appinfo.OS === "Darwin";
+  const System = ChromeUtils.importESModule(
+    "resource://hune-modules/HuneSystem.mjs",
+  );
+  const isMac = System.systemName() === "Darwin";
 
   function readChoices() {
     try {
@@ -2113,7 +2116,9 @@
     const has = (m) => mods.includes(m);
     const parts = [];
     if (has("accel")) parts.push(isMac ? "Cmd" : "Ctrl");
-    if (has("control")) parts.push("Ctrl");
+    // The Mac's Control is its own key, not the accel "Ctrl" stands for.
+    if (has("control") && isMac) parts.push("Control");
+    else if (has("control")) parts.push("Ctrl");
     if (has("meta") || has("os")) parts.push(isMac ? "Cmd" : "Meta");
     if (has("alt")) parts.push(isMac ? "Option" : "Alt");
     if (has("shift")) parts.push("Shift");
@@ -2138,10 +2143,17 @@
   }
   /** "Ctrl+Maj+P", as the menus print it. */
   function comboText(parts) {
-    return parts.map(keyName).join("+");
+    return System.keysFor(parts.map(keyName).join("+"));
   }
   /** Key caps for a combo: names from keyName, never t() ("B" is also bytes). */
   function kbdInto(box, parts) {
+    // The Mac prints a combo as one run of symbols, "⇧⌘P", in one cap.
+    if (isMac) {
+      const cap = document.createElement("kbd");
+      cap.textContent = comboText(parts);
+      box.append(cap);
+      return;
+    }
     parts.forEach((k, i) => {
       if (i) box.append("+");
       const kbd = document.createElement("kbd");
@@ -2317,7 +2329,12 @@
       const title = make("div", "group-title", t(section));
       const list = document.createElement("dl");
       list.className = "keys";
-      const lines = keys.map(([combo, action]) => {
+      // Some lines are other keys on a Mac or on Linux, or none.
+      const own = keys.flatMap(([combo, action]) => {
+        const here = System.listCombo(combo);
+        return here === null ? [] : [[here, action]];
+      });
+      const lines = own.map(([combo, action]) => {
         const dt = document.createElement("dt");
         dt.textContent = t(action);
         const dd = document.createElement("dd");
@@ -2690,7 +2707,7 @@
         if (!space) return;
         const line = make("div", "space-line");
         const name = make("span", "space-name", space.name);
-        const key = make("kbd", "", i < 9 ? `Ctrl+${i + 1}` : "");
+        const key = make("kbd", "", i < 9 ? comboText(["Ctrl", `${i + 1}`]) : "");
         const icon = themedSelect(
           SPACE_ICONS.map(([value, label]) => [value, t(label)]),
           SPACE_ICONS.some(([v]) => v === all[id]?.icon) ? all[id].icon : "gust",
@@ -2954,11 +2971,23 @@
         b.hidden = Boolean(isDefault);
       } catch (_) { /* portable build without shell service */ }
     };
-    b.addEventListener("click", () => {
+    b.addEventListener("click", async () => {
       try {
-        ChromeUtils.importESModule(
+        const { HuneDefaultBrowser } = ChromeUtils.importESModule(
           "resource://hune-modules/HuneDefaultBrowser.sys.mjs",
-        ).HuneDefaultBrowser.openSettings();
+        );
+        // Linux and macOS say how it went (HuneSystem words them).
+        if (System.systemName() !== "WINNT" && HuneDefaultBrowser.makeDefault) {
+          const result = await HuneDefaultBrowser.makeDefault();
+          hint.textContent = result === "done"
+            ? t("Hune is your default browser")
+            : result === "asked"
+            ? t("Pick Hune in Windows' default apps.")
+            : t("Use the installed version for this.");
+          b.hidden = result === "done";
+          return;
+        }
+        HuneDefaultBrowser.openSettings();
         hint.textContent = t("Pick Hune in Windows' default apps.");
       } catch (e) {
         console.error("[HuneSettings] default browser", e);

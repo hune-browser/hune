@@ -249,11 +249,21 @@ export function keyName(token: string, lang: string): string {
   return (names as Record<string, string>)[token] ?? token;
 }
 
-/** "Ctrl+Shift+P" in a language: "Ctrl+Maj+P" in French. */
+/** hune/chrome/modules/HuneSystem.mjs, in the browser only (not under Deno). */
+function system(): { keysFor(text: string): string } | undefined {
+  return (globalThis as {
+    ChromeUtils?: {
+      importESModule(url: string): { keysFor(text: string): string };
+    };
+  }).ChromeUtils?.importESModule("resource://hune-modules/HuneSystem.mjs");
+}
+
+/** "Ctrl+Shift+P" in a language: "Ctrl+Maj+P" in French; "⇧⌘P" on a Mac. */
 export function localKeys(
   combo: string,
   lang: string,
   separator = "+",
 ): string {
-  return combo.split("+").map((k) => keyName(k, lang)).join(separator);
+  const text = combo.split("+").map((k) => keyName(k, lang)).join(separator);
+  return system()?.keysFor(text) ?? text;
 }

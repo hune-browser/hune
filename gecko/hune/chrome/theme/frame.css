@@ -227,6 +227,14 @@
   padding-inline: var(--s-2) 0 !important;
 }
 
+/* On a Mac the window buttons are at the left: the bar ends as it starts,
+   with no button touching the window's edge. */
+@media (-moz-platform: macos) {
+  :root[hune-theme] #nav-bar {
+    padding-inline: var(--s-2) !important;
+  }
+}
+
 /* The sidebar button's icon on the sidebar's icon column (centre 24 px,
    sidebar.css): its box starts at the bar's 8 px, with no outer padding. */
 :root[hune-theme] #nav-bar #sidebar-button:first-child {
